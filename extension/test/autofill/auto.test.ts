@@ -37,6 +37,14 @@ describe('automatic detection on unlisted sites', () => {
     expect(mounted()!.adapter.id).toBe('generic');
   });
 
+  it('mounts the Oracle adapter on Oracle Recruiting Cloud at an employer\'s own domain', async () => {
+    at('https://careers.inl.gov/hcmUI/CandidateExperience/en/sites/intern/job/2412/apply/email');
+    document.body.innerHTML = FORM;
+    startAuto();
+    await vi.waitFor(() => expect(banners()).toHaveLength(1), { timeout: 2000 });
+    expect(mounted()!.adapter.id).toBe('oracle');
+  });
+
   it('stays out of pages that are no application', async () => {
     document.body.innerHTML = FORM;
     at('https://example.com/contact');

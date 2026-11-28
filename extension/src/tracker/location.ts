@@ -79,8 +79,8 @@ async function fromApi(u: URL, f: typeof fetch): Promise<string> {
     const l = isObj(d?.location) ? d.location : {};
     return places([str(l.fullLocation) || place([l.city, l.region, l.country]), l.remote ? 'Remote' : l.hybrid ? 'Hybrid' : '']);
   }
-  // Oracle: /hcmUI/CandidateExperience/<lang>/sites/<site>/job/<id>
-  if (/(^|\.)oraclecloud\.com$/.test(h) && segs.includes('sites') && segs.includes('job')) {
+  // Oracle, on oraclecloud.com or the employer's own domain: /hcmUI/CandidateExperience/<lang>/sites/<site>/job/<id>
+  if (u.pathname.startsWith('/hcmUI/CandidateExperience/') && segs.includes('sites') && segs.includes('job')) {
     const d = await getJson(f, `${u.origin}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true`
       + `&finder=ById;Id=%22${encodeURIComponent(after('job'))}%22,siteNumber=${encodeURIComponent(after('sites'))}`);
     const r = arr(d?.items)[0] ?? {};

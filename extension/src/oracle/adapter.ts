@@ -14,7 +14,8 @@ function formRoot(doc: Document): HTMLElement | null {
 
 export const oracle: AtsAdapter = {
   id: 'oracle',
-  detect: (u) => /(^|\.)oraclecloud\.com$/.test(u.hostname) && u.pathname.includes('/hcmUI/CandidateExperience/'),
+  // By path: employers also serve it on their own domain (careers.inl.gov), reached through auto.js or the toolbar.
+  detect: (u) => u.pathname.startsWith('/hcmUI/CandidateExperience/'),
   isFormPage: (doc) => { const r = formRoot(doc); return !!r && discoverFields(r).length > 0; },
   stepKey: (doc) => `${path(doc)}|${clean(formRoot(doc)?.querySelector(OR.heading)?.textContent)}`,
   extract: (doc) => { const r = formRoot(doc); return r ? extractGeneric(r) : []; },

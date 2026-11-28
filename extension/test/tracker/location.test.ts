@@ -74,6 +74,11 @@ describe('jobLocation', () => {
       { items: [{ PrimaryLocation: 'Lake Zurich, IL, United States', secondaryLocations: [{ Name: 'Winnetka, IL, United States' }], WorkplaceType: '' }] } });
     expect(await jobLocation(blank, 'https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210699819/apply/section/1', f))
       .toBe('Lake Zurich, IL, United States; Winnetka, IL, United States');
+    // The employer's own domain serves the same API (careers.inl.gov, live).
+    const inl = routes({ 'https://careers.inl.gov/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%222412%22,siteNumber=intern':
+      { items: [{ PrimaryLocation: 'Idaho Falls, ID, United States', WorkplaceType: 'On-site' }] } });
+    expect(await jobLocation(blank, 'https://careers.inl.gov/hcmUI/CandidateExperience/en/sites/intern/job/2412/apply/email', inl))
+      .toBe('Idaho Falls, ID, United States; On-site');
   });
 
   it("Dayforce: the site's job board id, then the posting", async () => {

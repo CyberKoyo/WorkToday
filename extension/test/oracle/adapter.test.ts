@@ -72,10 +72,11 @@ const EXPECTED_ORACLE_APPLY: Array<[string, string, boolean]> = [
 beforeEach(() => load(`${CX}/apply/section/1`));
 
 describe('oracle adapter', () => {
-  it('detects Oracle Recruiting Cloud only', () => {
+  it('detects Oracle Recruiting Cloud by its path, on the employer\'s own domain too', () => {
     expect(oracle.detect(new URL(`https://abcd.fa.us2.oraclecloud.com${CX}/apply/section/1`))).toBe(true);
+    expect(oracle.detect(new URL('https://careers.inl.gov/hcmUI/CandidateExperience/en/sites/intern/job/2412/apply/email'))).toBe(true);
     expect(oracle.detect(new URL('https://abcd.fa.us2.oraclecloud.com/fscmUI/faces/FuseWelcome'))).toBe(false);
-    expect(oracle.detect(new URL(`https://oraclecloud.com.evil.example${CX}`))).toBe(false);
+    expect(oracle.detect(new URL('https://example.com/careers/hcmUI/CandidateExperience/'))).toBe(false); // the path must start with it
   });
   it('form page only on apply routes', () => {
     expect(oracle.isFormPage(document)).toBe(true);
