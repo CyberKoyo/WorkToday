@@ -45,6 +45,12 @@ describe('handleMessage', () => {
     expect(await ask()).toBe('Austin, TX (guessed)');
     expect(guess).toHaveBeenCalledWith('Join us in Austin', 'K');
   });
+  it('submitted marks the tab, falling back to the frame that asked', async () => {
+    const submitted = vi.fn().mockResolvedValue(undefined);
+    await handleMessage({ type: 'submitted', url: 'https://boards.greenhouse.io/embed/job_app?token=1' }, { submitted }, { url: 'https://acme.com/careers/1' });
+    await handleMessage({ type: 'submitted', url: 'https://boards.greenhouse.io/embed/job_app?token=1' }, { submitted }, {});
+    expect(submitted.mock.calls).toEqual([['https://acme.com/careers/1'], ['https://boards.greenhouse.io/embed/job_app?token=1']]);
+  });
   it('sync-sheet ok and error -> message', async () => {
     const syncSheet = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Google sign-in expired. Connect again.'));
     expect(await handleMessage({ type: 'sync-sheet' }, { syncSheet })).toEqual({ ok: true });

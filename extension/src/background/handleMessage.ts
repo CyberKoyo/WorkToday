@@ -4,7 +4,7 @@ import { answerQuestions } from '../gemini/answerQuestions';
 import { getAccountPassword, getApiKey, getLoopSettings, getProfile, getResumes } from '../storage/store';
 import { vaultState } from '../storage/vault';
 import { atsAt } from '../ats/matches';
-import { syncSheet as realSync, trackApplication } from '../sheets/track';
+import { markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
 import type { AnswerReply, BgMessage, LoopReply, MapReply, SecretReply, SyncReply } from '../messages';
 
 // The ATS whose own account step the account password is for (the adapters with `account`).
@@ -25,7 +25,7 @@ async function answerFields(fields: Parameters<typeof answerQuestions>[0], job =
 export async function handleMessage(
   msg: BgMessage,
   deps: { mapFields?: typeof realMapFields; answerFields?: typeof answerFields; openOptions?: () => Promise<void>;
-    track?: typeof trackApplication; syncSheet?: typeof realSync; guess?: typeof guessLocation; posting?: (frameUrl: string) => Promise<string> } = {},
+    track?: typeof trackApplication; submitted?: typeof markSubmitted; syncSheet?: typeof realSync; guess?: typeof guessLocation; posting?: (frameUrl: string) => Promise<string> } = {},
   tab?: { id?: number; title?: string; url?: string }, // the sender's tab: the job page itself when the form sits in a frame
   frameUrl?: string, // the address of the frame that asked: the form's own page
 ): Promise<MapReply | AnswerReply | SyncReply | LoopReply | SecretReply | undefined> {
@@ -58,6 +58,10 @@ export async function handleMessage(
     // The site's own job title beats the tab's, which can carry the board's name too (UKG).
     await (deps.track ?? trackApplication)(msg.title || tab?.title || msg.name, tab?.url || msg.url, undefined, msg.from, msg.company,
       { location: msg.location, guess });
+    return undefined;
+  }
+  if (msg.type === 'submitted') {
+    await (deps.submitted ?? markSubmitted)(tab?.url || msg.url); // the tab's address, as `track` logs it
     return undefined;
   }
   if (msg.type === 'sync-sheet') {

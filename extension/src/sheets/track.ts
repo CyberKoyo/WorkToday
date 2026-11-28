@@ -2,6 +2,7 @@ import { clean } from '../ats/field';
 import { getApplications, getSheet, saveApplications } from '../storage/store';
 import { appendRows } from './sheets';
 import { sameJob } from '../tracker/sameJob';
+import { getApplications as getTracked, updateApplication } from '../tracker/store';
 
 // One job at a time: two tabs logging together would otherwise each overwrite the other's read. Background only.
 let queue: Promise<unknown> = Promise.resolve();
@@ -56,4 +57,24 @@ export const trackApplication = (name: string, url: string, now = new Date(), fr
   }
   await saveApplications(apps);
   await sync().catch((e) => console.warn('[workday-filler] sheet not updated:', e));
+});
+
+/**
+ * A confirmation page at `url`: the application filled there (or elsewhere on its site) in the last two hours was sent
+ * today, and both logs take that date. A row already in the Google Sheet keeps the date it went in with.
+ */
+export const markSubmitted = (url: string, now = new Date()) => serial(async () => {
+  const key = url.split('#')[0]!;
+  if (!web(key)) return;
+  const origin = new URL(key).origin;
+  const apps = await getApplications();
+  const recent = apps.filter((a) => a.at && now.getTime() - a.at < HOP_MS).sort((a, b) => b.at! - a.at!);
+  const addresses = (a: (typeof apps)[number]) => [a.url, ...(a.seen ?? [])];
+  const app = recent.find((a) => addresses(a).some((k) => sameJob(k, key)))
+    ?? recent.find((a) => addresses(a).some((k) => new URL(k).origin === origin));
+  const date = now.toLocaleDateString('en-CA');
+  if (!app || app.date === date) return;
+  await saveApplications(apps.map((a) => (a === app ? { ...a, date } : a)));
+  const row = (await getTracked()).find((r) => r.url === app.url); // read after: it copies a new logged row in first
+  if (row) await updateApplication({ ...row, date });
 });

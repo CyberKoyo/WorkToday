@@ -13,6 +13,8 @@ import type { AutofillReport } from './runAutofill';
 import { asksIdentity } from '../generic/adapter';
 import { getApplications as getTracked, today } from '../tracker/store';
 import { likelyApplied } from '../tracker/seen';
+import { confirmsSubmit } from '../tracker/sent';
+import type { BgMessage } from '../messages';
 
 // Past applications this job may be, as a line for the banner. Read once per page: the steps after it reuse it.
 async function seenNotice(): Promise<string> {
@@ -98,5 +100,8 @@ export function mountBanner(adapter: AtsAdapter): Mounted {
   holder[KEY] = m;
   watchManualNext(document);
   startWatcher(document, adapter, () => { void m.show(); });
+  // A confirmation after Submit dates the application to the day it was sent; the background checks it was just filled.
+  startWatcher(document, { isFormPage: (d) => !adapter.isFormPage(d) && confirmsSubmit(d.body.innerText), stepKey: () => location.href },
+    () => { browser.runtime.sendMessage({ type: 'submitted', url: location.href } satisfies BgMessage).catch(() => {}); });
   return m;
 }
