@@ -1,4 +1,5 @@
-import { asksIdentity, generic } from '../generic/adapter';
+import { asksIdentity } from '../generic/adapter';
+import { unlistedAdapter } from './auto';
 import { mounted, mountBanner } from './mount';
 
 // Set by the background just before it injects this script for the keyboard shortcut: run Auto-fill, not only offer it.
@@ -10,12 +11,12 @@ export function startManual(): void {
   const auto = !!holder[AUTO];
   delete holder[AUTO]; // one press, one fill: a later toolbar click only offers it
   const known = mounted(); // a supported site, or the button pressed before
-  const adapter = known?.adapter ?? generic;
+  const adapter = known?.adapter ?? unlistedAdapter();
   const isForm = adapter.isFormPage(document);
   // Ads, chat widgets and newsletter boxes in other frames stay quiet: a frame mounts only for a supported site or a form
   // that opens like an application (the job loop polls every frame this script reaches).
   if (window !== window.top && !(isForm && (known || asksIdentity(document)))) return;
-  const m = known ?? mountBanner(generic);
+  const m = known ?? mountBanner(adapter);
   // A fresh mount already showed the banner if it saw a form; otherwise answer the press anyway.
   if (!known && isForm && !auto) return;
   // A banner from before the extension was reloaded or updated cannot reach it any more: start over in its place.
