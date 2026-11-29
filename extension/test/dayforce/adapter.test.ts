@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayforce } from '../../src/dayforce/adapter';
 import { pickAdapter } from '../../src/ats/registry';
+import { emptyProfile } from '../../src/profile/profile';
 
 const load = () => { document.body.innerHTML = readFileSync(`${__dirname}/../fixtures/real-dayforce-apply.html`, 'utf8'); };
 
@@ -46,5 +47,20 @@ describe('dayforce adapter (live guest application, Candidate Info step)', () =>
     const country = dayforce.extract(document).find((f) => f.label === 'Country')!;
     country.container.querySelector('.ant-select-selector')!.insertAdjacentHTML('beforeend', '<span class="ant-select-selection-item">Canada</span>');
     expect(await dayforce.fill(country, 'United States of America')).toBe('skipped_nonempty');
+  });
+  it('opens one education record per school, and leaves employment to the resume import', async () => {
+    load();
+    const add = document.querySelector<HTMLElement>('[test-id="add-educationhistory-record"]')!;
+    // The page's React opens a record on Add; here the click does it.
+    add.onclick = () => { add.closest('[test-id="education-history"]')!.append(document.querySelector('[test-id="educationhistory-record"]')!.cloneNode(true)); };
+    const addWork = document.querySelector<HTMLElement>('[test-id="add-workhistory-record"]')!;
+    let workAdds = 0;
+    addWork.onclick = () => { workAdds++; };
+    const p = { ...emptyProfile(), education: [{}, {}, {}], work: [{}, {}] } as never;
+    await dayforce.ensureGroups(document, p);
+    expect(document.querySelectorAll('[test-id="educationhistory-record"]')).toHaveLength(3);
+    expect(workAdds).toBe(0);
+    const schools = dayforce.extract(document).filter((f) => f.label === 'School');
+    expect(schools.map((f) => f.groupIndex)).toEqual([0, 1, 2]);
   });
 });

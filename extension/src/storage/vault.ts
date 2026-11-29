@@ -79,3 +79,11 @@ export async function replaceVault(passphrase: string): Promise<void> {
   await browser.storage.local.set({ [VAULT]: { salt: b64(salt), check: await encrypt(key, CHECK) } satisfies Vault });
   await keep(key);
 }
+
+/** `text` encrypted under a passphrase of its own (a backup file): its salt travels with it. */
+export async function sealWith(passphrase: string, text: string): Promise<Sealed & { salt: string }> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return { salt: b64(salt), ...(await encrypt(await derive(passphrase, salt), text)) };
+}
+/** The text `sealWith` encrypted; throws for a wrong passphrase or a damaged file. */
+export const openWith = async (passphrase: string, s: Sealed & { salt: string }) => decrypt(await derive(passphrase, bytes(s.salt)), s);
