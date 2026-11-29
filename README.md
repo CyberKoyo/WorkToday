@@ -50,6 +50,12 @@ You need Node.js and a Gemini API key. No server setup is required.
    page you are on, any site, with no clicks (change it at `chrome://extensions/shortcuts`, or in Firefox under
    Add-ons → ⚙ → Manage Extension Shortcuts).
 
+### Several profiles
+
+Dashboard → Profile → **Profiles**: **New profile from this one** copies the profile in use (and its resumes) under a new
+name, for another kind of job. Pick the one to fill with there or in the toolbar popup; each keeps its own resumes.
+Saved answers, passwords and settings are shared by all of them.
+
 ### Job loop
 
 Work down a whole list of jobs from a job board (jobright.ai, or any board whose jobs have a button or link starting with

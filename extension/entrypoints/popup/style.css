@@ -79,3 +79,4 @@ footer button { display: flex; align-items: center; justify-content: center; gap
 footer button + button { border-left: 1px solid var(--border); }
 footer button:hover { background: var(--muted); }
 footer svg { width: 14px; height: 14px; }
+#persona { width: 100%; margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); color: var(--foreground); padding: 4px 6px; font-size: 12px; }

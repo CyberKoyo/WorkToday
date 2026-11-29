@@ -1,6 +1,6 @@
 import './style.css';
 import { getApplications, updateApplication, type Application } from '@/src/tracker/store';
-import { getProfile } from '@/src/storage/store';
+import { getProfile, profileNames, switchProfile } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
 import { injectManual } from '@/src/background/injectManual';
 import { BUCKETS, STATUSES, countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, perDay, rates, recent, statusCounts } from '@/src/popup/stats';
@@ -81,6 +81,13 @@ async function init() {
     await injectManual(tab!.id!); // the banner it shows on the page runs Auto-fill and Loop jobs, as the toolbar button did
     window.close();
   };
+
+  const { active, names } = await profileNames();
+  const persona = $('persona') as HTMLSelectElement;
+  persona.hidden = names.length < 2;
+  persona.replaceChildren(...names.map((n) => el('option', { value: n, textContent: n })));
+  persona.value = active;
+  persona.onchange = () => { void switchProfile(persona.value); };
 
   if (!(await getProfile())) {
     $('ready').classList.add('off');
