@@ -1,0 +1,31 @@
+name: Live form canary
+# Weekly: the hosted platforms' live application pages, read as the saved fixtures are (extension/scripts/canary.ts).
+# A failed run means a site changed its form, or a posting closed (replace its URL in test/platforms/platforms.ts).
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: extension
+      - name: Capture the live pages
+        run: node scripts/canary.ts
+        working-directory: extension
+        env: { CANARY_DIR: canary }
+      - name: Check them as the fixtures are checked
+        if: always()
+        run: npx vitest run test/platforms/hosted.test.ts
+        working-directory: extension
+        env: { CANARY_DIR: canary }
