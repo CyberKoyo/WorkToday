@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { runAutofill, formatReport } from '../../src/autofill/runAutofill';
+import { runAutofill, formatReport, openFields, revealed } from '../../src/autofill/runAutofill';
 import { extractFields } from '../../src/workday/extractFields';
 import { extractGeneric } from '../../src/generic/extract';
 import { emptyProfile, emptyEdu } from '../../src/profile/profile';
@@ -664,5 +664,25 @@ describe('runAutofill', () => {
     };
     expect(await run('Koyo')).toBe('Koyo Keiter');
     expect(await run('K. Keiter')).toBe('K. Keiter');
+  });
+});
+
+describe('openFields / revealed', () => {
+  it('sees a field unlocked, turned into a list, or shown after an answer, and not one that only went away', () => {
+    document.body.innerHTML = `<form><label for="c">Country</label><input id="c"><label for="s">State</label><input id="s" disabled>
+      <div id="q" style="display:none"><label for="f">Follow-up</label><input id="f"></div></form>`;
+    const read = () => openFields(extractGeneric(document.body, { keepHidden: true }).map((f) => f.label === 'Follow-up'
+      ? { ...f, asked: () => document.getElementById('q')!.style.display !== 'none' } : f));
+    const before = read();
+    expect([...before]).toEqual(['text||Country|0']);
+    document.querySelector<HTMLInputElement>('#s')!.disabled = false;
+    expect(revealed(before, read())).toBe(true);
+    const unlocked = read();
+    document.getElementById('q')!.style.display = '';
+    expect(revealed(unlocked, read())).toBe(true);
+    document.querySelector('#c')!.remove();
+    document.querySelector('label[for="c"]')!.remove();
+    expect(revealed(read(), read())).toBe(false);
+    expect(revealed(unlocked, new Set(['text||State|0']))).toBe(false);
   });
 });

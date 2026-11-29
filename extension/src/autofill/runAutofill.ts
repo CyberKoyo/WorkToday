@@ -13,6 +13,12 @@ import { answerKey, answerable, essay, readAnswer, rememberable } from '../answe
 // The container, not the control: sites hide styled radios and file inputs behind a visible label or drop zone.
 // shortcut: style-hidden only, not off-screen (generic discovery checks that too); add a box check once tried on live ATS pages.
 const seen = (c: HTMLElement) => !c.closest('[inert]') && (!c.checkVisibility || c.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+
+/** The fields a pass can fill, by kind, section, label and row: one that appears after an answer (State after Country),
+ * unlocks (disabled until then), turns from a text box into a list, or is shown (ADP's follow-ups) is a new entry. */
+export const openFields = (fields: ExtractedField[]) =>
+  new Set(fields.filter((f) => f.asked?.() !== false && seen(f.container)).map((f) => `${f.kind}|${f.section ?? ''}|${f.label}|${f.groupIndex}`));
+export const revealed = (before: Set<string>, now: Set<string>) => [...now].some((k) => !before.has(k));
 export interface AutofillReport {
   filled: number; skipped: number; attention: ExtractedField[]; missed: string[]; reloading?: boolean;
   recalled?: number; answered?: ExtractedField[]; answerError?: string;
