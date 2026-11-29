@@ -47,6 +47,18 @@
     <section id="profile">
       <h1>Profile</h1>
       <div class="card">
+        <h2>Profiles</h2>
+        <p class="muted">Applying for different kinds of job (software and data, say)? Keep a profile for each, with its own resumes. Auto-fill uses the one chosen here or in the toolbar popup.</p>
+        <div class="inline">
+          <select id="persona" aria-label="Profile in use"></select>
+          <button id="personaDelete" type="button">Delete this profile</button>
+        </div>
+        <div class="inline">
+          <input id="personaName" type="text" aria-label="New profile name" placeholder="Name, e.g. Data roles" />
+          <button id="personaAdd" type="button">New profile from this one</button>
+        </div>
+      </div>
+      <div class="card">
         <h2>Resume</h2>
         <p class="notice">Resumes are parsed with Google Gemini using your API key. On Google's free tier, submitted content may be used to improve Google products.</p>
         <div class="inline">

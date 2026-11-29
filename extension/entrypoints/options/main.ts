@@ -1,4 +1,5 @@
 import '@/src/ui/page.css';
+import { addProfile, deleteProfile, profileNames, switchProfile } from '@/src/storage/store';
 import { exportBackup, importBackup } from '@/src/storage/backup';
 import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveCertProofs, saveLoopSettings, saveProfile, saveResumes } from '@/src/storage/store';
 import { fileToStored, type StoredFile } from '@/src/storage/fileCodec';
@@ -110,6 +111,7 @@ async function init() {
   await fillSecrets();
   await renderAllowed();
   await renderVault();
+  await renderPersonas();
   await renderResumes();
   const profile = await getProfile();
   renderProfileForm($('form'), profile ?? emptyProfile(), await getCertProofs());
@@ -162,6 +164,22 @@ $('vaultForget').onclick = vaultAction(async () => {
   await forgetSecrets();
   return 'Cleared. Enter your Gemini key and passwords again.';
 });
+
+async function renderPersonas() {
+  const { active, names } = await profileNames();
+  $('persona').replaceChildren(...names.map((n) => Object.assign(document.createElement('option'), { value: n, textContent: n })));
+  $<HTMLSelectElement>('persona').value = active;
+  $<HTMLButtonElement>('personaDelete').disabled = names.length < 2;
+}
+// Every box on the page shows the profile that was in use: the page reloads to show the new one.
+const personaChange = (change: () => Promise<void>) => async () => {
+  try { await change(); location.reload(); } catch (e) { status(errorMessage(e)); }
+};
+$('persona').onchange = personaChange(() => switchProfile($<HTMLSelectElement>('persona').value));
+$('personaAdd').onclick = personaChange(() => addProfile($<HTMLInputElement>('personaName').value));
+$('personaDelete').onclick = async () => {
+  if (confirm(`Delete the profile ${$<HTMLSelectElement>('persona').value} and its resumes?`)) await personaChange(deleteProfile)();
+};
 
 // The stored resume versions. One is attached to every application; with several, the banner asks which, once per application.
 async function renderResumes() {

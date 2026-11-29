@@ -93,3 +93,50 @@ export const getSavedAnswers = async () => (await get<Record<string, ProfileValu
 let answerWrites: Promise<unknown> = Promise.resolve();
 export const saveAnswer = (key: string, value: ProfileValue) =>
   (answerWrites = answerWrites.catch(() => {}).then(async () => set(K.answers, { ...(await getSavedAnswers()), [key]: value })));
+
+/** Profiles kept for other kinds of job (software, data…): a profile and its resumes each. The one in use is the profile
+ * and resumes above; the others wait here, by name. */
+interface Persona { profile?: Profile; resumes: StoredFile[] }
+interface Personas { active: string; others: Record<string, Persona> }
+const getPersonas = async (): Promise<Personas> => (await get<Personas>('personas')) ?? { active: 'Main', others: {} };
+const current = async (): Promise<Persona> => ({ profile: await get<Profile>(K.profile), resumes: await getResumes() });
+async function use(p: Persona) {
+  if (p.profile) await saveProfile(p.profile); else await browser.storage.local.remove(K.profile);
+  await saveResumes(p.resumes);
+}
+
+/** The profile names, the one in use first. */
+export async function profileNames(): Promise<{ active: string; names: string[] }> {
+  const p = await getPersonas();
+  return { active: p.active, names: [p.active, ...Object.keys(p.others).sort()] };
+}
+
+/** Put the profile in use away under its name and take out `name`'s. */
+export async function switchProfile(name: string): Promise<void> {
+  const p = await getPersonas();
+  const next = p.others[name];
+  if (name === p.active || !next) return;
+  const { [name]: _taken, ...rest } = p.others;
+  const others = { ...rest, [p.active]: await current() };
+  await use(next);
+  await set('personas', { active: name, others });
+}
+
+/** A new profile named `name`, starting as a copy of the one in use, and switched to. */
+export async function addProfile(name: string): Promise<void> {
+  const p = await getPersonas();
+  name = name.trim();
+  if (!name) throw new Error('Name the new profile.');
+  if (name === p.active || p.others[name]) throw new Error(`There is a profile named ${name} already.`);
+  await set('personas', { active: name, others: { ...p.others, [p.active]: await current() } });
+}
+
+/** Delete the profile in use and switch to another; the last one is never deleted. */
+export async function deleteProfile(): Promise<void> {
+  const p = await getPersonas();
+  const [name] = Object.keys(p.others).sort();
+  if (!name) throw new Error('This is your only profile.');
+  const { [name]: next, ...others } = p.others;
+  await use(next!);
+  await set('personas', { active: name, others });
+}
