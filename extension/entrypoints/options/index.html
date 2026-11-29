@@ -112,6 +112,15 @@
         <p class="inline"><button id="vaultLock" type="button">Lock now</button><button id="vaultOff" type="button">Remove passphrase</button><button id="vaultForget" type="button">Forgot it: clear the locked secrets</button></p>
       </div>
       <div class="card">
+        <h2>Back up or move to another browser</h2>
+        <p class="muted">One file with your profile, resumes, saved answers, applications, settings, Gemini key and passwords, encrypted with a passphrase you choose here. Import it in the other browser (this extension, Settings) with the same passphrase: it replaces everything there. Google Sheets and Gmail are connected again there.</p>
+        <div class="inline">
+          <input id="backupPass" type="password" aria-label="Backup passphrase" autocomplete="new-password" />
+          <button id="backupExport" type="button">Export backup</button>
+        </div>
+        <p class="inline"><input id="backupFile" type="file" accept=".json,application/json" aria-label="Backup file" /><button id="backupImport" type="button">Import backup</button></p>
+      </div>
+      <div class="card">
         <h2>Delete all my data</h2>
         <p class="muted">Removes everything the extension keeps in this browser: your profile, resumes, API key, passwords, saved answers, the applications log and the field-mapping cache. It cannot be undone.</p>
         <p><button id="wipe" type="button">Delete all my data</button></p>

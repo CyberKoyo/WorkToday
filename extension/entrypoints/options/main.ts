@@ -1,4 +1,5 @@
 import '@/src/ui/page.css';
+import { exportBackup, importBackup } from '@/src/storage/backup';
 import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveCertProofs, saveLoopSettings, saveProfile, saveResumes } from '@/src/storage/store';
 import { fileToStored, type StoredFile } from '@/src/storage/fileCodec';
 import { getApplications as getTracked } from '@/src/tracker/store';
@@ -223,6 +224,30 @@ $('saveLoop').onclick = async () => {
     status(`Job loop saved. ${s.submit ? 'It will submit applications for you.' : 'It fills and leaves submitting to you.'}`);
   } catch (e) {
     status(`Could not save: ${errorMessage(e)}`);
+  }
+};
+
+$('backupExport').onclick = async () => {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await exportBackup($<HTMLInputElement>('backupPass').value)], { type: 'application/json' }));
+    a.download = `job-application-filler-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    status('Backup saved to your downloads. Keep the passphrase: without it the file cannot be opened.');
+  } catch (e) {
+    status(`Could not export: ${errorMessage(e)}`);
+  }
+};
+$('backupImport').onclick = async () => {
+  const file = $<HTMLInputElement>('backupFile').files?.[0];
+  if (!file) { status('Choose the backup file first.'); return; }
+  if (!confirm('Replace everything stored in this browser with this backup?')) return;
+  try {
+    await importBackup(await file.text(), $<HTMLInputElement>('backupPass').value);
+    location.reload(); // every box on this page still shows the old values
+  } catch (e) {
+    status(`Could not import: ${errorMessage(e)}`);
   }
 };
 
