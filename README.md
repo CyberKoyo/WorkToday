@@ -152,7 +152,9 @@ they are never sent to Gemini or the mapping server. On other sites, sign in you
 - Searchable prompts (Skills, Field of Study) are filled by searching each value. Values with no clear result are
   skipped, highlighted, and named in the summary ("Not added, fill in by hand: …").
 - When Workday accepts free text on Enter, your exact wording is entered even if a catalog entry exists.
-- Prompts with nested categories (often "How did you hear about us") are left for manual entry.
+- Nested "How did you hear about us" lists: Workday's category prompts are opened to the category that fits; plain
+  dropdowns with option groups are matched with the group's name; a second list that opens after the first ("Source"
+  after "Source type") is filled as it appears. Other sites' custom category trees are left for manual entry.
 - Option matching ignores `+` and `#`, so "C++" or "C#" can match an option named "C".
 - Company career sites that build their own form on top of Greenhouse's API (not the Greenhouse iframe) are not detected.
 - Oracle Taleo (`*.taleo.net`) and other unlisted sites work only through the toolbar button, with the generic reader.

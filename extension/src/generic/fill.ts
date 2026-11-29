@@ -10,11 +10,15 @@ const all = <T extends Element>(c: HTMLElement, sel: string) => [...(c.matches(s
 
 const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
 
+const inGroup = (o: HTMLOptionElement) => `${o.closest('optgroup')?.getAttribute('label') ?? ''} ${o.text}`.trim();
+
 function fillNativeSelect(sel: HTMLSelectElement, text: string): FillResult {
   const chosen = sel.options[sel.selectedIndex];
   if (chosen && !placeholderOption(chosen)) return 'skipped_nonempty';
   const real = [...sel.options].filter((o) => !placeholderOption(o));
-  const i = matchOption(text, real.map((o) => o.text));
+  let i = matchOption(text, real.map((o) => o.text));
+  // Nested categories: an option named only within its <optgroup> ("Website" > "Careers page") is read with the group's name.
+  if (i === -1 && sel.querySelector('optgroup')) i = matchOption(text, real.map(inGroup));
   if (i === -1) return 'no_match';
   setNativeValue(sel, real[i]!.value);
   return 'filled';
@@ -47,7 +51,7 @@ function fillChecks(boxes: HTMLInputElement[], options: string[], values: string
 /** The choices a dropdown offers, for a question that has to go to Gemini. A combobox lists them only once opened. */
 export async function optionsGeneric(f: ExtractedField): Promise<string[]> {
   const sel = own<HTMLSelectElement>(f.container, 'select');
-  return sel ? [...sel.options].filter((o) => !placeholderOption(o)).map((o) => o.text.trim()) : comboboxOptions(f.container);
+  return sel ? [...sel.options].filter((o) => !placeholderOption(o)).map(inGroup) : comboboxOptions(f.container);
 }
 
 export async function fillGeneric(f: ExtractedField, value: ProfileValue, timeoutMs = 3000, missed: string[] = []): Promise<FillResult> {
