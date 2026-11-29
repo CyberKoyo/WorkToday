@@ -8,6 +8,10 @@ describe('handleMessage', () => {
     const mapFields = vi.fn().mockResolvedValue(new Map([['wf-0', 'email']]));
     expect(await handleMessage({ type: 'map-fields', fields: [] }, { mapFields })).toEqual({ ok: true, mappings: [['wf-0', 'email']] });
   });
+  it('map-fields fallback: the server failure is named in an ok reply', async () => {
+    const mapFields = vi.fn().mockImplementation(async (_f, o) => { o.onFail(new MapError('network', 'x')); return new Map([['wf-0', 'email']]); });
+    expect(await handleMessage({ type: 'map-fields', fields: [] }, { mapFields })).toEqual({ ok: true, mappings: [['wf-0', 'email']], fallback: 'network' });
+  });
   it('map-fields error -> code', async () => {
     const mapFields = vi.fn().mockRejectedValue(new MapError('rate_limited', 'x'));
     expect(await handleMessage({ type: 'map-fields', fields: [] }, { mapFields })).toEqual({ ok: false, code: 'rate_limited' });

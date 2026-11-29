@@ -1,6 +1,7 @@
 import { MAX_FIELDS, MAX_LABEL_LEN, MAX_OPTIONS, type FieldDescriptor, type MapResponse, type ProfileKey } from '@wf/shared';
 import { getMapCache, saveMapCache } from '../storage/store';
 import { DEFAULT_API_BASE } from './apiBase';
+import { localKey } from './localMap';
 
 type Code = 'rate_limited' | 'server' | 'network' | 'bad_response';
 export class MapError extends Error {
@@ -65,7 +66,9 @@ async function request(fetchImpl: typeof fetch, apiBase: string, fields: FieldDe
 
 export async function mapFields(
   fields: FieldDescriptor[],
-  opts: { fetchImpl?: typeof fetch; apiBase?: string } = {},
+  // onFail: the server could not be reached or answered badly. With it, the cached mappings are kept and the rest read
+  // by the built-in label rules (localKey) instead of the fill stopping; without it, the MapError is thrown.
+  opts: { fetchImpl?: typeof fetch; apiBase?: string; onFail?: (e: MapError) => void } = {},
 ): Promise<Map<string, ProfileKey | null>> {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const apiBase = opts.apiBase ?? (import.meta.env.WXT_API_BASE || DEFAULT_API_BASE);
@@ -82,8 +85,15 @@ export async function mapFields(
   const reps = new Map<string, FieldDescriptor>();
   for (const f of misses) if (!reps.has(repKey(f))) reps.set(repKey(f), f);
   const byId = new Map<string, ProfileKey | null>();
-  for (const batch of batches([...reps.values()].map(forWire))) {
-    for (const m of (await request(fetchImpl, apiBase, batch)).mappings) byId.set(m.id, m.profileKey);
+  try {
+    for (const batch of batches([...reps.values()].map(forWire))) {
+      for (const m of (await request(fetchImpl, apiBase, batch)).mappings) byId.set(m.id, m.profileKey);
+    }
+  } catch (e) {
+    if (!(e instanceof MapError) || !opts.onFail) throw e;
+    opts.onFail(e);
+    for (const f of misses) out.set(f.id, localKey(f)); // not cached: the server's answer replaces it next time
+    return out;
   }
 
   for (const f of misses) {

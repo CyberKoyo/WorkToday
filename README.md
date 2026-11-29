@@ -106,7 +106,9 @@ without a prompt while the browser is signed in to Google; if it cannot, rows wa
 ### What runs where
 
 Everything runs in the user's browser, and their data stays in the extension's storage on their machine. The only service
-this project hosts is the mapping Worker below (form labels in, profile field names out). Gemini is called directly under
+this project hosts is the mapping Worker below (form labels in, profile field names out). When it cannot be reached,
+Auto-fill goes on with the labels it mapped before (kept in the extension) and built-in rules for the common ones (name,
+email, phone, address, profile links, resume, job and school rows), and the banner says so. Gemini is called directly under
 the user's key and Google Sheets directly under the user's Google sign-in, so neither needs a server of ours.
 
 ### Self-hosting the mapping server (optional)
