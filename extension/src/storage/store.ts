@@ -33,7 +33,7 @@ export const getAccountRefused = async () => (await get<string[]>(K.accountRefus
 export const addAccountRefused = async (host: string) => set(K.accountRefused, [...new Set([...(await getAccountRefused()), host])]);
 export const clearAccountRefused = async (host: string) => set(K.accountRefused, (await getAccountRefused()).filter((h) => h !== host));
 
-/** Every version of the resume the applicant added: Gemini reads them all. The first is the one attached to applications.
+/** Every version of the resume the applicant added: Gemini reads them all. A lone one is attached to applications; with several, the applicant picks one per application.
  * A resume stored before there was a list (under K.resume) counts as the list's only entry. */
 export const getResumes = async (): Promise<StoredFile[]> =>
   (await get<StoredFile[]>('resumes')) ?? [await get<StoredFile>(K.resume)].filter((f): f is StoredFile => !!f);
