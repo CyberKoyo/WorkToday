@@ -4,6 +4,7 @@ import { fileToStored, type StoredFile } from '@/src/storage/fileCodec';
 import { getApplications as getTracked } from '@/src/tracker/store';
 import { keyWorks, parseResume, ResumeParseError } from '@/src/gemini/parseResume';
 import { connectSheet, sheetsConfigured } from '@/src/sheets/sheets';
+import { checkGmail, getGmail, gmailConfigured } from '@/src/gmail/gmail';
 import { ALL_SITES, type BgMessage, type SyncReply } from '@/src/messages';
 import { renderProfileForm, readProfileForm, readCertProofs } from '@/src/options/profileForm';
 import { keepManualAnswers } from '@/src/options/mergeManual';
@@ -84,8 +85,24 @@ $('sheetBtn').onclick = async () => {
   await renderDashboard();
 };
 
+const replies = (n: number) => (n ? `Gmail: updated the status of ${n} application${n > 1 ? 's' : ''}.` : 'Gmail: no new replies to applications.');
+$('gmailBtn').hidden = $('gmailNote').hidden = !gmailConfigured;
+$('gmailBtn').onclick = async () => {
+  $<HTMLButtonElement>('gmailBtn').disabled = true;
+  try { status(replies(await checkGmail(true))); } catch (e) { status(`Gmail: ${errorMessage(e)}`); }
+  $<HTMLButtonElement>('gmailBtn').disabled = false;
+};
+// Once connected, the dashboard reads new replies by itself, at most hourly, without a prompt.
+async function autoGmail() {
+  const g = await getGmail();
+  if (!gmailConfigured || !g.at || Date.now() - g.at < 3600_000) return;
+  const n = await checkGmail(false).catch(() => 0);
+  if (n) status(replies(n));
+}
+
 async function init() {
   route();
+  void autoGmail();
   window.addEventListener('hashchange', route);
   await renderDashboard();
   browser.storage.onChanged.addListener(() => { void renderDashboard(); }); // an application logged in another tab shows up live
