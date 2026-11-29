@@ -19,7 +19,8 @@ Everything you give the extension is kept in the browser's extension storage on 
   set a passphrase under Settings, which encrypts them and your Gemini API key);
 - a cache of which form labels map to which profile fields.
 
-None of this is sent to the developer. **Delete all my data** on the setup page, or uninstalling the extension, deletes it.
+None of this is sent to the developer. **Export backup** under Settings saves a copy to a file on your computer, encrypted with a
+passphrase you choose; it goes nowhere else. **Delete all my data** on the setup page, or uninstalling the extension, deletes it.
 
 ## What leaves your browser, and to whom
 
