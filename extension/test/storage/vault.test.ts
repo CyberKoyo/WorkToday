@@ -11,7 +11,7 @@ beforeEach(async () => {
   fakeBrowser.reset();
   await saveApiKey('k-123');
   await saveAccountPassword('pw-acct');
-  await saveLoopSettings({ email: 'ada@x.com', password: 'pw-loop', submit: true });
+  await saveLoopSettings({ email: 'ada@x.com', password: 'pw-loop', submit: true, minFit: 0 });
 });
 
 describe('vault', () => {
@@ -26,7 +26,7 @@ describe('vault', () => {
     for (const secret of ['k-123', 'pw-acct', 'pw-loop']) expect(await stored()).not.toContain(secret);
     expect(await getApiKey()).toBe('k-123');
     expect(await getAccountPassword()).toBe('pw-acct');
-    expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: 'pw-loop', submit: true });
+    expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: 'pw-loop', submit: true, minFit: 0 });
   });
 
   it('locked: reads empty, refuses to overwrite, and opens only with the right passphrase', async () => {
@@ -64,7 +64,7 @@ describe('vault', () => {
     await lock();
     await forgetSecrets();
     expect(await vaultState()).toBe('off');
-    expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: '', submit: true });
+    expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: '', submit: true, minFit: 0 });
     expect(await getApiKey()).toBe('');
   });
 }, 60_000);

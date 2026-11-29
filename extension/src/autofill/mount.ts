@@ -14,7 +14,8 @@ import { asksIdentity } from '../generic/adapter';
 import { getApplications as getTracked, today } from '../tracker/store';
 import { likelyApplied } from '../tracker/seen';
 import { confirmsSubmit } from '../tracker/sent';
-import type { BgMessage } from '../messages';
+import type { BgMessage, FitReply } from '../messages';
+import { jobDescription } from '../tracker/description';
 
 // Past applications this job may be, as a line for the banner. Read once per page: the steps after it reuse it.
 async function seenNotice(): Promise<string> {
@@ -87,10 +88,17 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
     if (!r || (!r.filled && !r.skipped && !r.attention.length)) return 'nothing';
     return !r.attention.length && !r.answerError ? 'clean' : 'attention';
   };
+  // The posting where the site's job API or posting data has it, else this page's text (a form's page may be only its
+  // fields; Gemini says so and the job is applied to).
+  const screen = async () => {
+    const posting = await jobDescription(document, location.href).catch(() => '');
+    const job = `${document.title}\n${posting || document.body.innerText}`;
+    return ((await browser.runtime.sendMessage({ type: 'job-fit', job } satisfies BgMessage)) as FitReply | undefined)?.skip ?? '';
+  };
   const loopStep = async (clickApply: boolean) =>
     // The loop's password comes from the background, and only when a supported site shows a password box to type it in.
     step({ adapter, settings: { ...(await getLoopSettings()), password: adapter.id !== 'generic' && document.querySelector('input[type="password"]') ? await askSecret('loop') : '' }, fill: loopFill, top, clickApply, inPage: looping, asksIdentity: () => asksIdentity(document),
-      signInHere: adapter.id !== 'generic', foreign: adapter.id === 'generic' && !top && crossOrigin() });
+      signInHere: adapter.id !== 'generic', screen, foreign: adapter.id === 'generic' && !top && crossOrigin() });
   return { show: (auto?: boolean) => show(auto), loopStep };
 }
 

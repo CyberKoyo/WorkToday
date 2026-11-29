@@ -6,9 +6,9 @@ import { setNativeValue, TEXT_INPUT } from '../fill/dom';
  * What one poll of the job loop did in a frame.
  * `acted`: pressed the application's Next or Submit. `progress`: signed in, or the resume upload is reloading the page.
  * `waiting`: already pressed on this step and the page has not moved on. `filled`: filled, and submitting is off.
- * `stuck`: the applicant is needed. null: nothing to do here (yet).
+ * `stuck`: the applicant is needed. `skipped`: the job is not one to apply to (job fit). null: nothing to do here (yet).
  */
-export type Step = 'acted' | 'progress' | 'waiting' | 'filled' | 'stuck' | null;
+export type Step = 'acted' | 'progress' | 'waiting' | 'filled' | 'stuck' | 'skipped' | null;
 /** How the Auto-fill went: nothing left for the applicant, something left, mid resume reload, no field it could fill,
  * or (null) profile not set up. */
 export type Filled = 'clean' | 'attention' | 'reloading' | 'nothing' | null;
@@ -69,8 +69,19 @@ export function signIn(doc: Document, email: string, password: string): boolean 
 const ACTED = 'wf:loop-acted';
 const acted = () => { try { return sessionStorage.getItem(ACTED); } catch { return null; } };
 const markActed = (key: string) => { try { sessionStorage.setItem(ACTED, key); } catch { /* storage blocked: MAX_POLLS ends it */ } };
+// The job fit verdict for this tab's job: why it is skipped, '' to apply. Asked once, before its first step is filled.
+const FIT = 'wf:loop-fit';
 /** A new job in the same tab (an application the board shows in its own page). */
-export const resetActed = () => { try { sessionStorage.removeItem(ACTED); } catch { /* nothing to clear */ } };
+export const resetActed = () => { try { sessionStorage.removeItem(ACTED); sessionStorage.removeItem(FIT); } catch { /* nothing to clear */ } };
+async function skipFor(screen: () => Promise<string>): Promise<string> {
+  try {
+    const kept = sessionStorage.getItem(FIT);
+    if (kept !== null) return kept;
+  } catch { /* storage blocked: asked again each poll */ }
+  const why = await screen().catch(() => '');
+  try { sessionStorage.setItem(FIT, why); } catch { /* see above */ }
+  return why;
+}
 
 export interface StepDeps {
   adapter: Pick<AtsAdapter, 'isFormPage' | 'stepKey' | 'extract'>;
@@ -85,6 +96,8 @@ export interface StepDeps {
   asksIdentity: () => boolean;
   /** This frame is a supported ATS, matched by its own https URL: the only place the saved loop login is typed. */
   signInHere: boolean;
+  /** Why to leave this job unapplied ('' to apply), when the applicant set a lowest job fit. */
+  screen?: () => Promise<string>;
   /** An unlisted site's frame from another origin than the tab (a chat widget's or an ad's name/email box): never the
    * loop's to fill or send. Its banner still works by hand. */
   foreign?: boolean;
@@ -123,6 +136,9 @@ async function decide(d: StepDeps, doc: Document): Promise<Step> {
 
   const key = `form|${adapter.stepKey(doc)}`;
   if (acted() === key) return 'waiting';
+  // Screened before its first step is filled; the steps after it were already let through.
+  const skip = !acted() && s.minFit && d.screen ? await skipFor(d.screen) : '';
+  if (skip) { log('skipping this job:', skip); return 'skipped'; }
   const filled = await d.fill();
   log('Auto-fill:', filled ?? 'profile not set up');
   if (filled === 'reloading') return 'progress';

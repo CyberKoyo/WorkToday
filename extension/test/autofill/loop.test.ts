@@ -58,7 +58,7 @@ describe('loopStep', () => {
   const FORM = '<form><input id="fn"><button type="button" id="go">Submit application</button></form>';
   const deps = (over: Partial<StepDeps> & { filled?: Filled; submit?: boolean } = {}): StepDeps => ({
     adapter: { isFormPage: (doc) => !!doc.querySelector('#fn'), stepKey: () => 'step-1', extract: (doc) => [{ container: doc.querySelector('#fn') }] as never },
-    settings: { email: '', password: '', submit: over.submit ?? true },
+    settings: { email: '', password: '', submit: over.submit ?? true, minFit: 0 },
     fill: async () => (over.filled === undefined ? 'clean' : over.filled),
     top: true, clickApply: false, inPage: false, asksIdentity: () => false, signInHere: true, ...over,
   });
@@ -103,7 +103,7 @@ describe('loopStep', () => {
   it('signs in once per page with the saved login', async () => {
     document.body.innerHTML = '<form><input type="email"><input type="password"><button type="button" id="go">Sign In</button></form>';
     const go = clicks();
-    const d = deps({ settings: { email: 'ada@x.com', password: 'pw', submit: false } });
+    const d = deps({ settings: { email: 'ada@x.com', password: 'pw', submit: false, minFit: 0 } });
     expect(await loopStep(d)).toBe('progress');
     expect(await loopStep(d)).toBe('waiting');
     expect(go).toHaveBeenCalledTimes(1);
@@ -111,7 +111,7 @@ describe('loopStep', () => {
   it('never types the saved login outside a supported ATS', async () => {
     document.body.innerHTML = '<form><input type="email"><input type="password"><button type="button" id="go">Sign In</button></form>';
     const go = clicks();
-    expect(await loopStep(deps({ settings: { email: 'ada@x.com', password: 'pw', submit: false }, signInHere: false }))).toBeNull();
+    expect(await loopStep(deps({ settings: { email: 'ada@x.com', password: 'pw', submit: false, minFit: 0 }, signInHere: false }))).toBeNull();
     expect(go).not.toHaveBeenCalled();
     expect(document.querySelector<HTMLInputElement>('input[type="password"]')!.value).toBe('');
   });
@@ -123,6 +123,19 @@ describe('loopStep', () => {
     expect(await loopStep(deps({ clickApply: true }))).toBeNull();
     expect(go).toHaveBeenCalledTimes(1);
   });
+  it('screens a job once, before its first step, when a lowest fit is set', async () => {
+    document.body.innerHTML = FORM;
+    const fill = vi.fn(async (): Promise<Filled> => 'clean');
+    const screen = vi.fn().mockResolvedValue('fit 20/100: Needs a PhD.');
+    expect(await loopStep(deps({ fill, screen }))).toBe('acted'); // screening off: never asked
+    expect(screen).not.toHaveBeenCalled();
+    sessionStorage.clear();
+    const on = deps({ fill, screen, settings: { email: '', password: '', submit: true, minFit: 50 } });
+    expect(await loopStep(on)).toBe('skipped');
+    expect(await loopStep(on)).toBe('skipped');
+    expect(screen).toHaveBeenCalledTimes(1); // the verdict is kept for the tab
+    expect(fill).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('drive', () => {
@@ -133,6 +146,7 @@ describe('drive', () => {
     expect(await drive(script('progress', 'filled'), now)).toBe('filled');
     expect(await drive(script(), now)).toBe('none');
     expect(await drive(async () => ['acted'], now)).toBe('stuck');               // going round in circles
+    expect(await drive(script(null, 'skipped'), now)).toBe('skipped');
   });
   it('asks for the posting\'s Apply button once, after two quiet polls', async () => {
     const asked: boolean[] = [];

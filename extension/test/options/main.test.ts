@@ -12,7 +12,7 @@ function setDom() {
     <input id="accountPassword" type="password" />
     <button id="savePassword" type="button"></button>
     <button id="loopAllow" type="button"></button>
-    <input id="loopEmail" /><input id="loopPassword" type="password" /><input id="loopSubmit" type="checkbox" /><button id="saveLoop" type="button"></button>
+    <input id="loopEmail" /><input id="loopPassword" type="password" /><input id="loopSubmit" type="checkbox" /><input id="loopMinFit" type="number" /><button id="saveLoop" type="button"></button>
     <button id="wipe" type="button"></button>
     <p id="vaultState"></p><input id="passphrase" type="password" /><button id="vaultSet" type="button"></button><button id="vaultUnlock" type="button"></button>
     <button id="vaultLock" type="button"></button><button id="vaultOff" type="button"></button><button id="vaultForget" type="button"></button>
@@ -64,8 +64,9 @@ describe('options main', () => {
     $<HTMLInputElement>('loopEmail').value = ' ada@x.com ';
     $<HTMLInputElement>('loopPassword').value = 'pw';
     $<HTMLInputElement>('loopSubmit').checked = true;
+    $<HTMLInputElement>('loopMinFit').value = '45';
     $('saveLoop').click();
-    await vi.waitFor(async () => expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: 'pw', submit: true }));
+    await vi.waitFor(async () => expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: 'pw', submit: true, minFit: 45 }));
   });
   it('deletes all stored data only after the user confirms', async () => {
     await saveApiKey('k');

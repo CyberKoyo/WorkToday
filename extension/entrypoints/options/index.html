@@ -98,6 +98,8 @@
         <p class="note">Used wherever an application asks you to sign in or create an account first. Kept in this browser (unencrypted unless you lock your saved secrets below) and typed only on a supported application site that asks: pick a password you use nowhere else.</p>
         <div class="row"><label for="loopSubmit">Submit applications for me</label><input id="loopSubmit" type="checkbox" /></div>
         <p class="note">Off: the loop fills and leaves every tab for you. On: it also presses Next and Submit, but only on a step where nothing is left highlighted for you. Gemini's answers and essay drafts are sent as written, unread.</p>
+        <div class="row"><label for="loopMinFit">Skip jobs that fit me below</label><input id="loopMinFit" type="number" min="0" max="100" step="5" placeholder="off" /></div>
+        <p class="note">0 to 100, blank: apply to every job. Set, each job's posting is sent to Gemini with your profile (not your hand-entered answers) and scored on its requirements (degree, class year, experience, skills). A job scored lower, one that will not sponsor a visa when you need sponsorship, or one that needs a security clearance when you are not a U.S. citizen, is skipped and its tab closed. 40 skips clear mismatches only. Needs your Gemini key.</p>
         <p><button id="saveLoop" type="button">Save job loop settings</button></p>
       </div>
       <div class="card">

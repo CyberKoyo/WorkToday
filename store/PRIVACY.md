@@ -1,6 +1,6 @@
 # Job Application Filler — Privacy Policy
 
-Last updated: 2026-11-21
+Last updated: 2026-11-29
 
 Job Application Filler is a browser extension that fills job application forms from a profile you build and review
 yourself. This policy says what data the extension handles, where it goes, and why.
@@ -30,7 +30,9 @@ which are never sent. To draft an answer to an open question ("Why do you want t
 stored resume files, the page title and up to 8,000 characters of the job posting (from the job sites' public APIs
 below, else the posting's data on the page, else the job page's text) are sent. When a job page says
 nowhere in its data where the job is, up to 8,000 characters of its text (nothing from your profile) are sent to ask
-for the location, which the application log marks "(guessed)". These requests go
+for the location, which the application log marks "(guessed)". When you set a lowest job fit for the job loop, each
+job's title and up to 8,000 characters of its posting are sent with your profile (without the answers you enter by
+hand) to score the job. These requests go
 directly from your browser to Google under your key and are governed by Google's Gemini API terms. On Google's free tier,
 Google may use submitted content to improve its products.
 

@@ -59,7 +59,7 @@ Work down a whole list of jobs from a job board (jobright.ai, or any board whose
 2. Once per board: allow pop-ups for the board's site (the address bar shows a blocked-pop-up icon the first time). The loop
    presses the board's Apply buttons for you, and browsers block tabs opened without a real click.
 3. Optional, dashboard → Settings → **Job loop**: a sign-in email and password for applications that want an account first,
-   and **Submit applications for me**.
+   **Submit applications for me**, and **Skip jobs that fit me below** (see below).
 4. On the board, click the toolbar button, press **Auto-fill this page**, then **Loop jobs**. Each job opens in its own tab and is stepped there: sign in
    if asked, press the posting's Apply button if the form is one click away, Auto-fill each step. When a board shows the
    application inside its own page instead of a new tab, it is filled there. Then the loop returns to the board for the next
@@ -69,7 +69,14 @@ Work down a whole list of jobs from a job board (jobright.ai, or any board whose
 With submitting off, every tab is left filled for you to review and send. With it on, the loop also presses Next / Save and
 Continue / Submit, but only on a step where Auto-fill left nothing highlighted for you; any other job is left open at that
 step. The closing line counts jobs as *sent* (Submit was pressed and the form went away: check the tab for the site's
-confirmation), *filled*, *need you*, or *no form*.
+confirmation), *filled*, *need you*, *skipped as poor fits*, or *no form*.
+
+With a lowest fit set (0–100) and a Gemini key, each job's posting is sent to Gemini with your profile before its first
+step is filled, and scored on its requirements (degree and field, class year, years of experience, skills). The loop skips
+the job, and closes its tab, when the score is below yours, when the posting will not sponsor a visa and your profile says you
+need sponsorship, or when it needs a security clearance and your profile does not say you are a U.S. citizen. 40 skips
+clear mismatches only; 70 keeps jobs whose requirements you meet. When Gemini fails or the page is not a posting, the
+job is applied to.
 
 - Forms in frames from another site than the page (chat widgets, ads) are never filled by the loop; a supported site's
   own frame (an embedded Greenhouse form) still is.

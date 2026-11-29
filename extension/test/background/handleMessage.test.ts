@@ -87,7 +87,7 @@ describe('handleMessage', () => {
     const { saveAccountPassword, saveLoopSettings } = await import('../../src/storage/store');
     fakeBrowser.reset();
     await saveAccountPassword('pw-acct');
-    await saveLoopSettings({ email: 'ada@x.com', password: 'pw-loop', submit: false });
+    await saveLoopSettings({ email: 'ada@x.com', password: 'pw-loop', submit: false, minFit: 0 });
     const ask = (which: 'account' | 'loop', frameUrl?: string) => handleMessage({ type: 'secret', which }, {}, {}, frameUrl);
     expect(await ask('account', 'https://acme.wd5.myworkdayjobs.com/en-US/careers/login')).toEqual({ value: 'pw-acct' });
     expect(await ask('loop', 'https://acme.icims.com/jobs/1/login')).toEqual({ value: 'pw-loop' });
@@ -95,6 +95,23 @@ describe('handleMessage', () => {
     expect(await ask('loop', 'https://acme.example/careers/login')).toEqual({ value: '' }); // the generic reader's sites
     expect(await ask('loop', 'http://acme.icims.com/jobs/1/login')).toEqual({ value: '' });
     expect(await ask('loop')).toEqual({ value: '' });
+  });
+  it('job-fit: screens only with a lowest fit, a key and a profile, and applies when Gemini fails', async () => {
+    const { fakeBrowser } = await import('wxt/testing/fake-browser');
+    const { saveLoopSettings, saveProfile } = await import('../../src/storage/store');
+    const { emptyProfile } = await import('../../src/profile/profile');
+    fakeBrowser.reset();
+    const fit = vi.fn().mockResolvedValue({ described: true, score: 20, noSponsorship: false, clearance: false, reason: 'Needs a PhD.' });
+    const ask = () => handleMessage({ type: 'job-fit', job: 'Research Scientist. PhD required.' }, { fit });
+    await saveProfile({ ...emptyProfile(), firstName: 'Ada', reviewed: true });
+    await saveApiKey('K');
+    await saveLoopSettings({ email: '', password: '', submit: false, minFit: 0 });
+    expect(await ask()).toEqual({ skip: '' });
+    expect(fit).not.toHaveBeenCalled();
+    await saveLoopSettings({ email: '', password: '', submit: false, minFit: 50 });
+    expect(await ask()).toEqual({ skip: 'fit 20/100: Needs a PhD.' });
+    fit.mockRejectedValueOnce(new Error('Gemini is overloaded'));
+    expect(await ask()).toEqual({ skip: '' });
   });
   it('says the Gemini key is locked instead of asking Gemini without it', async () => {
     const { fakeBrowser } = await import('wxt/testing/fake-browser');

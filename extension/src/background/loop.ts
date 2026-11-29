@@ -42,6 +42,7 @@ export async function loopJob(msg: { known: number[]; url?: string }, boardId: n
     return steps;
   });
   log(`tab ${job} ended:`, outcome);
+  if (outcome === 'skipped') await browser.tabs.remove(job).catch(() => {}); // the applicant closed it already
   await browser.tabs.update(boardId, { active: true }).catch(() => {}); // board closed: its loop is gone with it
   return { ok: true, known: await tabIds(), outcome };
 }

@@ -123,6 +123,7 @@ async function fillSecrets() {
   $<HTMLInputElement>('loopEmail').value = loop.email;
   $<HTMLInputElement>('loopPassword').value = loop.password;
   $<HTMLInputElement>('loopSubmit').checked = loop.submit;
+  $<HTMLInputElement>('loopMinFit').value = loop.minFit ? String(loop.minFit) : '';
 }
 
 async function renderVault() {
@@ -217,10 +218,11 @@ $('loopAllow').onclick = async () => {
 };
 
 $('saveLoop').onclick = async () => {
-  const s = { email: $<HTMLInputElement>('loopEmail').value.trim(), password: $<HTMLInputElement>('loopPassword').value, submit: $<HTMLInputElement>('loopSubmit').checked };
+  const s = { email: $<HTMLInputElement>('loopEmail').value.trim(), password: $<HTMLInputElement>('loopPassword').value, submit: $<HTMLInputElement>('loopSubmit').checked,
+    minFit: Math.min(100, Math.max(0, Math.round(Number($<HTMLInputElement>('loopMinFit').value) || 0))) };
   try {
     await saveLoopSettings(s);
-    status(`Job loop saved. ${s.submit ? 'It will submit applications for you.' : 'It fills and leaves submitting to you.'}`);
+    status(`Job loop saved. ${s.submit ? 'It will submit applications for you.' : 'It fills and leaves submitting to you.'}${s.minFit ? ` It skips jobs that fit you below ${s.minFit}.` : ''}`);
   } catch (e) {
     status(`Could not save: ${errorMessage(e)}`);
   }

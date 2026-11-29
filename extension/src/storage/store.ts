@@ -62,9 +62,10 @@ export const getSheet = async () => (await get<Sheet>(K.sheet)) ?? {};
 export const saveSheet = (s: Sheet) => set(K.sheet, s);
 
 /** Job loop: the login to use wherever an application wants an account, and whether the loop presses Submit itself. */
-export interface LoopSettings { email: string; password: string; submit: boolean }
+/** `minFit`: skip jobs Gemini scores below it (0-100); 0 applies everywhere unscreened. */
+export interface LoopSettings { email: string; password: string; submit: boolean; minFit: number }
 export async function getLoopSettings(): Promise<LoopSettings> {
-  const s = { email: '', password: '' as string | Sealed, submit: false, ...(await get<Omit<LoopSettings, 'password'> & { password: string | Sealed }>('loop')) };
+  const s = { email: '', password: '' as string | Sealed, submit: false, minFit: 0, ...(await get<Omit<LoopSettings, 'password'> & { password: string | Sealed }>('loop')) };
   return { ...s, password: await open(s.password) };
 }
 export const saveLoopSettings = async (s: LoopSettings) => set('loop', { ...s, password: await seal(s.password) });
