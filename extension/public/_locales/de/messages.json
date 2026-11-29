@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Job Application Filler"
+  },
+  "extDescription": {
+    "message": "Füllt Bewerbungen aus deinem geprüften Lebenslauf-Profil aus und führt eine Liste deiner Bewerbungen."
+  },
+  "autofillCommand": {
+    "message": "Diese Seite ausfüllen"
+  }
+}

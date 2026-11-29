@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchOption } from '../../src/fill/matchOption';
+import { matchOption, norm } from '../../src/fill/matchOption';
 
 const DISABILITY = ['Yes, I have a disability (or previously had a disability)', 'No, I do not have a disability and have not had one in the past', "I don't wish to answer"];
 
@@ -206,5 +206,19 @@ describe("matchOption: the employer's own site in a referral list", () => {
   });
   it('takes nothing when only job boards and events are listed', () => {
     expect(matchOption('Company career site', OTHERS, { employer: 'Nvidia' })).toBe(-1);
+  });
+});
+
+describe('matchOption in other languages', () => {
+  it('reads yes and no as other languages list them, accents or not', () => {
+    expect(matchOption('Yes', ['Sí', 'No'])).toBe(0);
+    expect(matchOption('No', ['Sim', 'Não'])).toBe(1);
+    expect(matchOption('No', ['Oui', 'Non'])).toBe(1);
+    expect(matchOption('Yes', ['Nein', 'Ja'])).toBe(1);
+  });
+  it('keeps letters of any script', () => {
+    expect(norm('Ünïversität München')).toBe('universitat munchen');
+    expect(norm('はい')).toBe('はい');
+    expect(matchOption('Россия', ['США', 'Россия'])).toBe(1);
   });
 });

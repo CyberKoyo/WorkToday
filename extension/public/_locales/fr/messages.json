@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Job Application Filler"
+  },
+  "extDescription": {
+    "message": "Remplit vos candidatures à partir de votre profil de CV vérifié et garde la liste des postes où vous avez postulé."
+  },
+  "autofillCommand": {
+    "message": "Remplir cette page"
+  }
+}
