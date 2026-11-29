@@ -1,6 +1,6 @@
 # Job Application Filler — Privacy Policy
 
-Last updated: 2026-11-21
+Last updated: 2026-11-29
 
 Job Application Filler is a browser extension that fills job application forms from a profile you build and review
 yourself. This policy says what data the extension handles, where it goes, and why.
@@ -35,7 +35,9 @@ directly from your browser to Google under your key and are governed by Google's
 Google may use submitted content to improve its products.
 
 **The mapping server (operated by the developer on Cloudflare Workers).** To decide which profile field each form box
-wants, the extension sends the form's field labels, field types, section headings and answer option texts. It never
+wants, the extension sends the form's field labels, field types, section headings and answer option texts. When a
+list words a fixed answer its own way ("I am not a protected veteran"), it sends that question, its options and the
+extension's built-in list of possible answers (such as yes, no, veteran, decline), and picks yours itself. It never
 sends your profile values, your resume or anything you typed. Cloudflare processes your IP address to apply a rate
 limit. The server keeps no record of requests; if the AI model fails, an error message without the request content is
 written to the server's error log.

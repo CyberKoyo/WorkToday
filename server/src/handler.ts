@@ -2,6 +2,7 @@ import { validateMapRequest } from '@wf/shared';
 import { buildMessages, RESPONSE_SCHEMA } from './prompt';
 import { sanitizeMappings } from './sanitize';
 import { privacyPage } from './privacy';
+import { buildOptionMessages, OPTION_SCHEMA, sanitizeOptionMatches, validateOptionRequest } from './options';
 
 export interface Env {
   AI: { run(model: string, input: unknown): Promise<{ response?: unknown }> };
@@ -33,7 +34,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (pathname === '/health') return json({ ok: true });
   // The store listings link here.
   if (pathname === '/privacy') return new Response(privacyPage, { headers: { 'content-type': 'text/html; charset=utf-8' } });
-  if (pathname !== '/v1/map-fields') return json({ error: 'not found' }, 404);
+  if (pathname !== '/v1/map-fields' && pathname !== '/v1/match-options') return json({ error: 'not found' }, 404);
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   if (!EXTENSION_ORIGIN.test(request.headers.get('origin') ?? '')) return json({ error: 'forbidden' }, 403);
 
@@ -45,6 +46,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (text.length > MAX_BODY_BYTES) return json({ error: 'body too large' }, 413);
   let body: unknown;
   try { body = JSON.parse(text); } catch { return json({ error: 'invalid JSON' }, 400); }
+  if (pathname === '/v1/match-options') return matchOptions(body, env);
   const v = validateMapRequest(body);
   if (!v.ok) return json({ error: v.error }, 400);
 
@@ -70,4 +72,24 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const mapped = sanitizeMappings(raw, v.value);
   if (key) await env.MAP_CACHE!.put(key, JSON.stringify(mapped), { expirationTtl: CACHE_TTL_S }).catch(() => {}); // a miss next time, nothing worse
   return json(mapped);
+}
+
+async function matchOptions(body: unknown, env: Env): Promise<Response> {
+  const v = validateOptionRequest(body);
+  if (!v.ok) return json({ error: v.error }, 400);
+  if (env.GLOBAL_LIMITER && !(await env.GLOBAL_LIMITER.limit({ key: 'all' })).success) return json({ error: 'rate limited' }, 429);
+  let raw: unknown;
+  try {
+    const out = await env.AI.run(env.MODEL || DEFAULT_MODEL, {
+      messages: buildOptionMessages(v.value),
+      response_format: { type: 'json_schema', json_schema: OPTION_SCHEMA },
+      temperature: 0,
+      max_tokens: 1024,
+    });
+    raw = typeof out.response === 'string' ? JSON.parse(out.response) : out.response;
+  } catch (e) {
+    console.error('model error', e);
+    return json({ error: 'model error' }, 502);
+  }
+  return json(sanitizeOptionMatches(raw, v.value));
 }

@@ -6,7 +6,7 @@ import { rememberAnswers } from '../answers/remembered';
 import { storedToFile } from '../storage/fileCodec';
 import type { AtsAdapter } from '../ats/types';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
-import type { AnswerReply, BgMessage, MapReply } from '../messages';
+import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
 import { clearAdvance, complete, markAdvance, markAccountTried, nextButton } from './advance';
 import { waitFor } from '../fill/dom';
@@ -96,6 +96,8 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     resumeDone,
     remembered: await getSavedAnswers(),
     answer: answerViaBackground,
+    meanings: async (label, options, meanings) =>
+      ((await browser.runtime.sendMessage({ type: 'match-options', label, options, meanings } satisfies BgMessage)) as OptionReply | undefined)?.matches ?? [],
     options: adapter.options,
   };
   // A step Auto-fill just moved to can still be rendering (live Bloomberg: the questions step read as empty and
