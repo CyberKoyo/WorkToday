@@ -2,8 +2,9 @@ import { US_STATES } from './usStates';
 import { matchDegree } from './degree';
 
 const ALIASES: Record<string, string[]> = {
-  yes: ['yes', 'y', 'true'],
-  no: ['no', 'n', 'false'],
+  // And as Spanish, Portuguese, French, Italian, German and Dutch forms list them (accents dropped by norm).
+  yes: ['yes', 'y', 'true', 'si', 'sim', 'oui', 'ja'],
+  no: ['no', 'n', 'false', 'nao', 'non', 'nein', 'nee'],
   decline: ["i don't wish to answer", 'i do not wish to answer', 'decline to self identify', 'i decline to self identify',
     'prefer not to say', 'i choose not to disclose', 'decline to answer', 'i prefer not to answer', 'i do not wish to self identify',
     'not declared', 'choose not to specify'],
@@ -37,8 +38,10 @@ for (const [from, to] of DEGREE_ALIASES) for (const k of from) ALIASES[k] = [...
 
 const FILLER = new Set(['and', 'of', 'the', 'in', 'for', 'a', 'an']);
 
+// Letters of any script kept, accents dropped ("Sí" is "si", "Não" is "nao"): an ASCII-only fold turned them into stray
+// letters, and every label in Japanese or Cyrillic into the same empty string.
 export function norm(s: string): string {
-  return s.toLowerCase().replace(/['’‘]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/['’‘]/g, '').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function candidatesFor(value: string): string[] {

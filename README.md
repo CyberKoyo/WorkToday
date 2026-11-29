@@ -215,6 +215,15 @@ hosted mapping server and leaves Google Sheets sync off.
 Listing text, reviewer notes, permission justifications, the privacy policy, the promo tile and 1280x800 screenshots are in `store/`.
 The mapping server serves the privacy policy at `/privacy`: redeploy it (`npm run deploy -w server`) after changing `store/PRIVACY.md`.
 
+**Microsoft Edge:** the Chrome zip goes to Edge Add-ons (Partner Center) as it is; Edge runs Chrome extensions.
+**Safari:** on a Mac with Xcode, `xcrun safari-web-extension-converter extension/.output/chrome-mv3` makes an Xcode
+project to sign and submit through App Store Connect (an Apple Developer account is needed). Neither is set up yet.
+
+**Languages:** the name, description and shortcut label are in `extension/public/_locales` (English, Spanish, French,
+German, Brazilian Portuguese); the store listing and the extension's own pages are English. Forms in other languages:
+the mapping server's model reads their labels, and yes/no lists in those languages are matched; other built-in rules
+read English labels.
+
 ## Tests
 
 `npm test` runs the shared, server, and extension suites.
