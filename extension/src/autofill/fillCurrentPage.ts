@@ -5,7 +5,7 @@ import { askSecret } from './secret';
 import { rememberAnswers } from '../answers/remembered';
 import { storedToFile } from '../storage/fileCodec';
 import type { AtsAdapter } from '../ats/types';
-import { runAutofill, formatReport, type AutofillReport } from './runAutofill';
+import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
 import type { AnswerReply, BgMessage, MapReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
 import { clearAdvance, complete, markAdvance, markAccountTried, nextButton } from './advance';
@@ -72,11 +72,11 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   }
   const stored = await getResume();
   const proofs = await getCertProofs();
-  let read = 0; // fields the last pass saw
+  let read = new Set<string>(); // what the last pass could fill (openFields)
   const deps: Parameters<typeof runAutofill>[0] = {
     profile,
     resume: stored ? storedToFile(stored) : null,
-    extract: () => { const f = adapter.extract(document); read = f.length; return f; },
+    extract: () => { const f = adapter.extract(document); read = openFields(f); return f; },
     map: mapViaBackground,
     fill: adapter.fill,
     // Marked before the upload: the page may start unloading as soon as the input changes.
@@ -105,10 +105,12 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     return n > 0 && held >= 8 ? true : null; // 8 polls of 50ms
   }, 4000);
   let report = await runAutofill(deps);
-  // An answer can reveal a follow-up ("What is your Current Degree Program?" after "Yes", live RTX): fill again for it.
-  // Workday shows the follow-up a moment after the answer lands.
-  const grew = () => waitFor(() => (adapter.extract(document).length > read ? true : null), 1500);
-  for (let pass = 0; pass < 2 && !report.reloading && (await grew()); pass++) {
+  // An answer can reveal a follow-up ("What is your Current Degree Program?" after "Yes", live RTX; State once Country
+  // is picked, live Dayforce and Eightfold; ADP's next screening question): fill again for it, without another press.
+  // Workday shows the follow-up a moment after the answer lands; Dayforce unlocks State after a lookup.
+  const grew = () => waitFor(() => (revealed(read, openFields(adapter.extract(document))) ? true : null), 2000);
+  // Only after something was filled: nothing else on this page can reveal a field.
+  for (let pass = 0; pass < 3 && report.filled && !report.reloading && (await grew()); pass++) {
     const more = await runAutofill({ ...deps, resumeDone: true });
     report = { ...more, filled: report.filled + more.filled, recalled: (report.recalled ?? 0) + (more.recalled ?? 0),
       answered: [...(report.answered ?? []), ...(more.answered ?? [])], missed: [...report.missed, ...more.missed] };
