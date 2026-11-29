@@ -1,4 +1,6 @@
 import '@/src/ui/page.css';
+import { addProfile, deleteProfile, profileNames, switchProfile } from '@/src/storage/store';
+import { exportBackup, importBackup } from '@/src/storage/backup';
 import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveCertProofs, saveLoopSettings, saveProfile, saveResumes } from '@/src/storage/store';
 import { fileToStored, type StoredFile } from '@/src/storage/fileCodec';
 import { getApplications as getTracked } from '@/src/tracker/store';
@@ -109,6 +111,7 @@ async function init() {
   await fillSecrets();
   await renderAllowed();
   await renderVault();
+  await renderPersonas();
   await renderResumes();
   const profile = await getProfile();
   renderProfileForm($('form'), profile ?? emptyProfile(), await getCertProofs());
@@ -162,7 +165,23 @@ $('vaultForget').onclick = vaultAction(async () => {
   return 'Cleared. Enter your Gemini key and passwords again.';
 });
 
-// The stored resume versions. The first is the file attached to applications; any other can take its place.
+async function renderPersonas() {
+  const { active, names } = await profileNames();
+  $('persona').replaceChildren(...names.map((n) => Object.assign(document.createElement('option'), { value: n, textContent: n })));
+  $<HTMLSelectElement>('persona').value = active;
+  $<HTMLButtonElement>('personaDelete').disabled = names.length < 2;
+}
+// Every box on the page shows the profile that was in use: the page reloads to show the new one.
+const personaChange = (change: () => Promise<void>) => async () => {
+  try { await change(); location.reload(); } catch (e) { status(errorMessage(e)); }
+};
+$('persona').onchange = personaChange(() => switchProfile($<HTMLSelectElement>('persona').value));
+$('personaAdd').onclick = personaChange(() => addProfile($<HTMLInputElement>('personaName').value));
+$('personaDelete').onclick = async () => {
+  if (confirm(`Delete the profile ${$<HTMLSelectElement>('persona').value} and its resumes?`)) await personaChange(deleteProfile)();
+};
+
+// The stored resume versions. One is attached to every application; with several, the banner asks which, once per application.
 async function renderResumes() {
   const list = await getResumes();
   const button = (text: string, label: string, next: () => StoredFile[], done: string) => {
@@ -172,11 +191,10 @@ async function renderResumes() {
     b.setAttribute('aria-label', label); // the visible text alone does not say which file
     return b;
   };
-  $('resumes').replaceChildren(...list.map((r, i) => {
+  $('resumes').replaceChildren(...list.map((r) => {
     const li = document.createElement('li');
     const added = r.addedAt ? `, uploaded ${new Date(r.addedAt).toLocaleDateString('en-CA')}` : '';
-    li.append(`${r.name}${added}`, i ? ' ' : ' (attached to applications) ');
-    if (i) li.append(button('Attach this one', `Attach ${r.name} to applications`, () => [r, ...list.filter((x) => x !== r)], `${r.name} is now attached to applications.`), ' ');
+    li.append(`${r.name}${added} `);
     li.append(button('Remove', `Remove ${r.name}`, () => list.filter((x) => x !== r), `Removed ${r.name}. Press Read resumes to rebuild the profile without it.`));
     return li;
   }));
@@ -223,6 +241,30 @@ $('saveLoop').onclick = async () => {
     status(`Job loop saved. ${s.submit ? 'It will submit applications for you.' : 'It fills and leaves submitting to you.'}`);
   } catch (e) {
     status(`Could not save: ${errorMessage(e)}`);
+  }
+};
+
+$('backupExport').onclick = async () => {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await exportBackup($<HTMLInputElement>('backupPass').value)], { type: 'application/json' }));
+    a.download = `job-application-filler-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    status('Backup saved to your downloads. Keep the passphrase: without it the file cannot be opened.');
+  } catch (e) {
+    status(`Could not export: ${errorMessage(e)}`);
+  }
+};
+$('backupImport').onclick = async () => {
+  const file = $<HTMLInputElement>('backupFile').files?.[0];
+  if (!file) { status('Choose the backup file first.'); return; }
+  if (!confirm('Replace everything stored in this browser with this backup?')) return;
+  try {
+    await importBackup(await file.text(), $<HTMLInputElement>('backupPass').value);
+    location.reload(); // every box on this page still shows the old values
+  } catch (e) {
+    status(`Could not import: ${errorMessage(e)}`);
   }
 };
 

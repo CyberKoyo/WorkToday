@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucket, countThisWeek, followUpDue, followUpOn, perDay, rates, statusCounts } from '../../src/popup/stats';
+import { bucket, countThisWeek, followUpDue, followUpOn, rates, statusCounts } from '../../src/popup/stats';
 import type { Application } from '../../src/tracker/store';
 
 const today = new Date(2026, 10, 24, 23, 30); // late evening: a UTC date would already be the 25th in the Americas
@@ -8,12 +8,6 @@ const app = (date: string, status = 'Applied'): Application => ({ id: date + sta
 describe('popup stats', () => {
   it('this week covers today and the 6 days before, not day 7', () => {
     expect(countThisWeek([app('2026-11-24'), app('2026-11-18'), app('2026-11-17')], today)).toBe(2);
-  });
-  it('per-day series has 14 local days ending today', () => {
-    const s = perDay([app('2026-11-24'), app('2026-11-24')], today);
-    expect(s).toHaveLength(14);
-    expect(s[13]).toEqual({ date: '2026-11-24', count: 2 });
-    expect(s[0]?.date).toBe('2026-11-11');
   });
   it("folds the log's statuses into the pipeline's five", () => {
     expect(['Interview Scheduled', 'interview completed', 'Assessment', 'Phone screen', 'Withdrawn', '', 'offer', 'Rejected after onsite'].map(bucket))

@@ -38,9 +38,11 @@ You need Node.js and a Gemini API key. No server setup is required.
    - Firefox: `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → `extension/.output/firefox-mv2/manifest.json`
      (temporary add-ons are removed when Firefox restarts).
 4. The extension's options page opens on install (the dashboard; it lists what is left to set up). Under Settings, press **Get a free key**,
-   create a Gemini API key in Google AI Studio and paste it: it is saved and checked on paste. Under Profile, add your resume
+   create a Gemini API key in Google AI Studio and paste it: it is saved and checked on paste. A Claude API key
+   (`sk-ant-…`, Anthropic Console, paid) pasted there instead sends the same requests to Claude (Claude Opus 5.5). Under Profile, add your resume
    (PDF, .docx or .txt; several versions at once if you keep them — they are read together into one profile, and the first
-   is the file attached to applications unless you pick another), press **Read resumes**, review every field (personal projects
+   is the file attached to applications; with several, the banner asks which to upload once at the start of each
+   application, and that pick holds through its steps and the sites it moves through until it is sent), press **Read resumes**, review every field (personal projects
    are read off the resume too, and you can add ones it does not list; Gemini uses them for answers and essay drafts) (work authorization, sponsorship and EEO answers are never inferred — enter them
    yourself), and save. Optional, under Settings: an **Account password** for the accounts Workday asks you to create.
 5. On a supported application, press **Auto-fill** in the banner. On any other site, click the extension's toolbar button
@@ -49,6 +51,12 @@ You need Node.js and a Gemini API key. No server setup is required.
    count as filled, so check them on the site's review page before you submit. **Alt+Shift+J** runs Auto-fill on the
    page you are on, any site, with no clicks (change it at `chrome://extensions/shortcuts`, or in Firefox under
    Add-ons → ⚙ → Manage Extension Shortcuts).
+
+### Several profiles
+
+Dashboard → Profile → **Profiles**: **New profile from this one** copies the profile in use (and its resumes) under a new
+name, for another kind of job. Pick the one to fill with there or in the toolbar popup; each keeps its own resumes.
+Saved answers, passwords and settings are shared by all of them.
 
 ### Job loop
 
@@ -89,7 +97,10 @@ The date is the day you filled it, until the site shows its confirmation ("Thank
 submitted") within two hours of the fill: then it is the day you submitted. A row already in the Google Sheet keeps its
 fill date. Confirmations worded otherwise, or shown only by email, are not seen.
 
-Each application moves down a pipeline you set in the Applications log (or the toolbar popup): Applied, Screen
+The toolbar button opens the Applications log itself: the table with search, Edit and Delete, adding a row, and
+import, under Auto-fill and the follow-ups (**Open in a tab** for more room).
+
+Each application moves down a pipeline you set in the Applications log: Applied, Screen
 (or Assessment), Interview Scheduled / Completed, Offer, Rejected, Withdrawn. The log and the popup show how many heard
 back, reached an interview or got an offer. An open application (Applied, Screen, Interview) comes up under **Follow up**
 in the popup a week after you applied, or on the day you set in the log; the toolbar icon shows how many are due.
@@ -134,7 +145,7 @@ to its URL (or `http://localhost:8787` for `npm run dev -w server`), then rebuil
 
 ## Privacy
 
-Your resumes (every version you add) go only to Google Gemini under your key. The mapping server only sees form labels, never your data.
+Your resumes (every version you add) go only to Google Gemini under your key. The mapping server only sees form labels and option lists, never your data: when a list words an EEO or yes/no answer its own way, it is asked which option means each possible answer ("not a veteran", "decline"…), never which is yours, and the extension picks yours.
 Questions no profile field covers go to Gemini too, under your key, with your profile minus the answers you enter by hand
 (work authorization, sponsorship, salary, EEO; your earliest start date, relocation answer and whether you worked at the employer
 before are sent). Gemini picks only from the options a question offers; on Greenhouse and unlisted sites a dropdown is opened and
@@ -154,7 +165,7 @@ Answers you type into highlighted fields are saved in the extension (this browse
 written answers included (except "why…" questions, which are about one employer); a saved written answer is used instead of a new draft.
 The account password is stored in the extension (this browser only), unencrypted unless you set a passphrase under Settings → **Lock your saved secrets** (which encrypts it, the loop's password and the Gemini key; unlock once per browser session). It is typed only into a site's own password boxes; it never goes to Gemini or the mapping server. Use one made for job applications.
 Your date of birth stays in this browser and is used only for ADP's tax credit opt-out; it never goes to Gemini or the mapping server, and no other form gets it.
-**Delete all my data** (Settings) clears everything the extension stores in this browser. The full privacy policy is `store/PRIVACY.md`, served by the mapping server at `/privacy`.
+**Export backup** (Settings) saves everything the extension stores (profile, resumes, answers, applications, settings, the Gemini key and passwords) to one file, encrypted (AES-GCM, PBKDF2) with a passphrase you choose; **Import backup** in another browser replaces what is stored there with it. Google sign-ins are not in the file. **Delete all my data** (Settings) clears everything the extension stores in this browser. The full privacy policy is `store/PRIVACY.md`, served by the mapping server at `/privacy`.
 The extension never overwrites a field that already has a value, and never submits an application unless you turn on
 **Submit applications for me** for the job loop. On its own it moves to the next step only when every field on the current one
 was filled, and only through a button named Next or Continue (ADP: the pager arrow, never on the last step). The loop's sign-in email and password are stored in the extension

@@ -33,7 +33,7 @@ export const getAccountRefused = async () => (await get<string[]>(K.accountRefus
 export const addAccountRefused = async (host: string) => set(K.accountRefused, [...new Set([...(await getAccountRefused()), host])]);
 export const clearAccountRefused = async (host: string) => set(K.accountRefused, (await getAccountRefused()).filter((h) => h !== host));
 
-/** Every version of the resume the applicant added: Gemini reads them all. The first is the one attached to applications.
+/** Every version of the resume the applicant added: Gemini reads them all. A lone one is attached to applications; with several, the applicant picks one per application.
  * A resume stored before there was a list (under K.resume) counts as the list's only entry. */
 export const getResumes = async (): Promise<StoredFile[]> =>
   (await get<StoredFile[]>('resumes')) ?? [await get<StoredFile>(K.resume)].filter((f): f is StoredFile => !!f);
@@ -47,6 +47,10 @@ export const saveCertProofs = (p: Record<string, StoredFile>) => set(K.certProof
 export const getMapCache = async () => (await get<Record<string, ProfileKey>>(K.mapCache)) ?? {};
 export const saveMapCache = (c: Record<string, ProfileKey>) =>
   set(K.mapCache, Object.fromEntries(Object.entries(c).slice(-MAP_CACHE_MAX))); // newest kept: new labels are added last
+
+// Option lists the mapping server read (api/optionClient), newest kept.
+export const getOptionCache = async () => (await get<Record<string, Array<number | null>>>('optionMatches')) ?? {};
+export const saveOptionCache = (c: Record<string, Array<number | null>>) => set('optionMatches', Object.fromEntries(Object.entries(c).slice(-500)));
 
 /** One logged application. `synced`: its row is in the Google Sheet. */
 // seen: the other addresses this application was filled at (its later steps, the ATS a careers page led to); at: when
@@ -93,3 +97,50 @@ export const getSavedAnswers = async () => (await get<Record<string, ProfileValu
 let answerWrites: Promise<unknown> = Promise.resolve();
 export const saveAnswer = (key: string, value: ProfileValue) =>
   (answerWrites = answerWrites.catch(() => {}).then(async () => set(K.answers, { ...(await getSavedAnswers()), [key]: value })));
+
+/** Profiles kept for other kinds of job (software, data…): a profile and its resumes each. The one in use is the profile
+ * and resumes above; the others wait here, by name. */
+interface Persona { profile?: Profile; resumes: StoredFile[] }
+interface Personas { active: string; others: Record<string, Persona> }
+const getPersonas = async (): Promise<Personas> => (await get<Personas>('personas')) ?? { active: 'Main', others: {} };
+const current = async (): Promise<Persona> => ({ profile: await get<Profile>(K.profile), resumes: await getResumes() });
+async function use(p: Persona) {
+  if (p.profile) await saveProfile(p.profile); else await browser.storage.local.remove(K.profile);
+  await saveResumes(p.resumes);
+}
+
+/** The profile names, the one in use first. */
+export async function profileNames(): Promise<{ active: string; names: string[] }> {
+  const p = await getPersonas();
+  return { active: p.active, names: [p.active, ...Object.keys(p.others).sort()] };
+}
+
+/** Put the profile in use away under its name and take out `name`'s. */
+export async function switchProfile(name: string): Promise<void> {
+  const p = await getPersonas();
+  const next = p.others[name];
+  if (name === p.active || !next) return;
+  const { [name]: _taken, ...rest } = p.others;
+  const others = { ...rest, [p.active]: await current() };
+  await use(next);
+  await set('personas', { active: name, others });
+}
+
+/** A new profile named `name`, starting as a copy of the one in use, and switched to. */
+export async function addProfile(name: string): Promise<void> {
+  const p = await getPersonas();
+  name = name.trim();
+  if (!name) throw new Error('Name the new profile.');
+  if (name === p.active || p.others[name]) throw new Error(`There is a profile named ${name} already.`);
+  await set('personas', { active: name, others: { ...p.others, [p.active]: await current() } });
+}
+
+/** Delete the profile in use and switch to another; the last one is never deleted. */
+export async function deleteProfile(): Promise<void> {
+  const p = await getPersonas();
+  const [name] = Object.keys(p.others).sort();
+  if (!name) throw new Error('This is your only profile.');
+  const { [name]: next, ...others } = p.others;
+  await use(next!);
+  await set('personas', { active: name, others });
+}

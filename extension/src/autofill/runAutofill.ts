@@ -2,6 +2,7 @@ import type { FieldDescriptor, ProfileKey } from '@wf/shared';
 import { toDescriptor, type ExtractedField, type FillResult } from '../ats/field';
 import { resolveProfileValue, asksHispanicYesNo, asksRaces, hispanicAnswer, racesAnswer, standardKey, plausibleKey, type Profile, type ProfileValue } from '../profile/profile';
 import type { AtsAdapter } from '../ats/types';
+import { CHOICES } from '../options/profileForm';
 import { setNativeValue, TEXT_INPUT } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
 import { today } from '../fill/dateParts';
@@ -49,6 +50,8 @@ export interface AutofillDeps {
   answer?: (fields: FieldDescriptor[]) => Promise<Map<string, string[]>>;
   /** The choices of a dropdown that lists them only once opened; read for the questions that go to Gemini. */
   options?: AtsAdapter['options'];
+  /** Which option means each of a field's fixed answers (the mapping server; api/optionClient). */
+  meanings?: (label: string, options: string[], meanings: string[]) => Promise<Array<number | null>>;
 }
 
 // The applicant's own legal, pay and self-identification answers: a blank one is never Gemini's to supply.
@@ -227,6 +230,16 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
         result = 'filled';
         missed.push(`${value} (picked "${catchAll}")`);
         otherAnswer = value;
+      }
+      // A fixed answer ("not a veteran", "no") the list words its own way: the mapping server says which option means
+      // each fixed answer, and the applicant's own is picked here.
+      const fixed = CHOICES[key as keyof typeof CHOICES];
+      const own = d.profile[key as keyof Profile];
+      if (result === 'no_match' && fixed && typeof own === 'string' && own && d.meanings && (f.kind === 'select' || f.options)) {
+        const options = f.options ?? (await d.options?.(f).catch(() => []) ?? []);
+        const meanings = fixed.filter(Boolean);
+        const i = options.length ? (await d.meanings(f.label, options, meanings).catch(() => []))[meanings.indexOf(own)] : null;
+        if (typeof i === 'number') result = await d.fill(f, options[i]!, undefined, missed);
       }
     }
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).

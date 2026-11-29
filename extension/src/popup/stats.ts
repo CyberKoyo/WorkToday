@@ -15,13 +15,6 @@ export function countThisWeek(apps: Application[], today: Date): number {
   return apps.filter((a) => a.date >= from && a.date <= to).length;
 }
 
-/** Counts per day for the last `days` days, oldest first. */
-export const perDay = (apps: Application[], today: Date, days = 14) =>
-  Array.from({ length: days }, (_, i) => {
-    const date = daysAgo(today, days - 1 - i);
-    return { date, count: apps.filter((a) => a.date === date).length };
-  });
-
 /** The log's longer statuses fold in: "Interview Scheduled" is an Interview, an Assessment or phone screen a Screen;
  * Withdrawn, none or unknown count as Applied. */
 export const bucket = (status: string | undefined): Bucket => {
@@ -36,8 +29,6 @@ export function statusCounts(apps: Application[]): Record<Bucket, number> {
   for (const a of apps) out[bucket(a.status)]++;
   return out;
 }
-
-export const recent = (apps: Application[], n = 5) => [...apps].sort((a, b) => b.date.localeCompare(a.date)).slice(0, n);
 
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 /** Of the applications not withdrawn: the share that heard back at all (a screen, interview, offer or rejection), that
