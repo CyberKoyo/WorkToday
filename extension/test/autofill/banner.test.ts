@@ -21,6 +21,20 @@ describe('banner', () => {
     expect(host.shadowRoot).toBeNull(); // what a page script sees
     expect(shadow.querySelector('.primary')!.textContent).toBe('Auto-fill');
   });
+  it('asks which resume to upload only when there are several, and keeps the pick', () => {
+    const one = showBanner({ needsSetup: false, onFill: vi.fn(), onSetup: vi.fn(), onDismiss: vi.fn(), resumes: ['a.pdf'] });
+    expect(one.host.shadowRoot!.querySelector<HTMLElement>('.pick')!.hidden).toBe(true);
+    const onResume = vi.fn();
+    const { host } = showBanner({ needsSetup: false, onFill: vi.fn(), onSetup: vi.fn(), onDismiss: vi.fn(), resumes: ['swe.pdf', 'data.pdf'], resume: 'data.pdf', onResume });
+    const pick = host.shadowRoot!.querySelector<HTMLElement>('.pick')!;
+    const select = pick.querySelector('select')!;
+    expect(pick.hidden).toBe(false);
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Choose…', 'swe.pdf', 'data.pdf']);
+    expect(select.value).toBe('data.pdf');
+    select.value = 'swe.pdf';
+    select.dispatchEvent(new Event('change'));
+    expect(onResume).toHaveBeenCalledWith('swe.pdf');
+  });
   it('Auto-fill runs onFill and shows its summary', async () => {
     const onFill = vi.fn().mockResolvedValue('Filled 3 fields.');
     const { host } = showBanner({ needsSetup: false, onFill, onSetup: vi.fn(), onDismiss: vi.fn() });

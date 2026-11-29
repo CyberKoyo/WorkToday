@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
-import { getAccountRefused, getApplications, getLoopSettings, getProfile } from '../storage/store';
+import { getAccountRefused, getApplications, getLoopSettings, getProfile, getResumes } from '../storage/store';
+import { resumeChoice, setResumeChoice } from './resumeChoice';
 import { askSecret } from './secret';
 import type { AtsAdapter } from '../ats/types';
 import { showBanner } from './banner';
@@ -56,11 +57,16 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
     const account = !!step && !!(await askSecret('account'))
       && (step === 'create' || (!accountTried() && !(await getAccountRefused()).includes(location.host)));
     const seen = await (notice ??= seenNotice().catch(() => ''));
+    const resumes = (await getResumes()).map((r) => r.name);
+    const picked = resumes.length > 1 ? await resumeChoice() : null;
     banner?.remove(); // after the await, so two quick calls still leave one banner
     banner = showBanner({
       needsSetup: !profile?.reviewed,
       framed: !top,
       notice: seen,
+      resumes,
+      resume: picked,
+      onResume: setResumeChoice,
       // The loop, back from the resume upload's reload, on the step Auto-fill moved to, or a page that fills itself (tax opt-out).
       autoFill: auto || (!!adapter.resumeReloadsPage && resumeReloadPending()) || advancePending() || !!adapter.autoStart || account,
       onFill: fill,

@@ -163,7 +163,7 @@ $('vaultForget').onclick = vaultAction(async () => {
   return 'Cleared. Enter your Gemini key and passwords again.';
 });
 
-// The stored resume versions. The first is the file attached to applications; any other can take its place.
+// The stored resume versions. One is attached to every application; with several, the banner asks which, once per application.
 async function renderResumes() {
   const list = await getResumes();
   const button = (text: string, label: string, next: () => StoredFile[], done: string) => {
@@ -173,11 +173,10 @@ async function renderResumes() {
     b.setAttribute('aria-label', label); // the visible text alone does not say which file
     return b;
   };
-  $('resumes').replaceChildren(...list.map((r, i) => {
+  $('resumes').replaceChildren(...list.map((r) => {
     const li = document.createElement('li');
     const added = r.addedAt ? `, uploaded ${new Date(r.addedAt).toLocaleDateString('en-CA')}` : '';
-    li.append(`${r.name}${added}`, i ? ' ' : ' (attached to applications) ');
-    if (i) li.append(button('Attach this one', `Attach ${r.name} to applications`, () => [r, ...list.filter((x) => x !== r)], `${r.name} is now attached to applications.`), ' ');
+    li.append(`${r.name}${added} `);
     li.append(button('Remove', `Remove ${r.name}`, () => list.filter((x) => x !== r), `Removed ${r.name}. Press Read resumes to rebuild the profile without it.`));
     return li;
   }));

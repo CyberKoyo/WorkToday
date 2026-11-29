@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import type { FieldDescriptor, ProfileKey } from '@wf/shared';
-import { addAccountRefused, clearAccountRefused, getAccountRefused, getCertProofs, getProfile, getResume, getSavedAnswers, saveAnswer } from '../storage/store';
+import { addAccountRefused, clearAccountRefused, getAccountRefused, getCertProofs, getProfile, getResumes, getSavedAnswers, saveAnswer } from '../storage/store';
+import { resumeChoice } from './resumeChoice';
 import { askSecret } from './secret';
 import { rememberAnswers } from '../answers/remembered';
 import { storedToFile } from '../storage/fileCodec';
@@ -74,7 +75,11 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     await markAdvance(); // the application's first step fills itself
     return 'Signed in.';
   }
-  const stored = await getResume();
+  // Several versions: the applicant picks the one to upload in the banner. Until then the upload box is left to them.
+  const resumes = await getResumes();
+  const picked = resumes.length > 1 ? await resumeChoice() : null;
+  const stored = resumes.length < 2 ? resumes[0] ?? null : resumes.find((r) => r.name === picked) ?? null;
+  const mustChoose = resumes.length > 1 && !stored;
   const proofs = await getCertProofs();
   let read = new Set<string>(); // what the last pass could fill (openFields)
   const deps: Parameters<typeof runAutofill>[0] = {
@@ -146,7 +151,8 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     report.advanced = true;
   }
   onReport?.(report);
-  return [mapProblem, formatReport(report)].filter(Boolean).join(' ');
+  const choose = mustChoose && report.attention.some((f) => f.kind === 'file') ? 'Pick the resume to upload above, then press Auto-fill again.' : '';
+  return [mapProblem, formatReport(report), choose].filter(Boolean).join(' ');
 }
 
 // For a bug report ("Copy details" on the banner): what the reader saw and did on this page. Labels and markup shape
