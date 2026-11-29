@@ -4,7 +4,7 @@
 import { greenhouseApi } from '../greenhouse/posting';
 
 type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+export const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const MAX = 300;
 
@@ -25,7 +25,7 @@ function fromPosting(p: Obj): string {
   return places(locs);
 }
 
-const postings = (v: unknown): Obj[] => (Array.isArray(v) ? v.flatMap(postings)
+export const postings = (v: unknown): Obj[] => (Array.isArray(v) ? v.flatMap(postings)
   : !isObj(v) ? [] : v['@graph'] ? postings(v['@graph']) : [v['@type']].flat().includes('JobPosting') ? [v] : []);
 
 /** The page's own posting data: JSON-LD, else Phenom's `phApp.ddo` script (its apply page has no JobPosting). */
@@ -44,25 +44,48 @@ export function locationInDoc(doc: Document): string {
   return '';
 }
 
-const getJson = async (f: typeof fetch, url: string): Promise<Obj | null> => {
+export const getJson = async (f: typeof fetch, url: string): Promise<Obj | null> => {
   const res = await f(url, { headers: { accept: 'application/json' } });
   return res.ok ? (res.json() as Promise<Obj>) : null;
 };
-const arr = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
+export const arr = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
+
+const segsOf = (u: URL) => u.pathname.split('/').filter(Boolean);
+const segAfter = (segs: string[], name: string) => (segs.includes(name) ? segs[segs.indexOf(name) + 1] ?? '' : '');
+
+/** Workday: /[en-US/]<site>/job/<location>/<title_req>[/apply…] → /wday/cxs/<tenant>/<site>/job/<location>/<title_req> */
+export function workdayApi(u: URL): string {
+  const wd = /^([a-z0-9-]+)\.wd\d+\.myworkdayjobs\.com$/.exec(u.hostname.toLowerCase());
+  const segs = segsOf(u);
+  const j = segs.indexOf('job');
+  if (!wd || j < 1) return '';
+  const end = segs.indexOf('apply', j);
+  return `${u.origin}/wday/cxs/${wd[1]}/${segs[j - 1]}/${segs.slice(j, end < 0 ? undefined : end).join('/')}`;
+}
+/** SmartRecruiters: /<company>/<id>-<slug>, or the one-click form /oneclick-ui/company/<company>/publication/<uuid> */
+export function smartRecruitersApi(u: URL): string {
+  if (u.hostname.toLowerCase() !== 'jobs.smartrecruiters.com') return '';
+  const segs = segsOf(u);
+  const [co, id] = segs[0] === 'oneclick-ui' ? [segAfter(segs, 'company'), segAfter(segs, 'publication')] : [segs[0], /^\d+/.exec(segs[1] ?? '')?.[0]];
+  return co && id ? `https://api.smartrecruiters.com/v1/companies/${co}/postings/${id}` : '';
+}
+/** Oracle, on oraclecloud.com or the employer's own domain: /hcmUI/CandidateExperience/<lang>/sites/<site>/job/<id> */
+export function oracleApi(u: URL): string {
+  const segs = segsOf(u);
+  if (!u.pathname.startsWith('/hcmUI/CandidateExperience/') || !segs.includes('sites') || !segs.includes('job')) return '';
+  return `${u.origin}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true`
+    + `&finder=ById;Id=%22${encodeURIComponent(segAfter(segs, 'job'))}%22,siteNumber=${encodeURIComponent(segAfter(segs, 'sites'))}`;
+}
 
 /** The ATS's own job API, for those that have one the address leads to. '' for any other site. */
 async function fromApi(u: URL, f: typeof fetch): Promise<string> {
   const h = u.hostname.toLowerCase();
   const segs = u.pathname.split('/').filter(Boolean);
-  const after = (name: string) => segs[segs.indexOf(name) + 1] ?? '';
 
-  // Workday: /[en-US/]<site>/job/<location>/<title_req>[/apply…] → /wday/cxs/<tenant>/<site>/job/<location>/<title_req>
-  const wd = /^([a-z0-9-]+)\.wd\d+\.myworkdayjobs\.com$/.exec(h);
-  if (wd) {
-    const j = segs.indexOf('job');
-    if (j < 1) return '';
-    const end = segs.indexOf('apply', j);
-    const d = await getJson(f, `${u.origin}/wday/cxs/${wd[1]}/${segs[j - 1]}/${segs.slice(j, end < 0 ? undefined : end).join('/')}`);
+  if (/\.wd\d+\.myworkdayjobs\.com$/.test(h)) {
+    const api = workdayApi(u);
+    if (!api) return '';
+    const d = await getJson(f, api);
     const i = isObj(d?.jobPostingInfo) ? d.jobPostingInfo : {};
     return places([i.location, ...(Array.isArray(i.additionalLocations) ? i.additionalLocations : []), i.remoteType]);
   }
@@ -73,16 +96,15 @@ async function fromApi(u: URL, f: typeof fetch): Promise<string> {
   }
   // SmartRecruiters: /<company>/<id>-<slug>, or the one-click form /oneclick-ui/company/<company>/publication/<uuid>
   if (h === 'jobs.smartrecruiters.com') {
-    const [co, id] = segs[0] === 'oneclick-ui' ? [after('company'), after('publication')] : [segs[0], /^\d+/.exec(segs[1] ?? '')?.[0]];
-    if (!co || !id) return '';
-    const d = await getJson(f, `https://api.smartrecruiters.com/v1/companies/${co}/postings/${id}`);
+    const api = smartRecruitersApi(u);
+    if (!api) return '';
+    const d = await getJson(f, api);
     const l = isObj(d?.location) ? d.location : {};
     return places([str(l.fullLocation) || place([l.city, l.region, l.country]), l.remote ? 'Remote' : l.hybrid ? 'Hybrid' : '']);
   }
   // Oracle, on oraclecloud.com or the employer's own domain: /hcmUI/CandidateExperience/<lang>/sites/<site>/job/<id>
-  if (u.pathname.startsWith('/hcmUI/CandidateExperience/') && segs.includes('sites') && segs.includes('job')) {
-    const d = await getJson(f, `${u.origin}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true`
-      + `&finder=ById;Id=%22${encodeURIComponent(after('job'))}%22,siteNumber=${encodeURIComponent(after('sites'))}`);
+  if (oracleApi(u)) {
+    const d = await getJson(f, oracleApi(u));
     const r = arr(d?.items)[0] ?? {};
     return places([r.PrimaryLocation, ...arr(r.secondaryLocations).map((l) => l.Name), r.WorkplaceType]);
   }
@@ -108,7 +130,7 @@ async function fromApi(u: URL, f: typeof fetch): Promise<string> {
 }
 
 /** The posting page a form step was reached from, where the form itself carries no posting data. */
-function postingUrl(u: URL): string {
+export function postingUrl(u: URL): string {
   // iCIMS: /jobs/<id>/<slug>/candidate… → the posting, which sits in the ?in_iframe=1 frame.
   const ic = /(^|\.)icims\.com$/.test(u.hostname) && /^\/jobs\/\d+\/[^/]+\//.exec(u.pathname);
   if (ic) return /\/job$/.test(u.pathname) ? '' : `${u.origin}${ic[0]}job?in_iframe=1`;

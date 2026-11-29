@@ -27,7 +27,8 @@ None of this is sent to the developer. **Delete all my data** on the setup page,
 When a form asks a question no profile field covers, the question, its answer options and your profile are sent, except
 the answers you enter by hand for work authorization, sponsorship, salary, demographic/EEO questions and date of birth,
 which are never sent. To draft an answer to an open question ("Why do you want to work here?"), your profile, your
-stored resume files, the page title and up to 8,000 characters of the job page's text are sent. When a job page says
+stored resume files, the page title and up to 8,000 characters of the job posting (from the job sites' public APIs
+below, else the posting's data on the page, else the job page's text) are sent. When a job page says
 nowhere in its data where the job is, up to 8,000 characters of its text (nothing from your profile) are sent to ask
 for the location, which the application log marks "(guessed)". These requests go
 directly from your browser to Google under your key and are governed by Google's Gemini API terms. On Google's free tier,
