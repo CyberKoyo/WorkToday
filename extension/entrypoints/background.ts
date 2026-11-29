@@ -2,6 +2,15 @@ import { handleMessage } from '@/src/background/handleMessage';
 import { ALL_SITES, type BgMessage } from '@/src/messages';
 import { CONTENT_MATCHES } from '@/src/ats/matches';
 import { injectManual } from '@/src/background/injectManual';
+import { getApplications } from '@/src/tracker/store';
+import { followUpDue } from '@/src/popup/stats';
+
+// The toolbar icon counts the applications to follow up on.
+// shortcut: recounted at startup and when the log changes, not at midnight; add the alarms permission if a stale count matters.
+async function badge() {
+  const n = followUpDue(await getApplications(), new Date()).length;
+  await (browser.action ?? browser.browserAction).setBadgeText({ text: n ? String(n) : '' });
+}
 
 // With "Allow on all sites" granted, auto.js watches every page for an application form (in-house careers sites).
 async function registerAuto() {
@@ -15,6 +24,8 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(({ reason }) => { if (reason === 'install') void browser.runtime.openOptionsPage(); });
   browser.permissions.onAdded.addListener(() => { void registerAuto(); });
   void registerAuto();
+  browser.storage.onChanged.addListener((c) => { if ('tracker' in c || 'applications' in c) void badge().catch(() => {}); });
+  void badge().catch(() => {});
   // The Auto-fill shortcut (activeTab, as the popup's button): the flag makes manual.js run the fill, not only offer it.
   browser.commands.onCommand.addListener((cmd, tab) => {
     if (cmd !== 'autofill' || tab?.id === undefined) return;
