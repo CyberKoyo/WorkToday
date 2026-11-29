@@ -1,3 +1,4 @@
+import { clearResumeChoice } from '@/src/background/resumeChoice';
 import { handleMessage } from '@/src/background/handleMessage';
 import { ALL_SITES, type BgMessage } from '@/src/messages';
 import { CONTENT_MATCHES } from '@/src/ats/matches';
@@ -34,6 +35,7 @@ export default defineBackground(() => {
       return browser.scripting.executeScript({ target, files: ['/manual.js'] });
     });
   });
+  browser.tabs.onRemoved.addListener((tabId) => { void clearResumeChoice(tabId).catch(() => {}); });
   browser.runtime.onMessage.addListener((msg: BgMessage, sender, sendResponse) => {
     // A reply always goes back: every sender reads a missing reply as a failure, but a lost one leaves it waiting.
     handleMessage(msg, {}, sender.tab, sender.url).then(sendResponse, (e) => { console.warn('[workday-filler]', msg.type, 'failed', e); sendResponse(undefined); });

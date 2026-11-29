@@ -1,6 +1,8 @@
 export interface BannerOptions { needsSetup: boolean; onFill: () => Promise<string>; onSetup: () => void; onDismiss: () => void; framed?: boolean; autoFill?: boolean; onLog?: () => void
   /** Shown under the message: past applications this job may be (tracker/seen.ts). */
   notice?: string
+  /** Several stored resumes: their names, for the applicant to pick the one to upload; `resume`, the pick so far. */
+  resumes?: string[]; resume?: string | null; onResume?: (name: string) => void
   /** Job boards: run the loop, reporting progress through `say` until `stopped()`; resolves to the closing line. */
   onLoop?: (say: (s: string) => void, stopped: () => boolean) => Promise<string> }
 
@@ -19,6 +21,8 @@ const CSS = `
   .primary:disabled { opacity: .6; cursor: default; }
   .log { background: none; border: 0; color: #2563eb; padding: 8px; cursor: pointer; text-decoration: underline; }
   .link { background: none; border: 0; color: #2563eb; cursor: pointer; padding: 8px; font: inherit; }
+  .pick { display: block; margin: 0 0 10px; font-size: 13px; }
+  .pick select { display: block; width: 100%; margin-top: 4px; font: inherit; }
   .close { position: absolute; top: 6px; right: 8px; background: none; border: 0; font-size: 18px; cursor: pointer; }`;
 
 // Clickjacking: a page decides when this box appears and owns everything around it, so it could pop the box up under
@@ -75,6 +79,7 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
   // A constant literal: nothing from the page or the profile is parsed as markup (AMO's linter checks this).
   shadow.innerHTML = `<div class="box" role="dialog" aria-label="Job Application Filler">
     <strong>Job Application Filler</strong><p class="msg"></p><p class="seen" hidden></p>
+    <label class="pick" hidden>Resume to upload<select></select></label>
     <button class="primary" type="button"></button><button class="log" type="button" hidden>Log application</button>
     <button class="link" type="button">Dashboard</button>
     <button class="link loop" type="button">Loop jobs</button>
@@ -86,6 +91,13 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
   const seen = shadow.querySelector<HTMLElement>('.seen')!;
   seen.textContent = opts.notice ?? '';
   seen.hidden = !opts.notice;
+  const pick = shadow.querySelector<HTMLElement>('.pick')!;
+  const resumes = opts.needsSetup ? [] : opts.resumes ?? [];
+  pick.hidden = resumes.length < 2;
+  const select = pick.querySelector('select')!;
+  select.replaceChildren(...['', ...resumes].map((n) => Object.assign(document.createElement('option'), { value: n, textContent: n || 'Choose…' })));
+  select.value = opts.resume && resumes.includes(opts.resume) ? opts.resume : '';
+  select.onchange = () => { if (select.value) opts.onResume?.(select.value); };
   const primary = shadow.querySelector<HTMLButtonElement>('.primary')!;
   const say = (s: string) => { msg.textContent = s; };
   // The page cannot reach inside the shadow root, but it owns the host: page CSS (all a hosted ATS lets an employer add)

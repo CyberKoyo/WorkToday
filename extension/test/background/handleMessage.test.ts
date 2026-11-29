@@ -96,6 +96,20 @@ describe('handleMessage', () => {
     expect(await ask('loop', 'http://acme.icims.com/jobs/1/login')).toEqual({ value: '' });
     expect(await ask('loop')).toEqual({ value: '' });
   });
+  it('resume-choice: one pick per application, kept in tabs it opens, forgotten once it is sent', async () => {
+    const { fakeBrowser } = await import('wxt/testing/fake-browser');
+    fakeBrowser.reset();
+    const careers = { id: 41 }, ats = { id: 42 };
+    // The fake browser keeps no opener: the ATS tab was opened by the careers page's.
+    vi.spyOn(fakeBrowser.tabs, 'get').mockImplementation(async (id: number) => ({ id, ...(id === ats.id ? { openerTabId: careers.id } : {}) }) as never);
+    const ask = (id: number, name?: string) => handleMessage({ type: 'resume-choice', ...(name ? { name } : {}) }, {}, { id });
+    expect(await ask(careers.id!)).toEqual({ name: null });
+    await ask(careers.id!, 'data.pdf');
+    expect(await ask(ats.id!)).toEqual({ name: 'data.pdf' }); // the careers page handed the application to its ATS
+    await handleMessage({ type: 'submitted', url: 'https://acme.wd5.myworkdayjobs.com/done' }, { submitted: vi.fn() }, { id: ats.id });
+    expect(await ask(ats.id!)).toEqual({ name: null });
+    expect(await ask(careers.id!)).toEqual({ name: null });
+  });
   it('says the Gemini key is locked instead of asking Gemini without it', async () => {
     const { fakeBrowser } = await import('wxt/testing/fake-browser');
     const { setPassphrase } = await import('../../src/storage/store');
