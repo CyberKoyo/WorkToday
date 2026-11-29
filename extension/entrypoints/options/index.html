@@ -65,7 +65,7 @@
           <input id="resume" type="file" multiple aria-label="Resume files to add" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" />
           <button id="parse" type="button">Read resumes</button>
         </div>
-        <p class="note">Add every version you keep: the profile below is built from all of them, and essay drafts can draw on all of them. One is attached to applications.</p>
+        <p class="note">Add every version you keep: the profile below is built from all of them, and essay drafts can draw on all of them. With one, it is attached to every application; with several, the Auto-fill banner asks which to upload at the start of each application and keeps it to the end.</p>
         <ul id="resumes" aria-label="Stored resumes"></ul>
         <p class="note" id="resumeName"></p>
       </div>
@@ -87,7 +87,7 @@
           <input id="apiKey" type="password" aria-label="Gemini API key" placeholder="Paste your key here" />
           <button id="saveKey" type="button">Save key</button>
         </div>
-        <p class="note">The key stays in this browser. It is used to read your resume and to answer questions your profile does not cover.</p>
+        <p class="note">The key stays in this browser. It is used to read your resume and to answer questions your profile does not cover. A Claude API key (from the Anthropic Console, starting <code>sk-ant-</code>) works here too: everything then goes to Claude instead of Gemini, billed to your Anthropic account (Claude has no free tier).</p>
       </div>
       <div class="card">
         <h2>Account password (optional)</h2>
@@ -122,6 +122,15 @@
           <button id="vaultUnlock" type="button">Unlock</button>
         </div>
         <p class="inline"><button id="vaultLock" type="button">Lock now</button><button id="vaultOff" type="button">Remove passphrase</button><button id="vaultForget" type="button">Forgot it: clear the locked secrets</button></p>
+      </div>
+      <div class="card">
+        <h2>Back up or move to another browser</h2>
+        <p class="muted">One file with your profile, resumes, saved answers, applications, settings, Gemini key and passwords, encrypted with a passphrase you choose here. Import it in the other browser (this extension, Settings) with the same passphrase: it replaces everything there. Google Sheets and Gmail are connected again there.</p>
+        <div class="inline">
+          <input id="backupPass" type="password" aria-label="Backup passphrase" autocomplete="new-password" />
+          <button id="backupExport" type="button">Export backup</button>
+        </div>
+        <p class="inline"><input id="backupFile" type="file" accept=".json,application/json" aria-label="Backup file" /><button id="backupImport" type="button">Import backup</button></p>
       </div>
       <div class="card">
         <h2>Delete all my data</h2>
