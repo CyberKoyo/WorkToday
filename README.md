@@ -109,6 +109,15 @@ Users then press **Connect Google Sheets** on the dashboard and approve Google's
 "Job Applications" spreadsheet in their Drive and adds a row per application. Google's sign-in lasts an hour and renews
 without a prompt while the browser is signed in to Google; if it cannot, rows wait on the dashboard until **Sync now**.
 
+The same builds offer **Check Gmail for replies** on the dashboard. It asks Google once for read-only Gmail access
+(`gmail.readonly`; add it to the consent screen too, and note it is a restricted scope: a build for the public needs
+Google's security review, while a project in Testing mode works for its test users), then reads only the sender,
+subject and preview line of the last 60 days' emails about applications, in the browser, and moves each logged
+application on: "Thank you for applying" stays Applied, an assessment or phone screen is Screen, an interview invitation
+Interview Scheduled, then Rejected or Offer. The email is matched to the newest application at the company it names
+(sender or subject) dated on or before it, and a status only moves forward. Nothing read leaves the browser. Once
+connected, the dashboard checks again by itself at most hourly.
+
 ### What runs where
 
 Everything runs in the user's browser, and their data stays in the extension's storage on their machine. The only service

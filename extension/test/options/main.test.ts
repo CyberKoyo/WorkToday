@@ -24,8 +24,8 @@ function setDom() {
     <p id="status"></p>
     <b id="statApps"></b><b id="statWeek"></b><b id="statAnswers"></b><b id="statProfile"></b>
     <div id="setup"><ol id="setupSteps"></ol></div>
-    <a id="sheetLink"></a><button id="sheetBtn" type="button"></button>
-    <table><tbody id="apps"></tbody></table><p id="appsEmpty"></p><p id="sheetNote"></p>
+    <a id="sheetLink"></a><button id="sheetBtn" type="button"></button><button id="gmailBtn" type="button"></button>
+    <table><tbody id="apps"></tbody></table><p id="appsEmpty"></p><p id="sheetNote"></p><p id="gmailNote"></p>
   `;
 }
 
