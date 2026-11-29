@@ -22,9 +22,12 @@ const ERRORS: Record<string, string> = {
   bad_response: 'Mapping service returned an unreadable reply.',
 };
 
+let mapProblem = ''; // the mapping server's failure this run, said before the report
+
 async function mapViaBackground(fields: FieldDescriptor[]): Promise<Map<string, ProfileKey | null>> {
   const reply = (await browser.runtime.sendMessage({ type: 'map-fields', fields } satisfies BgMessage)) as MapReply;
   if (!reply?.ok) throw new Error(ERRORS[reply?.code ?? 'server']);
+  if (reply.fallback) mapProblem = `${ERRORS[reply.fallback]} Filled the common fields from built-in rules.`;
   return new Map(reply.mappings);
 }
 
@@ -45,6 +48,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   const resumeDone = !!adapter.resumeReloadsPage && resumeReloadPending();
   clearResumeReload(); // before any await, so a second banner on the reloaded page does not fill again
   clearAdvance();
+  mapProblem = '';
   const profile = await getProfile();
   if (!profile?.reviewed) throw new Error('Review your profile in setup first.');
   const accountStep = adapter.accountPage?.(document);
@@ -136,7 +140,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     report.advanced = true;
   }
   onReport?.(report);
-  return formatReport(report);
+  return [mapProblem, formatReport(report)].filter(Boolean).join(' ');
 }
 
 // For a bug report ("Copy details" on the banner): what the reader saw and did on this page. Labels and markup shape

@@ -93,4 +93,13 @@ describe('mapFields', () => {
     const fetchImpl = vi.fn().mockRejectedValue(new Error());
     await expect(mapFields([F('wf-0', 'E')], { fetchImpl, apiBase: 'https://api' })).rejects.toBeInstanceOf(MapError);
   });
+  it('with onFail, a server failure keeps cached hits and reads the rest by built-in rules, uncached', async () => {
+    await saveMapCache({ [cacheKey(F('x', 'Your city'))]: 'city' });
+    const fetchImpl = vi.fn().mockResolvedValue(new Response('', { status: 503 }));
+    const onFail = vi.fn();
+    const out = await mapFields([F('wf-0', 'Your city'), F('wf-1', 'Email address'), F('wf-2', 'Favourite colour')], { fetchImpl, apiBase: 'https://api', onFail });
+    expect(onFail).toHaveBeenCalledWith(expect.objectContaining({ code: 'server' }));
+    expect([...out]).toEqual([['wf-0', 'city'], ['wf-1', 'email'], ['wf-2', null]]);
+    expect(Object.keys(await getMapCache())).toHaveLength(1);
+  });
 });

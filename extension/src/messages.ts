@@ -15,6 +15,7 @@ export type SecretReply = { value: string };
 export type LoopReply = { ok: true; known: number[]; outcome?: Outcome } | { ok: false; message: string };
 /** The loop fills job sites it cannot know ahead of time; asked for on the dashboard, never at install. */
 export const ALL_SITES = { origins: ['<all_urls>'] };
-export type MapReply = { ok: true; mappings: Array<[string, ProfileKey | null]> } | { ok: false; code: MapError['code'] };
+// fallback: the mapping server failed this way, so labels it had not seen were read by the built-in rules.
+export type MapReply = { ok: true; mappings: Array<[string, ProfileKey | null]>; fallback?: MapError['code'] } | { ok: false; code: MapError['code'] };
 export type SyncReply = { ok: true } | { ok: false; message: string };
 export type AnswerReply = { ok: true; answers: Array<[string, string[]]> } | { ok: false; message: string };

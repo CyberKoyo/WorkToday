@@ -88,8 +88,9 @@ export async function handleMessage(
     }
   }
   try {
-    const m = await (deps.mapFields ?? realMapFields)(msg.fields);
-    return { ok: true, mappings: [...m.entries()] };
+    let fallback: MapError['code'] | undefined;
+    const m = await (deps.mapFields ?? realMapFields)(msg.fields, { onFail: (e) => { fallback = e.code; } });
+    return { ok: true, mappings: [...m.entries()], ...(fallback ? { fallback } : {}) };
   } catch (e) {
     return { ok: false, code: e instanceof MapError ? e.code : 'server' };
   }
