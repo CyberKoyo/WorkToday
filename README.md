@@ -38,7 +38,8 @@ You need Node.js and a Gemini API key. No server setup is required.
    - Firefox: `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → `extension/.output/firefox-mv2/manifest.json`
      (temporary add-ons are removed when Firefox restarts).
 4. The extension's options page opens on install (the dashboard; it lists what is left to set up). Under Settings, press **Get a free key**,
-   create a Gemini API key in Google AI Studio and paste it: it is saved and checked on paste. Under Profile, add your resume
+   create a Gemini API key in Google AI Studio and paste it: it is saved and checked on paste. A Claude API key
+   (`sk-ant-…`, Anthropic Console, paid) pasted there instead sends the same requests to Claude (Claude Opus 5.5). Under Profile, add your resume
    (PDF, .docx or .txt; several versions at once if you keep them — they are read together into one profile, and the first
    is the file attached to applications; with several, the banner asks which to upload once at the start of each
    application, and that pick holds through its steps and the sites it moves through until it is sent), press **Read resumes**, review every field (personal projects

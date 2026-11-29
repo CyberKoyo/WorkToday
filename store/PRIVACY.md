@@ -1,6 +1,6 @@
 # Job Application Filler — Privacy Policy
 
-Last updated: 2026-11-21
+Last updated: 2026-11-29
 
 Job Application Filler is a browser extension that fills job application forms from a profile you build and review
 yourself. This policy says what data the extension handles, where it goes, and why.
@@ -12,7 +12,7 @@ Everything you give the extension is kept in the browser's extension storage on 
 - your profile (name, contact details, address, education, work history, skills, and the answers you choose to enter for
   work authorization, sponsorship, salary, demographic/EEO questions and date of birth);
 - the resume files you add;
-- your Google Gemini API key;
+- your Google Gemini or Anthropic Claude API key;
 - answers you type into highlighted fields, saved so the same question can be answered again;
 - the log of applications you filled (job title, company, date, link, and the status you set);
 - if you save them, a job-site account password and the job loop's sign-in email and password (stored unencrypted unless you
@@ -32,7 +32,9 @@ stored resume files, the page title and up to 8,000 characters of the job postin
 below, else the posting's data on the page, else the job page's text) are sent. When a job page says
 nowhere in its data where the job is, up to 8,000 characters of its text (nothing from your profile) are sent to ask
 for the location, which the application log marks "(guessed)". These requests go
-directly from your browser to Google under your key and are governed by Google's Gemini API terms. On Google's free tier,
+directly from your browser to Google under your key and are governed by Google's Gemini API terms. If you enter a
+Claude API key instead, the same requests go directly from your browser to Anthropic's API under that key, governed by
+Anthropic's commercial terms, and none go to Google. On Google's free tier,
 Google may use submitted content to improve its products.
 
 **The mapping server (operated by the developer on Cloudflare Workers).** To decide which profile field each form box
