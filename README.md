@@ -85,7 +85,9 @@ The first time you press Auto-fill on an application, the dashboard logs its pag
 the job is: from the site's public job API (Workday, Greenhouse, SmartRecruiters, Oracle, Dayforce, ADP Workforce Now),
 else the posting's schema.org data (Ashby, Eightfold, iCIMS, JazzHR, Lever, Phenom and most career sites), else, with a
 Gemini key, Gemini's reading of the page text, marked "(guessed)".
-Nothing detects that you submitted: the date is the day you filled it.
+The date is the day you filled it, until the site shows its confirmation ("Thank you for applying", "Application
+submitted") within two hours of the fill: then it is the day you submitted. A row already in the Google Sheet keeps its
+fill date. Confirmations worded otherwise, or shown only by email, are not seen.
 
 Google Sheets sync is off until the build has a Google OAuth client ID (one-time, by whoever builds the extension; free):
 

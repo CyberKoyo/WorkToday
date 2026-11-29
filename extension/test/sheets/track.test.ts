@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { trackApplication, syncSheet } from '../../src/sheets/track';
+import { markSubmitted, trackApplication, syncSheet } from '../../src/sheets/track';
+import { getApplications as getTracked } from '../../src/tracker/store';
 import { getApplications, getSheet, saveSheet } from '../../src/storage/store';
 import { HEADER } from '../../src/sheets/sheets';
 
@@ -150,5 +151,30 @@ describe('location', () => {
     expect(JSON.parse(f.mock.calls[1]![1].body).values).toEqual([['A', '2026-11-13', 'https://a.com/jobs/1', 'Chicago, IL']]);
     expect(JSON.parse(f.mock.calls[2]![1].body).values).toEqual([['A', '2026-11-13', 'https://b.com/jobs/1', '']]);
     expect((await getSheet()).cols).toBe(4);
+  });
+});
+
+describe('markSubmitted', () => {
+  const later = (h: number) => new Date(day.getTime() + h * 3600_000);
+  it('dates the application just filled on that site to the day it was sent, in both logs', async () => {
+    await trackApplication('Old', 'https://acme.wd1.myworkdayjobs.com/x/job/Old_R1/apply', new Date(2026, 10, 10));
+    await trackApplication('A', 'https://acme.wd1.myworkdayjobs.com/x/job/A_R2/apply', day);
+    await getTracked(); // copied into the Applications log with the fill date
+    await markSubmitted('https://acme.wd1.myworkdayjobs.com/x/userHome', later(1)); // after midnight
+    expect((await getApplications()).map((a) => a.date)).toEqual(['2026-11-10', '2026-11-14']);
+    expect((await getTracked()).map((a) => a.date)).toEqual(['2026-11-10', '2026-11-14']);
+  });
+  it('the same job beats a newer one on the site', async () => {
+    await trackApplication('A', 'https://boards.greenhouse.io/acme/jobs/1', day);
+    await trackApplication('B', 'https://boards.greenhouse.io/acme/jobs/2', later(0.1));
+    await markSubmitted('https://boards.greenhouse.io/acme/jobs/1#confirmation', later(1));
+    expect((await getApplications()).map((a) => a.date)).toEqual(['2026-11-14', '2026-11-13']);
+  });
+  it('nothing for another site, or a fill over two hours old', async () => {
+    await trackApplication('A', 'https://acme.com/jobs/1', day);
+    await markSubmitted('https://other.com/thanks', later(1));
+    await markSubmitted('https://acme.com/thanks', later(3));
+    await markSubmitted('javascript:alert(1)', later(1));
+    expect((await getApplications()).map((a) => a.date)).toEqual(['2026-11-13']);
   });
 });
