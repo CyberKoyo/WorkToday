@@ -5,6 +5,7 @@ export interface AtsAdapter {
   id: 'workday' | 'greenhouse' | 'icims' | 'oracle' | 'successfactors' | 'ashby' | 'adp' | 'adp-tax' | 'eightfold' | 'phenom' | 'lever' | 'tesla' | 'smartrecruiters' | 'dayforce'
     | 'workable' | 'jazzhr' | 'recruitee' | 'paylocity' | 'gem' | 'breezy' | 'pinpoint' | 'rippling' | 'teamtailor' | 'bamboohr' | 'personio' | 'jobvite'
     | 'ukg' | 'adpwfn' | 'paycom' | 'freshteam' | 'jobscore' | 'homerun' | 'manatal' | 'comeet'
+    | 'taleo' | 'brassring' | 'avature' | 'cornerstone' | 'bullhorn' | 'zohorecruit' | 'indeed'
     | 'generic';
   detect(url: URL): boolean;
   /** An application form with fields is on screen in this document. */

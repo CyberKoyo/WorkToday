@@ -103,6 +103,26 @@ describe('hosted listing', () => {
     document.body.innerHTML = '<form role="search"><input name="q" placeholder="Search jobs"></form><a href="/jobs/1">Engineer</a>';
     expect(pickAdapter(new URL('https://ensek.teamtailor.com/jobs'))!.isFormPage(document)).toBe(false);
   });
+  it('picks the untested listings by their URLs, and the content script runs there', () => {
+    const urls: Array<[string, string]> = [
+      ['https://acme.taleo.net/careersection/2/jobapply.ftl?job=123', 'taleo'],
+      ['https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=1&siteid=5', 'brassring'],
+      ['https://acme.avature.net/careers/ApplicationMethods?jobId=1', 'avature'],
+      ['https://acme.csod.com/ux/ats/careersite/1/home/requisition/2', 'cornerstone'],
+      ['https://acme.bullhornstaffing.com/jobs/1', 'bullhorn'],
+      ['https://acme.zohorecruit.com/jobs/Careers/1/Engineer', 'zohorecruit'],
+      ['https://smartapply.indeed.com/beta/indeedapply/form/questions/1', 'indeed'],
+    ];
+    for (const [url, id] of urls) {
+      expect(pickAdapter(new URL(url))?.id).toBe(id);
+      expect(CONTENT_MATCHES.some((p) => covers(p, new URL(url)))).toBe(true);
+    }
+    expect(pickAdapter(new URL('https://acme.taleo.net/home'))).toBeNull();
+  });
+  it('Indeed: a questions step with no name or email is still the form', () => {
+    document.body.innerHTML = '<main><form><label for="q1">Years of Python experience</label><input id="q1" type="text"></form></main>';
+    expect(pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/questions/1'))!.isFormPage(document)).toBe(true);
+  });
   it('BambooHR only on its careers pages, not the app', () => {
     expect(pickAdapter(new URL('https://acme.bamboohr.com/home'))).toBeNull();
   });

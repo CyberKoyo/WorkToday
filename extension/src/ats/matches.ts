@@ -39,6 +39,14 @@ export const MATCHES = {
   homerun: ['https://*.homerun.co/*'],
   manatal: ['https://*.careers-page.com/*', 'https://www.careers-page.com/*'],
   comeet: ['https://www.comeet.co/jobs/*'],
+  // Untested listings (src/hosted).
+  taleo: ['https://*.taleo.net/careersection/*'],
+  brassring: ['https://*.brassring.com/*'],
+  avature: ['https://*.avature.net/*'],
+  cornerstone: ['https://*.csod.com/ux/ats/*'],
+  bullhorn: ['https://*.bullhornstaffing.com/*'],
+  zohorecruit: ['https://*.zohorecruit.com/*', 'https://*.zohorecruit.eu/*', 'https://*.zohorecruit.in/*'],
+  indeed: ['https://smartapply.indeed.com/*'],
 } as const;
 
 export const CONTENT_MATCHES: string[] = Object.values(MATCHES).flat();

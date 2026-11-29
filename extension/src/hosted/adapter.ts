@@ -43,4 +43,15 @@ export const HOSTED: AtsAdapter[] = [
   hosted('manatal', /(^|\.)careers-page\.com$/),
   // The form is an iframe from comeet.co inside the employer's comeet.com page.
   hosted('comeet', /^www\.comeet\.co$/, /^\/jobs\//),
+  // shortcut: listed from the systems' public URL shapes, not live captures (they need an account or refuse automated
+  // browsers). Check each against a real application and add its fixture to test/platforms/hosted.test.ts.
+  hosted('taleo', /\.taleo\.net$/, /^\/careersection\//),
+  hosted('brassring', /(^|\.)brassring\.com$/),
+  hosted('avature', /\.avature\.net$/),
+  hosted('cornerstone', /\.csod\.com$/, /^\/ux\/ats\//),
+  hosted('bullhorn', /\.bullhornstaffing\.com$/),
+  hosted('zohorecruit', /\.zohorecruit\.(com|eu|in)$/),
+  // Indeed Apply, after signing in to Indeed. Its later steps (resume, employer questions) ask nothing about who the
+  // applicant is, so any step with fields is the form. shortcut: untested live, like the ones above.
+  { ...genericWith({}), id: 'indeed', detect: (u) => u.hostname === 'smartapply.indeed.com' },
 ];
