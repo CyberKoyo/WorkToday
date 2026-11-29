@@ -3,10 +3,7 @@ import { getApplications, updateApplication, type Application } from '@/src/trac
 import { getProfile } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
 import { injectManual } from '@/src/background/injectManual';
-import { BUCKETS, countThisWeek, perDay, recent, statusCounts } from '@/src/popup/stats';
-
-// The Applications log's statuses (tracker/index.html datalist).
-const STATUSES = ['Applied', 'Assessment', 'Interview Scheduled', 'Interview Completed', 'Offer', 'Rejected', 'Withdrawn'];
+import { BUCKETS, STATUSES, countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, perDay, rates, recent, statusCounts } from '@/src/popup/stats';
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(tag), props);
@@ -22,7 +19,8 @@ async function render() {
   const series = perDay(apps, today);
   const max = Math.max(1, ...series.map((d) => d.count));
 
-  $('tiles').replaceChildren(...([['This week', countThisWeek(apps, today)], ['Total', apps.length], ['Interviews', counts.Interview], ['Offers', counts.Offer]] as const)
+  const r = rates(apps);
+  $('tiles').replaceChildren(...([['This week', countThisWeek(apps, today)], ['Heard back', `${r.response}%`], ['Interviews', counts.Interview], ['Offers', counts.Offer]] as const)
     .map(([label, n]) => el('div', { className: 'tile' }, el('b', { textContent: String(n) }), el('span', { textContent: label }))));
 
   $('bars').replaceChildren(...series.map((d) => {
@@ -41,6 +39,18 @@ async function render() {
 
   $('empty').hidden = apps.length > 0;
   $('recent').replaceChildren(...recent(apps).map(row));
+
+  // Applications still open whose follow-up day has come (a week after applying, unless the log sets another day).
+  const due = followUpDue(apps, today);
+  $('followUps').hidden = !due.length;
+  $('due').replaceChildren(...due.map((a) => {
+    const name = `${a.title} at ${a.company}`;
+    const later = el('button', { type: 'button', textContent: `+${FOLLOW_UP_DAYS} days`, ariaLabel: `Remind me again about ${name} in ${FOLLOW_UP_DAYS} days`,
+      onclick: async () => { await updateApplication({ ...a, followUp: daysAgo(today, -FOLLOW_UP_DAYS) }); await render(); } });
+    const done = el('button', { type: 'button', textContent: 'Done', ariaLabel: `No more reminders for ${name}`,
+      onclick: async () => { await updateApplication({ ...a, followUp: '' }); await render(); } });
+    return el('li', {}, el('div', { className: 'co', textContent: `${a.company || a.title} · ${a.status || 'Applied'}` }), later, done);
+  }));
 }
 
 function row(a: Application) {

@@ -89,6 +89,12 @@ The date is the day you filled it, until the site shows its confirmation ("Thank
 submitted") within two hours of the fill: then it is the day you submitted. A row already in the Google Sheet keeps its
 fill date. Confirmations worded otherwise, or shown only by email, are not seen.
 
+Each application moves down a pipeline you set in the Applications log (or the toolbar popup): Applied, Screen
+(or Assessment), Interview Scheduled / Completed, Offer, Rejected, Withdrawn. The log and the popup show how many heard
+back, reached an interview or got an offer. An open application (Applied, Screen, Interview) comes up under **Follow up**
+in the popup a week after you applied, or on the day you set in the log; the toolbar icon shows how many are due.
+**Done** stops the reminder, **+7 days** moves it.
+
 Google Sheets sync is off until the build has a Google OAuth client ID (one-time, by whoever builds the extension; free):
 
 1. In a Google Cloud project, enable the **Google Sheets API** and set up the OAuth consent screen with the one scope

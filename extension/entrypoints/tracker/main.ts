@@ -1,6 +1,7 @@
 import '@/src/ui/page.css';
 import { addApplication, addApplications, getApplications, removeApplication, saveApplications, today, updateApplication, type Application } from '@/src/tracker/store';
 import { readImport } from '@/src/tracker/importFile';
+import { daysAgo, FOLLOW_UP_DAYS, followUpDue, followUpOn, rates, STATUSES } from '@/src/popup/stats';
 
 const FIELDS = ['title', 'company', 'date', 'salary', 'location', 'status'] as const;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -26,10 +27,14 @@ async function render() {
     return terms.every((t) => words.some((w) => w.startsWith(t)));
   });
   $('empty').hidden = all.length > 0;
-  $('count').textContent = terms.length ? `${apps.length} of ${all.length} match.` : all.length ? `${all.length} applications.` : '';
+  const r = rates(all);
+  const due = new Set(followUpDue(all, new Date()));
+  $('count').textContent = terms.length ? `${apps.length} of ${all.length} match.`
+    : all.length ? `${all.length} applications. Heard back from ${r.response}%, interviewed at ${r.interview}%, offers from ${r.offer}%.${due.size ? ` ${due.size} to follow up on.` : ''}` : '';
   $('rows').replaceChildren(...apps.map((a) => {
     const tr = document.createElement('tr');
     for (const f of FIELDS) tr.insertCell().textContent = a[f] ?? ''; // rows saved before Status have none
+    tr.insertCell().textContent = due.has(a) ? `${followUpOn(a)} (due)` : followUpOn(a);
     if (a.url) tr.cells[0]!.replaceChildren(Object.assign(document.createElement('a'), { href: a.url, textContent: a.title, target: '_blank', rel: 'noopener' }));
     const name = `${a.title} at ${a.company}`;
     tr.insertCell().append(button('Edit', `Edit ${name}`, () => edit(a)),
@@ -45,8 +50,16 @@ async function render() {
   }));
 }
 
+// The pipeline's statuses, plus one typed or imported before (kept as it is).
+function statusChoices(current: string) {
+  $('status').replaceChildren(...[...(current && !STATUSES.includes(current) ? [current] : []), ...STATUSES]
+    .map((t) => Object.assign(document.createElement('option'), { textContent: t })));
+}
+
 function edit(a: Application) {
+  statusChoices(a.status);
   for (const f of FIELDS) input(f).value = a[f] ?? '';
+  input('followUp').value = followUpOn(a);
   setEditing(a.id);
   input('title').focus();
 }
@@ -58,16 +71,19 @@ function setEditing(id: string | null) {
 }
 
 function reset(prefill?: URLSearchParams) {
+  statusChoices(prefill?.get('status') ?? '');
   for (const f of FIELDS) input(f).value = prefill?.get(f) ?? '';
   input('date').value ||= today();
   input('status').value ||= 'Applied';
+  input('followUp').value = daysAgo(new Date(), -FOLLOW_UP_DAYS);
   setEditing(null);
 }
 
 $<HTMLFormElement>('add').onsubmit = async (e) => {
   e.preventDefault();
   const v = (f: (typeof FIELDS)[number]) => input(f).value.trim();
-  const a = { title: v('title'), company: v('company'), date: v('date'), salary: v('salary'), location: v('location'), status: v('status') };
+  const a = { title: v('title'), company: v('company'), date: v('date'), salary: v('salary'), location: v('location'), status: v('status'),
+    followUp: input('followUp').value };
   await (editing ? updateApplication({ ...a, id: editing }) : addApplication(a));
   status(editing ? 'Saved.' : 'Added.');
   reset();
