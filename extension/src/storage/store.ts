@@ -39,6 +39,9 @@ export const getResumes = async (): Promise<StoredFile[]> =>
   (await get<StoredFile[]>('resumes')) ?? [await get<StoredFile>(K.resume)].filter((f): f is StoredFile => !!f);
 export const saveResumes = async (list: StoredFile[]) => { await set('resumes', list); await browser.storage.local.remove(K.resume); };
 export const getResume = async () => (await getResumes())[0] ?? null;
+/** Gemini picks the resume version to attach for each job (on unless the applicant turned it off). */
+export const getPickResume = async () => (await get<boolean>('pickResume')) ?? true;
+export const savePickResume = (on: boolean) => set('pickResume', on);
 
 // By certification name. Outside the profile, which goes to Gemini whole (answerQuestions).
 export const getCertProofs = async () => (await get<Record<string, StoredFile>>(K.certProofs)) ?? {};

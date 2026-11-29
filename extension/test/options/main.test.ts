@@ -16,7 +16,7 @@ function setDom() {
     <button id="wipe" type="button"></button>
     <p id="vaultState"></p><input id="passphrase" type="password" /><button id="vaultSet" type="button"></button><button id="vaultUnlock" type="button"></button>
     <button id="vaultLock" type="button"></button><button id="vaultOff" type="button"></button><button id="vaultForget" type="button"></button>
-    <input id="resume" type="file" />
+    <input id="resume" type="file" /><input id="pickResume" type="checkbox" />
     <button id="parse" type="button"></button>
     <ul id="resumes"></ul><p id="resumeName"></p>
     <div id="form"></div>

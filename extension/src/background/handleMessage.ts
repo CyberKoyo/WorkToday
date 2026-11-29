@@ -5,7 +5,7 @@ import { getAccountPassword, getApiKey, getLoopSettings, getProfile, getResumes 
 import { vaultState } from '../storage/vault';
 import { atsAt } from '../ats/matches';
 import { markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
-import type { AnswerReply, BgMessage, LoopReply, MapReply, SecretReply, SyncReply } from '../messages';
+import type { AnswerReply, BgMessage, LoopReply, PickReply, MapReply, SecretReply, SyncReply } from '../messages';
 
 // The ATS whose own account step the account password is for (the adapters with `account`).
 const ACCOUNT_SITES = ['workday'];
@@ -13,6 +13,7 @@ import { loopJob, loopStart } from './loop';
 import { greenhousePosting } from '../greenhouse/posting';
 import { companyFromUrl } from '../tracker/company';
 import { guessLocation } from '../gemini/guessLocation';
+import { pickResume } from '../gemini/pickResume';
 
 const JOB_TEXT_MAX = 8000; // what an essay draft gets to read about the job
 
@@ -25,10 +26,10 @@ async function answerFields(fields: Parameters<typeof answerQuestions>[0], job =
 export async function handleMessage(
   msg: BgMessage,
   deps: { mapFields?: typeof realMapFields; answerFields?: typeof answerFields; openOptions?: () => Promise<void>;
-    track?: typeof trackApplication; submitted?: typeof markSubmitted; syncSheet?: typeof realSync; guess?: typeof guessLocation; posting?: (frameUrl: string) => Promise<string> } = {},
+    track?: typeof trackApplication; submitted?: typeof markSubmitted; syncSheet?: typeof realSync; guess?: typeof guessLocation; pick?: typeof pickResume; posting?: (frameUrl: string) => Promise<string> } = {},
   tab?: { id?: number; title?: string; url?: string }, // the sender's tab: the job page itself when the form sits in a frame
   frameUrl?: string, // the address of the frame that asked: the form's own page
-): Promise<MapReply | AnswerReply | SyncReply | LoopReply | SecretReply | undefined> {
+): Promise<MapReply | AnswerReply | SyncReply | LoopReply | SecretReply | PickReply | undefined> {
   if (msg.type === 'secret') {
     // Only to a supported site's own frame, by the address the browser reports for it: never a page the generic reader
     // fills, and never a frame inside one. The account password only to the site whose account step it is for.
@@ -38,6 +39,12 @@ export async function handleMessage(
   }
   if (msg.type === 'loop-start') return loopStart();
   if (msg.type === 'loop-job') return tab?.id === undefined ? { ok: false, message: 'Loop failed.' } : loopJob(msg, tab.id);
+  if (msg.type === 'pick-resume') {
+    const key = await getApiKey();
+    // No key, locked, Gemini failing: the resume marked to attach, as before.
+    const index = key ? await (deps.pick ?? pickResume)(await getResumes(), msg.job.slice(0, JOB_TEXT_MAX), key).catch(() => 0) : 0;
+    return { index };
+  }
   if (msg.type === 'open-options') {
     await (deps.openOptions ?? (() => browser.runtime.openOptionsPage()))();
     return undefined;

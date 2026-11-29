@@ -1,12 +1,12 @@
 import { browser } from 'wxt/browser';
 import type { FieldDescriptor, ProfileKey } from '@wf/shared';
-import { addAccountRefused, clearAccountRefused, getAccountRefused, getCertProofs, getProfile, getResume, getSavedAnswers, saveAnswer } from '../storage/store';
+import { addAccountRefused, clearAccountRefused, getAccountRefused, getCertProofs, getPickResume, getProfile, getResumes, getSavedAnswers, saveAnswer } from '../storage/store';
 import { askSecret } from './secret';
 import { rememberAnswers } from '../answers/remembered';
 import { storedToFile } from '../storage/fileCodec';
 import type { AtsAdapter } from '../ats/types';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
-import type { AnswerReply, BgMessage, MapReply } from '../messages';
+import type { AnswerReply, BgMessage, MapReply, PickReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
 import { clearAdvance, complete, markAdvance, markAccountTried, nextButton } from './advance';
 import { waitFor } from '../fill/dom';
@@ -45,6 +45,16 @@ async function answerViaBackground(fields: FieldDescriptor[]): Promise<Map<strin
   return new Map(reply.answers);
 }
 
+// The resume version that fits this job best, when there are several and the form has a file box; else the one marked.
+async function chooseResume(adapter: AtsAdapter) {
+  const list = await getResumes();
+  if (list.length < 2 || !(await getPickResume()) || !adapter.extract(document).some((f) => f.kind === 'file')) return list[0] ?? null;
+  const posting = await jobDescription(document, location.href).catch(() => '');
+  const job = `${document.title}\n${posting || document.body.innerText}`.slice(0, JOB_TEXT_MAX);
+  const reply = (await browser.runtime.sendMessage({ type: 'pick-resume', job } satisfies BgMessage).catch(() => null)) as PickReply | null;
+  return list[reply?.index ?? 0] ?? list[0]!;
+}
+
 let accountRunning = false;
 
 /** `onReport`: the run's result as data, for the job loop to decide whether the step can be sent. */
@@ -74,7 +84,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     await markAdvance(); // the application's first step fills itself
     return 'Signed in.';
   }
-  const stored = await getResume();
+  const stored = await chooseResume(adapter);
   const proofs = await getCertProofs();
   let read = new Set<string>(); // what the last pass could fill (openFields)
   const deps: Parameters<typeof runAutofill>[0] = {

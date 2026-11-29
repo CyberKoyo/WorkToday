@@ -30,7 +30,9 @@ which are never sent. To draft an answer to an open question ("Why do you want t
 stored resume files, the page title and up to 8,000 characters of the job posting (from the job sites' public APIs
 below, else the posting's data on the page, else the job page's text) are sent. When a job page says
 nowhere in its data where the job is, up to 8,000 characters of its text (nothing from your profile) are sent to ask
-for the location, which the application log marks "(guessed)". These requests go
+for the location, which the application log marks "(guessed)". When you keep several resume versions and leave
+"Attach the version that fits each job" on, a form with a file upload sends your resume files and up to 8,000
+characters of the job posting to pick the version to attach. These requests go
 directly from your browser to Google under your key and are governed by Google's Gemini API terms. On Google's free tier,
 Google may use submitted content to improve its products.
 

@@ -1,4 +1,5 @@
 import '@/src/ui/page.css';
+import { getPickResume, savePickResume } from '@/src/storage/store';
 import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveCertProofs, saveLoopSettings, saveProfile, saveResumes } from '@/src/storage/store';
 import { fileToStored, type StoredFile } from '@/src/storage/fileCodec';
 import { getApplications as getTracked } from '@/src/tracker/store';
@@ -110,6 +111,7 @@ async function init() {
   await renderAllowed();
   await renderVault();
   await renderResumes();
+  $<HTMLInputElement>('pickResume').checked = await getPickResume();
   const profile = await getProfile();
   renderProfileForm($('form'), profile ?? emptyProfile(), await getCertProofs());
   if (profile && !profile.reviewed) status('Profile not reviewed yet — review and save.');
@@ -163,6 +165,12 @@ $('vaultForget').onclick = vaultAction(async () => {
 });
 
 // The stored resume versions. The first is the file attached to applications; any other can take its place.
+$('pickResume').onchange = async () => {
+  const on = $<HTMLInputElement>('pickResume').checked;
+  await savePickResume(on);
+  status(on ? 'Gemini picks the resume to attach for each job.' : 'The marked resume is attached to every application.');
+};
+
 async function renderResumes() {
   const list = await getResumes();
   const button = (text: string, label: string, next: () => StoredFile[], done: string) => {

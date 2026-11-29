@@ -96,6 +96,17 @@ describe('handleMessage', () => {
     expect(await ask('loop', 'http://acme.icims.com/jobs/1/login')).toEqual({ value: '' });
     expect(await ask('loop')).toEqual({ value: '' });
   });
+  it('pick-resume: Gemini\'s pick with a key, the first without one or when Gemini fails', async () => {
+    const { fakeBrowser } = await import('wxt/testing/fake-browser');
+    fakeBrowser.reset();
+    const pick = vi.fn().mockResolvedValue(1);
+    expect(await handleMessage({ type: 'pick-resume', job: 'Data Analyst' }, { pick })).toEqual({ index: 0 });
+    expect(pick).not.toHaveBeenCalled();
+    await saveApiKey('K');
+    expect(await handleMessage({ type: 'pick-resume', job: 'Data Analyst' }, { pick })).toEqual({ index: 1 });
+    pick.mockRejectedValueOnce(new Error('busy'));
+    expect(await handleMessage({ type: 'pick-resume', job: 'Data Analyst' }, { pick })).toEqual({ index: 0 });
+  });
   it('says the Gemini key is locked instead of asking Gemini without it', async () => {
     const { fakeBrowser } = await import('wxt/testing/fake-browser');
     const { setPassphrase } = await import('../../src/storage/store');

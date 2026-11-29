@@ -40,7 +40,8 @@ You need Node.js and a Gemini API key. No server setup is required.
 4. The extension's options page opens on install (the dashboard; it lists what is left to set up). Under Settings, press **Get a free key**,
    create a Gemini API key in Google AI Studio and paste it: it is saved and checked on paste. Under Profile, add your resume
    (PDF, .docx or .txt; several versions at once if you keep them — they are read together into one profile, and the first
-   is the file attached to applications unless you pick another), press **Read resumes**, review every field (personal projects
+   is the file attached to applications unless you pick another; with **Attach the version that fits each job** on, the
+   default, Gemini picks the version to upload from each job's posting), press **Read resumes**, review every field (personal projects
    are read off the resume too, and you can add ones it does not list; Gemini uses them for answers and essay drafts) (work authorization, sponsorship and EEO answers are never inferred — enter them
    yourself), and save. Optional, under Settings: an **Account password** for the accounts Workday asks you to create.
 5. On a supported application, press **Auto-fill** in the banner. On any other site, click the extension's toolbar button
