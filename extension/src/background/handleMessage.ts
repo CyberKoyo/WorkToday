@@ -1,11 +1,12 @@
 import { browser } from 'wxt/browser';
 import { mapFields as realMapFields, MapError } from '../api/mapClient';
+import { matchMeanings } from '../api/optionClient';
 import { answerQuestions } from '../gemini/answerQuestions';
 import { getAccountPassword, getApiKey, getLoopSettings, getProfile, getResumes } from '../storage/store';
 import { vaultState } from '../storage/vault';
 import { atsAt } from '../ats/matches';
 import { markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
-import type { AnswerReply, BgMessage, LoopReply, ResumeChoiceReply, MapReply, SecretReply, SyncReply } from '../messages';
+import type { AnswerReply, BgMessage, LoopReply, OptionReply, ResumeChoiceReply, MapReply, SecretReply, SyncReply } from '../messages';
 
 // The ATS whose own account step the account password is for (the adapters with `account`).
 const ACCOUNT_SITES = ['workday'];
@@ -29,7 +30,7 @@ export async function handleMessage(
     track?: typeof trackApplication; submitted?: typeof markSubmitted; syncSheet?: typeof realSync; guess?: typeof guessLocation; posting?: (frameUrl: string) => Promise<string> } = {},
   tab?: { id?: number; title?: string; url?: string }, // the sender's tab: the job page itself when the form sits in a frame
   frameUrl?: string, // the address of the frame that asked: the form's own page
-): Promise<MapReply | AnswerReply | SyncReply | LoopReply | SecretReply | ResumeChoiceReply | undefined> {
+): Promise<MapReply | AnswerReply | SyncReply | LoopReply | SecretReply | OptionReply | ResumeChoiceReply | undefined> {
   if (msg.type === 'secret') {
     // Only to a supported site's own frame, by the address the browser reports for it: never a page the generic reader
     // fills, and never a frame inside one. The account password only to the site whose account step it is for.
@@ -39,6 +40,7 @@ export async function handleMessage(
   }
   if (msg.type === 'loop-start') return loopStart();
   if (msg.type === 'loop-job') return tab?.id === undefined ? { ok: false, message: 'Loop failed.' } : loopJob(msg, tab.id);
+  if (msg.type === 'match-options') return { matches: await matchMeanings(msg.label, msg.options, msg.meanings) };
   if (msg.type === 'resume-choice') {
     if (tab?.id === undefined) return { name: null };
     if (msg.name) { await setResumeChoice(tab.id, msg.name); return { name: msg.name }; }

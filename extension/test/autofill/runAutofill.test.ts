@@ -686,3 +686,21 @@ describe('openFields / revealed', () => {
     expect(revealed(unlocked, new Set(['text||State|0']))).toBe(false);
   });
 });
+
+describe('runAutofill fixed answers in a list worded its own way', () => {
+  it('asks which option means each fixed answer, never the applicant\'s own, and picks theirs', async () => {
+    const base = deps(); // sets its own page: replaced below
+    document.body.innerHTML = '<label for="v">Veteran status</label><select id="v"><option value=""></option><option>I identify as one or more of the classifications of protected veteran</option><option>I am not a protected veteran</option><option>I do not wish to self-identify</option></select>';
+    const filled: unknown[] = [];
+    const fill = vi.fn(async (_f: unknown, v: unknown) => { filled.push(v); return v === 'I am not a protected veteran' ? 'filled' : 'no_match'; });
+    const meanings = vi.fn().mockResolvedValue([1, 0, 2]); // per meaning: not a veteran, veteran, decline
+    const r = await runAutofill({
+      ...base, profile: { ...emptyProfile(), veteranStatus: 'not a veteran', reviewed: true },
+      extract: () => extractGeneric(document.body), map: vi.fn().mockResolvedValue(new Map([['wf-0', 'veteranStatus']])), fill, meanings,
+      options: async () => [...document.querySelectorAll('option')].map((o) => o.textContent!).filter(Boolean),
+    } as never);
+    expect(meanings).toHaveBeenCalledWith('Veteran status', expect.arrayContaining(['I am not a protected veteran']), ['not a veteran', 'veteran', 'decline']);
+    expect(filled.at(-1)).toBe('I am not a protected veteran');
+    expect(r.attention).toHaveLength(0);
+  });
+});

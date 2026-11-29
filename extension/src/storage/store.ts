@@ -48,6 +48,10 @@ export const getMapCache = async () => (await get<Record<string, ProfileKey>>(K.
 export const saveMapCache = (c: Record<string, ProfileKey>) =>
   set(K.mapCache, Object.fromEntries(Object.entries(c).slice(-MAP_CACHE_MAX))); // newest kept: new labels are added last
 
+// Option lists the mapping server read (api/optionClient), newest kept.
+export const getOptionCache = async () => (await get<Record<string, Array<number | null>>>('optionMatches')) ?? {};
+export const saveOptionCache = (c: Record<string, Array<number | null>>) => set('optionMatches', Object.fromEntries(Object.entries(c).slice(-500)));
+
 /** One logged application. `synced`: its row is in the Google Sheet. */
 // seen: the other addresses this application was filled at (its later steps, the ATS a careers page led to); at: when
 // it was last filled (ms), for telling a hop to another site apart from a new application.

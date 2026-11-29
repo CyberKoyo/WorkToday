@@ -145,7 +145,7 @@ to its URL (or `http://localhost:8787` for `npm run dev -w server`), then rebuil
 
 ## Privacy
 
-Your resumes (every version you add) go only to Google Gemini under your key. The mapping server only sees form labels, never your data.
+Your resumes (every version you add) go only to Google Gemini under your key. The mapping server only sees form labels and option lists, never your data: when a list words an EEO or yes/no answer its own way, it is asked which option means each possible answer ("not a veteran", "decline"…), never which is yours, and the extension picks yours.
 Questions no profile field covers go to Gemini too, under your key, with your profile minus the answers you enter by hand
 (work authorization, sponsorship, salary, EEO; your earliest start date, relocation answer and whether you worked at the employer
 before are sent). Gemini picks only from the options a question offers; on Greenhouse and unlisted sites a dropdown is opened and
