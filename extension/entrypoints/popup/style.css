@@ -19,7 +19,7 @@
   --display: "Space Grotesk", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; width: 380px; height: 580px; display: flex; flex-direction: column; overflow: hidden;
+body { margin: 0; width: 780px; height: 600px; display: flex; flex-direction: column; overflow: hidden;
   background: var(--card); color: var(--foreground); font: 14px/1.4 var(--sans); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -47,20 +47,6 @@ main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: 
 .tile b { display: block; font: 600 18px/1 var(--mono); }
 .tile span { display: block; margin-top: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); }
 
-.bars { display: flex; align-items: flex-end; gap: 4px; height: 56px; }
-.bars div { flex: 1; border-radius: 2px; background: color-mix(in oklch, var(--primary) 80%, transparent); }
-
-.split { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--muted); }
-.legend { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: var(--muted-foreground); }
-.legend span { display: flex; align-items: center; gap: 4px; }
-.legend b { font: 400 11px var(--mono); color: var(--foreground); }
-.swatch { width: 8px; height: 8px; border-radius: 50%; }
-.s-Applied { background: var(--status-applied); }
-.s-Screen { background: var(--status-screen); }
-.s-Interview { background: var(--status-interview); }
-.s-Offer { background: var(--status-offer); }
-.s-Rejected { background: var(--status-rejected); }
-
 .recent { list-style: none; margin: 0; padding: 0; }
 .recent li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }
 .recent li:first-child { border-top: 0; }
@@ -72,7 +58,6 @@ main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: 
 .recent a[href]:hover .co { color: var(--primary); }
 .recent .sub { font-size: 12px; color: var(--muted-foreground); }
 .recent .sub time { font-family: var(--mono); }
-.recent select { max-width: 120px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); color: var(--foreground); padding: 4px 6px; font-size: 11px; }
 
 footer { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--border); font-size: 12px; }
 footer button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; }
@@ -80,3 +65,25 @@ footer button + button { border-left: 1px solid var(--border); }
 footer button:hover { background: var(--muted); }
 footer svg { width: 14px; height: 14px; }
 #persona { width: 100%; margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); color: var(--foreground); padding: 4px 6px; font-size: 12px; }
+
+/* The applications log (src/tracker/page.ts fills it). */
+input, select { font: inherit; font-size: 12px; color: var(--foreground); background: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
+.log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; }
+.log-head h3 { margin: 0; }
+#search { width: 260px; }
+#count, #empty, #msg { text-align: left; }
+.scroll { overflow-x: auto; }
+table.log { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.log:has(tbody:empty) { display: none; }
+table.log th { text-align: left; font-weight: 500; font-size: 11px; color: var(--muted-foreground); padding: 6px; border-bottom: 1px solid var(--border); }
+table.log td { padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+table.log td:first-child { min-width: 12em; }
+table.log td:nth-child(3), table.log td:nth-child(4), table.log td:nth-child(7), table.log td:last-child { white-space: nowrap; overflow-wrap: normal; }
+table.log a { color: var(--primary); text-decoration: none; }
+table.log button, .inline button:not(.primary) { padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; }
+table.log button:hover { background: var(--muted); }
+details { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+summary { cursor: pointer; font-size: 12px; font-weight: 500; }
+form .row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.inline { display: flex; gap: 8px; margin: 10px 0 0; }
+.primary.small { width: auto; padding: 6px 16px; }

@@ -1,9 +1,10 @@
 import './style.css';
-import { getApplications, updateApplication, type Application } from '@/src/tracker/store';
+import { getApplications, updateApplication } from '@/src/tracker/store';
+import { mountTracker } from '@/src/tracker/page';
 import { getProfile, profileNames, switchProfile } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
 import { injectManual } from '@/src/background/injectManual';
-import { BUCKETS, STATUSES, countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, perDay, rates, recent, statusCounts } from '@/src/popup/stats';
+import { countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, rates, statusCounts } from '@/src/popup/stats';
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(tag), props);
@@ -12,33 +13,16 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, .
 };
 const openPage = (path: string) => { void browser.tabs.create({ url: browser.runtime.getURL(path as '/options.html') }); window.close(); };
 
+// The log's own table and form (the log page's code); the tiles and follow-ups above it are the popup's.
+const renderLog = mountTracker(new URLSearchParams(), () => { ($('addBox') as HTMLDetailsElement).open = true; });
+
 async function render() {
   const today = new Date();
   const apps = await getApplications();
   const counts = statusCounts(apps);
-  const series = perDay(apps, today);
-  const max = Math.max(1, ...series.map((d) => d.count));
-
   const r = rates(apps);
   $('tiles').replaceChildren(...([['This week', countThisWeek(apps, today)], ['Heard back', `${r.response}%`], ['Interviews', counts.Interview], ['Offers', counts.Offer]] as const)
     .map(([label, n]) => el('div', { className: 'tile' }, el('b', { textContent: String(n) }), el('span', { textContent: label }))));
-
-  $('bars').replaceChildren(...series.map((d) => {
-    const bar = el('div', { title: `${d.date}: ${d.count}` });
-    bar.style.height = `${Math.max(6, (d.count / max) * 100)}%`;
-    bar.style.opacity = d.count ? '1' : '0.2';
-    return bar;
-  }));
-
-  $('split').replaceChildren(...BUCKETS.filter((b) => counts[b]).map((b) => {
-    const seg = el('div', { className: `s-${b}` });
-    seg.style.flex = String(counts[b]);
-    return seg;
-  }));
-  $('legend').replaceChildren(...BUCKETS.map((b) => el('span', {}, el('span', { className: `swatch s-${b}` }), b, ' ', el('b', { textContent: String(counts[b]) }))));
-
-  $('empty').hidden = apps.length > 0;
-  $('recent').replaceChildren(...recent(apps).map(row));
 
   // Applications still open whose follow-up day has come (a week after applying, unless the log sets another day).
   const due = followUpDue(apps, today);
@@ -52,19 +36,8 @@ async function render() {
     return el('li', {}, el('div', { className: 'co', textContent: `${a.company || a.title} · ${a.status || 'Applied'}` }), later, done);
   }));
 }
-
-function row(a: Application) {
-  const link = el('a', {},
-    el('div', { className: 'co', textContent: a.company || a.title }),
-    el('div', { className: 'sub' }, `${a.title} · `, el('time', { dateTime: a.date, textContent: a.date.slice(5) })));
-  if (a.url) Object.assign(link, { href: a.url, target: '_blank', rel: 'noopener noreferrer' });
-  const options = STATUSES.includes(a.status) ? STATUSES : [a.status || 'Applied', ...STATUSES]; // keep a status typed in the log
-  const select = el('select', { ariaLabel: `Status for ${a.title} at ${a.company}` },
-    ...options.map((s) => el('option', { textContent: s })));
-  select.value = a.status || 'Applied';
-  select.onchange = async () => { await updateApplication({ ...a, status: select.value }); await render(); };
-  return el('li', {}, link, select);
-}
+// An edit in the log, or one made elsewhere (a reply read from Gmail), moves the tiles and follow-ups too.
+browser.storage.onChanged.addListener(() => { void render(); void renderLog(); });
 
 async function init() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });

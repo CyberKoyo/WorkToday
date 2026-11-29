@@ -95,7 +95,10 @@ The date is the day you filled it, until the site shows its confirmation ("Thank
 submitted") within two hours of the fill: then it is the day you submitted. A row already in the Google Sheet keeps its
 fill date. Confirmations worded otherwise, or shown only by email, are not seen.
 
-Each application moves down a pipeline you set in the Applications log (or the toolbar popup): Applied, Screen
+The toolbar button opens the Applications log itself: the table with search, Edit and Delete, adding a row, and
+import, under Auto-fill and the follow-ups (**Open in a tab** for more room).
+
+Each application moves down a pipeline you set in the Applications log: Applied, Screen
 (or Assessment), Interview Scheduled / Completed, Offer, Rejected, Withdrawn. The log and the popup show how many heard
 back, reached an interview or got an offer. An open application (Applied, Screen, Interview) comes up under **Follow up**
 in the popup a week after you applied, or on the day you set in the log; the toolbar icon shows how many are due.
