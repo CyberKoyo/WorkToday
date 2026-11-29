@@ -1,12 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { extractGeneric } from '../../src/generic/extract';
-import { fillGeneric, fillFileGeneric } from '../../src/generic/fill';
+import { fillGeneric, fillFileGeneric, optionsGeneric } from '../../src/generic/fill';
 
 const setup = (html: string) => { document.body.innerHTML = `<form id="f">${html}</form>`; return extractGeneric(document.getElementById('f')!)[0]!; };
 
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('fillGeneric', () => {
+  it('select: nested categories (<optgroup>) are matched with the group name, and listed with it for Gemini', async () => {
+    const f = setup(`<label for="s">How did you hear about us?</label><select id="s"><option value="">Select</option>
+      <optgroup label="Job Board"><option value="1">Indeed</option><option value="2">Other</option></optgroup>
+      <optgroup label="Company Website"><option value="3">Careers page</option><option value="4">Other</option></optgroup></select>`);
+    expect(await optionsGeneric(f)).toEqual(['Job Board Indeed', 'Job Board Other', 'Company Website Careers page', 'Company Website Other']);
+    const sel = document.querySelector('select')!;
+    expect(await fillGeneric(f, 'Indeed')).toBe('filled');
+    expect(sel.value).toBe('1');
+    sel.value = '';
+    expect(await fillGeneric(f, 'Company Website Careers page')).toBe('filled');
+    expect(sel.value).toBe('3');
+    sel.value = '';
+    expect(await fillGeneric(f, 'Company career site')).toBe('filled'); // the profile's default answer
+    expect(sel.value).toBe('3');
+  });
   it('text: sets, fires input, never overwrites', async () => {
     let f = setup('<div><label for="a">First</label><input id="a"></div>');
     const onInput = vi.fn(); f.container.querySelector('input')!.addEventListener('input', onInput);
