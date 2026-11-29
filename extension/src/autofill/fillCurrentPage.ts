@@ -13,6 +13,7 @@ import { waitFor } from '../fill/dom';
 import { setDetails } from './banner';
 import { companyFromPage } from '../tracker/company';
 import { jobLocation } from '../tracker/location';
+import { jobDescription } from '../tracker/description';
 import { pageJobTitle } from '../tracker/title';
 
 const ERRORS: Record<string, string> = {
@@ -35,7 +36,10 @@ async function mapViaBackground(fields: FieldDescriptor[]): Promise<Map<string, 
 const JOB_TEXT_MAX = 6000;
 
 async function answerViaBackground(fields: FieldDescriptor[]): Promise<Map<string, string[]>> {
-  const job = fields.some((f) => f.kind === 'textarea') ? `${document.title}\n${document.body.innerText}`.slice(0, JOB_TEXT_MAX) : '';
+  // The posting itself where the site's job API or posting data has it (a form on its own page shows only the title).
+  const essays = fields.some((f) => f.kind === 'textarea');
+  const posting = essays ? await jobDescription(document, location.href).catch(() => '') : '';
+  const job = essays ? `${document.title}\n${posting || document.body.innerText}`.slice(0, JOB_TEXT_MAX) : '';
   const reply = (await browser.runtime.sendMessage({ type: 'answer-fields', fields, job } satisfies BgMessage)) as AnswerReply;
   if (!reply?.ok) throw new Error(reply?.message ?? 'Gemini could not answer.');
   return new Map(reply.answers);

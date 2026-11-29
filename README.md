@@ -143,8 +143,9 @@ no earliest start date in the profile, "are you available from / for …" is ans
 every location when you are willing to relocate, otherwise only those in your city or state. An empty free-text box ("Why do you want to work here?") gets a draft in a Gemini request of its own, written from your
 profile and your stored resume files, all versions (so projects and coursework the profile has no field for can be used); the tab's title and
 the job description (up to 8,000 characters) go along so the draft can refer to the job. On Greenhouse the description comes
-from Greenhouse's public job API (the request names only the employer's board and the job id); elsewhere it is the visible
-text of the form's own page. Edit the draft: it is
+from Greenhouse's public job API (the request names only the employer's board and the job id); on Workday, Oracle and
+SmartRecruiters from the same public job APIs the log reads the location from; else from the posting data on the page or
+on the posting page the form was opened from; else it is the visible text of the form's own page. Edit the draft: it is
 a starting point, not your words. Work authorization, sponsorship, demographic, consent and salary questions are never sent.
 A required consent checkbox (one the form will not continue without) is ticked for you and outlined blue, and the summary
 says how many: read what you are agreeing to before you submit. Optional checkboxes are left alone.
@@ -162,8 +163,9 @@ they are never sent to Gemini or the mapping server. On other sites, sign in you
 
 ## Known limitations
 
-- Outside Greenhouse, an essay draft sees the job description only when it is on the same page as the form. Systems that
-  move the form to its own page (Workday, iCIMS, Oracle, SuccessFactors, Ashby's application tab) give the draft the title only.
+- An essay draft reads the job description from the site's public job API (Greenhouse, Workday, Oracle, SmartRecruiters),
+  the posting data on the form's page, or the posting page the form was opened from (Lever, iCIMS). Elsewhere, a system
+  that moves the form to its own page (SuccessFactors, Ashby's application tab) gives the draft the title only.
 - Searchable prompts (Skills, Field of Study) are filled by searching each value. Values with no clear result are
   skipped, highlighted, and named in the summary ("Not added, fill in by hand: …").
 - When Workday accepts free text on Enter, your exact wording is entered even if a catalog entry exists.
