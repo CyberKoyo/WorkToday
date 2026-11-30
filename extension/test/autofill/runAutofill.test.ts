@@ -529,6 +529,19 @@ describe('runAutofill', () => {
       map: vi.fn().mockResolvedValue(new Map([['wf-0', 'resumeFile']])) } as never);
     expect(fresh).not.toHaveBeenCalled();
   });
+  it('a box that says it is the resume gets it among extra documents; an entry date the mapper left out is filled (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><h2>Work Experience</h2><label for="e">End Date</label><input id="e" type="month">
+      <h2>Additional Documents</h2><label for="r">Upload Resume *</label><input id="r" type="file">
+      <label for="c">Cover Letter or any additional file</label><input id="c" type="file"></form>`;
+    const fillFile = vi.fn().mockResolvedValue('filled');
+    const fill = vi.fn().mockResolvedValue('filled');
+    const profile = { ...base.profile, work: [{ title: 'Intern', company: 'Acme', location: '', startDate: '2026-06', endDate: '2026-08', current: false, description: '' }] };
+    await runAutofill({ ...base, profile, extract: () => extractGeneric(document.forms[0]!, { hiddenFiles: true }), fill, fillFile,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', null], ['wf-1', 'resumeFile'], ['wf-2', 'resumeFile']])) } as never);
+    expect(fillFile.mock.calls.map((c) => c[0].label)).toEqual(['Upload Resume']);
+    expect(fill.mock.calls.map((c) => [c[0].label, c[1]])).toEqual([['End Date', '2026-08']]);
+  });
   it('a resume upload that reloads the page goes first and alone (live iCIMS: the reload wiped the filled form)', async () => {
     const d = deps({ resumeFirst: true });
     const r = await runAutofill(d as never);

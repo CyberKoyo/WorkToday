@@ -63,6 +63,12 @@ const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a
 interface Leftover { flag: boolean; keyed: boolean }
 
 // Amber: needs an answer. Blue: answered for the applicant (Gemini, or a default); check before submitting.
+function entryDate(label: string, section: string): ProfileKey | null {
+  const group = /\b(work|employment|experience)\b/i.test(section) ? 'work' : /\b(education|school)\b/i.test(section) ? 'edu' : null;
+  const end = /^(end|to|until)\b/i.test(label) ? 'endDate' : /^(start|from|begin)\b/i.test(label) ? 'startDate' : null;
+  return group && end ? `${group}.${end}` : null;
+}
+
 function flag(f: ExtractedField, color = '#f59e0b') {
   f.container.dataset.wfUnfilled = '1';
   f.container.style.outline = `2px solid ${color}`;
@@ -139,6 +145,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'addressLine2' && /\bline\s*[3-9]\b/i.test(f.label)) key = null;
     // The birth date goes only where an adapter asks for it (ADP's tax credit opt-out), never where the mapper guesses.
     if (key === 'dateOfBirth' && !f.profileKey) key = null;
+    // A work or school entry's dates: the mapper can leave one out (live Avature: "End Date" in "Work Experience").
+    if (!key && f.kind === 'date') key = entryDate(f.label, f.section ?? '');
     // A resume-import box re-parses the resume and resets the form (live Oracle); it is never the resume upload.
     if (key === 'resumeFile' && /\b(import|auto-?fill|parse|populate)\b/i.test(f.label)) key = null;
     // A certification's upload wants its proof, never the resume (the mapper or its cache can say resume).
@@ -146,7 +154,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // One resume per run, and never as the cover letter or an extra document (live Oracle: the resume was attached
     // twice; with the Resume box already filled it went into "Additional Documents").
     if (key === 'resumeFile' && (resumeUploaded || resumeOnPage
-      || /\bcover\b|\b(additional|misc(ellaneous)?|other|supporting)\b/i.test(`${f.label} ${f.section ?? ''}`))) key = null;
+      || /\bcover\b/i.test(`${f.label} ${f.section ?? ''}`)
+      // An extra-documents box, unless it says it is the resume (live Avature: required "Upload Resume" in "Additional Documents").
+      || (/\b(additional|misc(ellaneous)?|other|supporting)\b/i.test(`${f.label} ${f.section ?? ''}`) && !/\b(resume|cv)\b/i.test(f.label)))) key = null;
     let result: FillResult = 'no_match';
     let noValue = false; // the profile field this question maps to is blank
     const missed: string[] = [];
