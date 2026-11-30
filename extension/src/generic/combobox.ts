@@ -51,7 +51,7 @@ async function openList(c: HTMLElement, timeoutMs: number) {
   }
   // No text box of its own: the list's search box takes the focus as it opens (select2, live Avature).
   const active = doc.activeElement;
-  const search = !input && active instanceof HTMLInputElement && !c.contains(active) && active.type === 'search' ? active : null;
+  const search = !input && active instanceof HTMLInputElement && !box.contains(active) && active.type === 'search' ? active : null;
   return { input: input ?? search, target, fresh };
 }
 
@@ -106,6 +106,8 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     pressKey(target, 'Escape', 27);
     return 'no_match';
   }
+  // select2 takes the pick on mouseup (live Avature).
+  if (hit.matches('.select2-results__option')) hit.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
   hit.click();
   return 'filled';
 }

@@ -373,6 +373,17 @@ describe('runAutofill', () => {
     expect(r.attention).toHaveLength(0);
     expect(r.answered!.map((f) => f.label)).toEqual(['Our Web Site']);
   });
+  it('"If you answered "Other" in the previous question": "N/A" when required, empty when not, if the answer was not Other (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `
+      <label for="s1">2. How did you hear about this employment opportunity?*</label><select id="s1"><option value="">Select One...</option><option>CU Careers</option><option>Other</option></select>
+      <label for="t1">3. If you answered "Other" in the previous question, please provide where you heard about this opportunity.*</label><input id="t1" type="text">`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource'], ['wf-1', 'referralSource']])),
+      profile: { ...emptyProfile(), referralSource: 'CU Careers', reviewed: true } } as never);
+    expect((document.getElementById('t1') as HTMLInputElement).value).toBe('N/A'); // Taleo will not go on without it
+    expect(r.attention).toHaveLength(0);
+  });
   it('a degree question is the degree, not the field of study the mapper says (live Workday RTX)', async () => {
     const base = deps();
     document.body.innerHTML = `

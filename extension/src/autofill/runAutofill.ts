@@ -95,6 +95,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
   // How the applicant heard, as picked: a dropdown named after that pick asks which one (live Taleo: Source Type
   // "Our Web Site", then "Our Web Site": CU Careers / Career Section / Intranet).
   let sourcePick: string | null = null;
+  // The answer just given: "If you answered "Other" in the previous question, …" asks nothing when it was not "Other"
+  // (live Taleo questionnaire).
+  let previous: ProfileValue | null = null;
   // Anything filled before a reloading upload is lost, so the resume box goes first.
   const isResume = (f: ExtractedField) => (f.profileKey ?? standardKey(f.label) ?? mapping.get(f.id)) === 'resumeFile';
   const order = d.resumeFirst ? [...fields.filter(isResume), ...fields.filter((f) => !isResume(f))] : fields;
@@ -102,6 +105,14 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (!f.container.isConnected) continue; // e.g. "To" date removed after ticking "I currently work here"
     if (!seen(f.container)) continue; // never fill, tick or upload into a box the applicant cannot see
     if (f.asked?.() === false) continue; // a follow-up the earlier answers did not call for
+    const ifAnswered = /^\W*(?:\d+\.\s*)?if (?:you )?(?:answered|selected|chose|picked) ["“']([^"”']+)["”']/i.exec(f.label)?.[1];
+    // Taleo makes it mandatory all the same: a required one takes "N/A".
+    if (ifAnswered && typeof previous !== 'boolean' && previous !== null && ![previous].flat().some((p) => p.trim().toLowerCase() === ifAnswered.trim().toLowerCase())) {
+      const na = f.required && (f.kind === 'text' || f.kind === 'textarea') ? await d.fill(f, 'N/A', undefined, []) : 'skipped_nonempty';
+      if (na === 'filled') report.filled++; else report.skipped++;
+      report.log!.push(`${f.id} ${na}: asks only after "${ifAnswered}" | ${f.label.slice(0, 80)}`);
+      continue;
+    }
     let key = f.profileKey ?? standardKey(f.label) ?? plausibleKey(mapping.get(f.id) ?? null, f.label);
     const sourceFollowUp = !f.profileKey && f.kind === 'select' && !!sourcePick && f.label.trim().toLowerCase() === sourcePick.toLowerCase();
     if (sourceFollowUp) key = 'referralSource'; // the mapper reads "Our Web Site" as the applicant's own website
@@ -255,6 +266,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).
     if (result === 'no_match' && readAnswer(f) !== null) result = 'skipped_nonempty';
     if (key === 'referralSource' && !sourceFollowUp && (result === 'filled' || result === 'skipped_nonempty')) sourcePick = String(readAnswer(f) ?? '') || null;
+    previous = readAnswer(f);
     report.missed.push(...missed);
     report.log!.push(`${f.id} ${f.kind}${f.required ? '*' : ''} key=${key} -> ${result} | ${f.label.slice(0, 80)}`);
     // Partly filled. A skill the site's catalog lacks is only noted: nothing for the applicant to pick (live RTX).

@@ -216,12 +216,12 @@ describe('fillCombobox', () => {
     box.addEventListener('mousedown', () => {
       const drop = document.createElement('span');
       drop.innerHTML = '<input class="select2-search__field" type="search"><ul></ul>';
-      document.body.append(drop);
+      document.getElementById('w')!.append(drop); // Avature's dropdownParent: inside the field's own box
       const search = drop.querySelector('input')!;
       search.addEventListener('input', () => {
         drop.querySelector('ul')!.innerHTML = ['Example State University', 'Example University'].filter((n) => n.toLowerCase().includes(search.value.toLowerCase()))
-          .map((n) => `<li role="option">${n}</li>`).join('');
-        drop.querySelectorAll('li').forEach((o) => o.addEventListener('click', () => { shown.textContent = o.textContent; drop.remove(); }));
+          .map((n) => `<li role="option" class="select2-results__option">${n}</li>`).join('');
+        drop.querySelectorAll('li').forEach((o) => o.addEventListener('mouseup', () => { shown.textContent = o.textContent; drop.remove(); })); // select2 picks on mouseup
       });
       search.focus();
     });
