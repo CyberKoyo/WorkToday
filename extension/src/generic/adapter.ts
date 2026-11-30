@@ -1,6 +1,6 @@
 import type { AtsAdapter } from '../ats/types';
 import { clean } from '../ats/field';
-import { discoverFields, extractGeneric, shadowRoots, type Reach, type Skip } from './extract';
+import { discoverFields, extractGeneric, shadowRoots, type GenericOptions, type Reach, type Skip } from './extract';
 import { fillGeneric, fillFileGeneric, optionsGeneric } from './fill';
 
 // Search, login and job-alert forms sit beside the application and have enough fields to pass for one. A password box
@@ -46,7 +46,7 @@ export const asksIdentity = (doc: Document, reach: Reach = {}) => applicationFie
 const path = (doc: Document) => { const l = doc.defaultView?.location; return `${l?.pathname ?? ''}${l?.search ?? ''}${l?.hash ?? ''}`; };
 
 /** The generic reader with `reach` for a site that needs it (src/hosted). */
-export const genericWith = (reach: Reach): AtsAdapter => ({
+export const genericWith = (reach: Reach & Pick<GenericOptions, 'sectionOf'>): AtsAdapter => ({
   ...generic,
   isFormPage: (doc) => applicationFields(doc, reach).length > 0,
   stepKey: (doc) => `${path(doc)}|${clean(applicationRoot(doc, reach).querySelector('h1, h2, [role="heading"]')?.textContent)}`,

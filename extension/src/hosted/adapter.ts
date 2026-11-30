@@ -44,7 +44,9 @@ function zohoLabels(doc: Document) {
 }
 const zoho = genericWith({});
 const taleo = genericWith({});
-const avature = genericWith({});
+// Its groups are fieldsets whose legend sits in a div, a work or school entry a row fieldset inside: without the
+// group's name, the mapper reads the entry's "Start Date" as the earliest start date.
+const avature = genericWith({ sectionOf: (c) => clean(c.closest('fieldset.Section')?.querySelector('legend')?.textContent) || undefined });
 const indeed = genericWith({});
 const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
   : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^(continue( to\b.*)?|review details)$/i.test(clean(b.textContent))) ?? null);

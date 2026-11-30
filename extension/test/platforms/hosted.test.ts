@@ -144,6 +144,10 @@ describe('hosted listing', () => {
     expect(a.nextButton!(document)?.id).toBe('uploadFileResume'); // in the panel "From Device" opens, hidden until then
     load('avature');
     expect(a.isFormPage(document)).toBe(true);
+    // Named by its group, not the page's job title: the mapper reads a work entry's dates only in "Work Experience".
+    const section = (label: string) => a.extract(document).find((f) => f.label === label)?.section;
+    expect([section('Start Date'), section('Graduation Month/Year'), section('Legal First Name')])
+      .toEqual(['Work Experience', 'Education History', 'Personal Information']);
   });
   it("indeed: the overview before the first section shows the banner, and Auto-fill's press goes on", () => {
     document.body.innerHTML = '<main><h1>Complete your application</h1><ul><li>Contact information</li><li>Resume</li></ul>'
