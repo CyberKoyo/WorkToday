@@ -52,7 +52,10 @@ const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
  *  reader made of it. */
 function withResume(fields: ExtractedField[], input: HTMLElement | null): ExtractedField[] {
   if (!input?.parentElement) return fields;
-  const container = input.parentElement;
+  // A field in a hidden box is not filled (runAutofill): its box is the nearest shown one around the input.
+  let container = input.parentElement;
+  while (container.parentElement && container !== container.ownerDocument.body && !(container.checkVisibility?.() ?? true)) container = container.parentElement;
+  if (container.querySelector('input[type="file"]') !== input) return fields; // another upload box would take the file
   container.dataset.wfId = 'wf-resume';
   return [{ id: 'wf-resume', label: 'Resume', kind: 'file', required: true, groupIndex: 0, container, profileKey: 'resumeFile' },
     ...fields.filter((f) => !(f.kind === 'file' && f.container.contains(input)))];

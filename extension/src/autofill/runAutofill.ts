@@ -92,6 +92,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
   let resumeUploaded = false;
   let resumeOnPage = false; // the resume box already holds a file: the step has its resume
   let otherAnswer: string | null = null; // the real answer behind a catch-all pick, for its follow-up box
+  // How the applicant heard, as picked: a dropdown named after that pick asks which one (live Taleo: Source Type
+  // "Our Web Site", then "Our Web Site": CU Careers / Career Section / Intranet).
+  let sourcePick: string | null = null;
   // Anything filled before a reloading upload is lost, so the resume box goes first.
   const isResume = (f: ExtractedField) => (f.profileKey ?? standardKey(f.label) ?? mapping.get(f.id)) === 'resumeFile';
   const order = d.resumeFirst ? [...fields.filter(isResume), ...fields.filter((f) => !isResume(f))] : fields;
@@ -100,6 +103,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (!seen(f.container)) continue; // never fill, tick or upload into a box the applicant cannot see
     if (f.asked?.() === false) continue; // a follow-up the earlier answers did not call for
     let key = f.profileKey ?? standardKey(f.label) ?? plausibleKey(mapping.get(f.id) ?? null, f.label);
+    const sourceFollowUp = !f.profileKey && f.kind === 'select' && !!sourcePick && f.label.trim().toLowerCase() === sourcePick.toLowerCase();
+    if (sourceFollowUp) key = 'referralSource'; // the mapper reads "Our Web Site" as the applicant's own website
     // A lone checkbox is a consent or a statement. The mapper reads its sentence as some yes/no profile fact, and that
     // fact's "yes" would tick an optional box while its "no" leaves a required one (reported on Adobe). Only
     // "I currently work here" is the mapper's to place on one.
@@ -242,8 +247,14 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
         if (typeof i === 'number') result = await d.fill(f, options[i]!, undefined, missed);
       }
     }
+    // Which of the employer's sites: none matches the answer word for word, any careers site is how they came.
+    if (sourceFollowUp && result === 'no_match') {
+      const career = (f.options ?? (await d.options?.(f).catch(() => []) ?? [])).find((o) => /\bcareers?\b/i.test(o));
+      if (career && (await d.fill(f, career, undefined, missed)) === 'filled') { result = 'filled'; report.answered!.push(f); flag(f, '#3b82f6'); }
+    }
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).
     if (result === 'no_match' && readAnswer(f) !== null) result = 'skipped_nonempty';
+    if (key === 'referralSource' && !sourceFollowUp && (result === 'filled' || result === 'skipped_nonempty')) sourcePick = String(readAnswer(f) ?? '') || null;
     report.missed.push(...missed);
     report.log!.push(`${f.id} ${f.kind}${f.required ? '*' : ''} key=${key} -> ${result} | ${f.label.slice(0, 80)}`);
     // Partly filled. A skill the site's catalog lacks is only noted: nothing for the applicant to pick (live RTX).

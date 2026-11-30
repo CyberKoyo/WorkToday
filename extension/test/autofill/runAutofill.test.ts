@@ -5,7 +5,7 @@ import { extractGeneric } from '../../src/generic/extract';
 import { emptyProfile, emptyEdu } from '../../src/profile/profile';
 import { greenhouse } from '../../src/greenhouse/adapter';
 import { readFileSync } from 'node:fs';
-import { fillGeneric } from '../../src/generic/fill';
+import { fillGeneric, optionsGeneric } from '../../src/generic/fill';
 import { today } from '../../src/fill/dateParts';
 
 const html = `
@@ -360,6 +360,18 @@ describe('runAutofill', () => {
     await runAutofill({ ...base, extract: () => fields, fill, map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource']])),
       profile: { ...emptyProfile(), referralSource: 'Company Career Website', reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => [c[0].id, c[1]])).toEqual([['wf-0', 'Company Career Website'], ['wf-0', 'not listed'], ['wf-1', 'Company Career Website']]);
+  });
+  it("the dropdown named after the source picked asks which one: a careers site, to check (live Taleo)", async () => {
+    const base = deps();
+    document.body.innerHTML = `
+      <label for="s1">Source Type</label><select id="s1"><option value="">Select One...</option><option>Job Board</option><option>Our Web Site</option></select>
+      <label for="s2">Our Web Site</label><select id="s2"><option value="">Select One...</option><option>CU Careers</option><option>Career Section</option><option>Intranet</option></select>`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource'], ['wf-1', 'websiteUrl']])), // the mapper's guess for "Our Web Site"
+      profile: { ...emptyProfile(), referralSource: 'Our Web Site', websiteUrl: 'https://ada.dev', reviewed: true } } as never);
+    expect([...document.querySelectorAll('select')].map((s) => s.selectedOptions[0]!.text)).toEqual(['Our Web Site', 'CU Careers']);
+    expect(r.attention).toHaveLength(0);
+    expect(r.answered!.map((f) => f.label)).toEqual(['Our Web Site']);
   });
   it('a degree question is the degree, not the field of study the mapper says (live Workday RTX)', async () => {
     const base = deps();
