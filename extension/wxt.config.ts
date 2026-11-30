@@ -37,6 +37,9 @@ export default defineConfig({
         : { optional_host_permissions: ['<all_urls>'] }),
     };
   },
+  // `npm run dev` writes over the build already loaded unpacked: the extension's ID comes from its folder, so a separate
+  // -dev folder would load with none of the applicant's saved profile, resume or passwords. It reloads itself on each change.
+  outDirTemplate: '{{browser}}-mv{{manifestVersion}}',
   // AMO rebuilds from these sources: the extension imports ../shared, so the zip starts at the repo root.
   zip: {
     sourcesRoot: resolve(process.cwd(), '..'), // absolute: WXT reads a relative root's files from the wrong folder
