@@ -165,6 +165,25 @@ describe('hosted listing', () => {
     expect(a.isFormPage(document)).toBe(true);
     expect(a.extract(document).find((f) => f.kind === 'file')).toMatchObject({ label: 'Resume', profileKey: 'resumeFile' });
   });
+  it("taleo: Required Documents ticks a resume the account holds, else attaches it (live 2026-11-30)", async () => {
+    const a = pickAdapter(new URL('https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf'))!;
+    const page = (rows: string) => {
+      document.body.innerHTML = `<form><label for="up">Select the file to attach</label><input type="file" id="up">
+        <input type="button" id="x-AttachedFilesBlock-attachFileCommand" value="Attach">${rows}</form>`;
+    };
+    page(`<table><tr><td><input type="checkbox" id="b:0:selectionid" title="Select the file: Ada.docx"></td>
+      <td><input type="checkbox" id="b:0:resumeselectionid" title="Document is a resume"></td><td>Ada.docx</td></tr></table>`);
+    await a.prepare!(document);
+    expect([...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((b) => b.checked)).toEqual([true, true]);
+    const f = { id: 'wf-0', label: 'Select the file to attach', kind: 'file', required: false, groupIndex: 0, container: document.querySelector('form')! } as never;
+    expect(await a.fillFile(f, new File(['x'], 'Ada.docx'))).toBe('skipped_nonempty');
+    page('');
+    const attach = vi.fn();
+    document.getElementById('x-AttachedFilesBlock-attachFileCommand')!.addEventListener('click', attach);
+    expect(await a.fillFile({ ...(f as object), container: document.querySelector('form')! } as never, new File(['x'], 'Ada.docx'))).toBe('filled');
+    expect(attach).toHaveBeenCalledOnce();
+    expect(a.resumeReloadsPage).toBe(true); // Attach reloads the page; the rows are ticked after it
+  });
   it('cornerstone: a later step without name or email still shows the banner', () => {
     load('cornerstone-questions');
     const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;

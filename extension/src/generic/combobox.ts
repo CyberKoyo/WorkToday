@@ -49,9 +49,11 @@ async function openList(c: HTMLElement, timeoutMs: number) {
     open();
     if (await waitFor(() => (fresh().length ? true : null), Math.min(timeoutMs, 500))) break;
   }
-  // No text box of its own: the list's search box takes the focus as it opens (select2, live Avature).
-  const active = doc.activeElement;
-  const search = !input && active instanceof HTMLInputElement && !box.contains(active) && active.type === 'search' ? active : null;
+  // No text box of its own: the list's search box takes the focus a moment after it opens (select2, live Avature).
+  const search = input ? null : await waitFor(() => {
+    const a = doc.activeElement;
+    return a instanceof HTMLInputElement && !box.contains(a) && a.type === 'search' ? a : null;
+  }, Math.min(timeoutMs, 400));
   return { input: input ?? search, target, fresh };
 }
 

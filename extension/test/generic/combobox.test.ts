@@ -215,7 +215,7 @@ describe('fillCombobox', () => {
     const shown = box.querySelector('.select2-selection__rendered')!;
     box.addEventListener('mousedown', () => {
       const drop = document.createElement('span');
-      drop.innerHTML = '<input class="select2-search__field" type="search"><ul></ul>';
+      drop.innerHTML = '<input class="select2-search__field" type="search"><ul><li role="option" class="select2-results__option">Searching…</li></ul>';
       document.getElementById('w')!.append(drop); // Avature's dropdownParent: inside the field's own box
       const search = drop.querySelector('input')!;
       search.addEventListener('input', () => {
@@ -223,7 +223,7 @@ describe('fillCombobox', () => {
           .map((n) => `<li role="option" class="select2-results__option">${n}</li>`).join('');
         drop.querySelectorAll('li').forEach((o) => o.addEventListener('mouseup', () => { shown.textContent = o.textContent; drop.remove(); })); // select2 picks on mouseup
       });
-      search.focus();
+      setTimeout(() => search.focus(), 100); // select2 focuses its search box a moment after opening
     });
     const f = { id: 'wf-0', label: 'School', kind: 'select', required: true, groupIndex: 0, container: document.getElementById('w')! } as never;
     expect(comboboxValue(box)).toBe('');

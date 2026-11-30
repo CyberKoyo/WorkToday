@@ -68,6 +68,25 @@ const avatureResume = (doc: Document) => doc.getElementById('resumeFile');
 const indeedResume = (doc: Document) => (/\/resume-selection/.test(doc.defaultView?.location.pathname ?? '')
   ? doc.querySelector<HTMLElement>('input[type="file"]') : null);
 const taleoAccept = (doc: Document) => doc.querySelector<HTMLElement>('[id$="legalDisclaimerContinueButton"]');
+// Taleo's Required Documents (live 2026-11-30): a file goes in by "Attach" (the page reloads), then is sent with this
+// application only once its row's "Select the file" and "Document is a resume" boxes are ticked. A resume the account
+// already holds is ticked, not uploaded again ("This file has already been attached. Overwrite?").
+const taleoFiles = (doc: Document) => [...doc.querySelectorAll<HTMLInputElement>('input[type="checkbox"][id$=":selectionid"]')];
+async function taleoTickResume(doc: Document) {
+  const files = taleoFiles(doc);
+  if (!files.length || files.some((b) => b.checked)) return;
+  const pick = files[0]!;
+  safeClick(pick);
+  const resume = doc.getElementById(pick.id.replace(/:selectionid$/, ':resumeselectionid')) as HTMLInputElement | null;
+  if (resume && !resume.checked) safeClick(resume);
+}
+async function taleoAttach(f: ExtractedField, file: File) {
+  const doc = f.container.ownerDocument;
+  if (taleoFiles(doc).length) return 'skipped_nonempty' as const; // ticked by prepare
+  const r = await fillFileGeneric(f, file);
+  if (r === 'filled') doc.querySelector<HTMLElement>('[id$="AttachedFilesBlock-attachFileCommand"]')?.click();
+  return r;
+}
 
 export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
@@ -96,6 +115,7 @@ export const HOSTED: AtsAdapter[] = [
   // Each application opens on Taleo's privacy agreement (only "I Accept" / "I Decline"): the applicant chose to have it
   // accepted for them (2026-11-30).
   { ...taleo, id: 'taleo', gate: taleoAccept, isFormPage: (doc) => !!taleoAccept(doc) || taleo.isFormPage(doc),
+    prepare: taleoTickResume, fillFile: taleoAttach, resumeReloadsPage: true,
     detect: (u) => /\.taleo\.net$/.test(u.hostname) && /^\/careersection\/(.+\/)?(candidateacquisition\/flow\.jsf|application\.jss)/.test(u.pathname) },
   { ...genericWith({}), id: 'cornerstone',
     detect: (u) => /\.csod\.com$/.test(u.hostname) && /^\/ux\/ats\/careersite\/\d+\/requisition\/\d+\/application/.test(u.pathname) },
