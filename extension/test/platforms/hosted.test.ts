@@ -151,6 +151,10 @@ describe('hosted listing', () => {
     const a = pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/preflight-check'))!;
     expect(a.isFormPage(document)).toBe(true);
     expect(a.gate!(document)?.textContent).toBe('Continue to contact information');
+    for (const [label, pressed] of [['Review details', true], ['Continue', true], ['Submit your application', false]] as const) {
+      document.body.innerHTML = `<main><h1>Step</h1><button type="button">Go back</button><button type="button">${label}</button></main>`;
+      expect(a.gate!(document)?.textContent ?? null).toBe(pressed ? label : null);
+    }
     load('indeed');
     expect(a.gate!(document)).toBeNull();
   });

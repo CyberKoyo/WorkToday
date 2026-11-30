@@ -15,7 +15,7 @@ export function comboboxValue(c: HTMLElement): string {
   const box = findBox(c);
   if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) {
     const t = clean(box.textContent);
-    return /^-*\s*none\s*-*$/i.test(t) ? '' : t;
+    return /^-*\s*none\s*-*$/i.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
   }
   const el = c.matches('input[role="combobox"]') ? c : c.querySelector('input[role="combobox"],[role="combobox"] input');
   return (el as HTMLInputElement | null)?.value.trim() ?? '';
@@ -49,7 +49,10 @@ async function openList(c: HTMLElement, timeoutMs: number) {
     open();
     if (await waitFor(() => (fresh().length ? true : null), Math.min(timeoutMs, 500))) break;
   }
-  return { input, target, fresh };
+  // No text box of its own: the list's search box takes the focus as it opens (select2, live Avature).
+  const active = doc.activeElement;
+  const search = !input && active instanceof HTMLInputElement && !c.contains(active) && active.type === 'search' ? active : null;
+  return { input: input ?? search, target, fresh };
 }
 
 /** The choices a closed combobox offers: opened, read, closed again. A list that waits for typing (School) reads as empty. */

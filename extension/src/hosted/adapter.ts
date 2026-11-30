@@ -47,7 +47,7 @@ const taleo = genericWith({});
 const avature = genericWith({});
 const indeed = genericWith({});
 const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
-  : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^continue to\b/i.test(clean(b.textContent))) ?? null);
+  : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^(continue( to\b.*)?|review details)$/i.test(clean(b.textContent))) ?? null);
 /** A resume box the reader can't see, opened by a styled button: read as the resume field in place of whatever the
  *  reader made of it. */
 function withResume(fields: ExtractedField[], input: HTMLElement | null): ExtractedField[] {
@@ -110,7 +110,8 @@ export const HOSTED: AtsAdapter[] = [
   }),
   // Indeed Apply, after signing in to Indeed. Its later steps (resume, employer questions) ask nothing about who the
   // applicant is, so any step with fields is the form (live 2026-11-30).
-  // Its overview first ("Complete your application", no fields): its one button goes on to the first section.
+  // Steps with no fields between the sections (live 2026-11-30): the overview ("Continue to contact information"), the
+  // resume-details intro ("Review details") and review ("Continue"). Never the last page's "Submit your application".
   { ...indeed, id: 'indeed', detect: (u) => u.hostname === 'smartapply.indeed.com', gate: indeedOverview,
     isFormPage: (doc) => !!indeedOverview(doc) || !!indeedResume(doc) || indeed.isFormPage(doc),
     extract: (doc) => withResume(indeed.extract(doc), indeedResume(doc)),

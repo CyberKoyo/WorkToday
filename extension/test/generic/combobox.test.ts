@@ -208,6 +208,28 @@ describe('fillCombobox', () => {
     expect(await fillCombobox(box, 'No', 200)).toBe('filled');
     expect(comboboxValue(box)).toBe('No');
   });
+  it('select2: fills through its box and the search field it focuses, past the hidden <select> (live Avature)', async () => {
+    document.body.innerHTML = `<div id="w"><label for="s">School</label><select id="s" class="select2-hidden-accessible" aria-hidden="true"><option></option></select>
+      <span class="select2-selection" role="combobox" tabindex="0"><span class="select2-selection__rendered"><span class="select2-selection__placeholder">Select an option</span></span></span></div>`;
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    const shown = box.querySelector('.select2-selection__rendered')!;
+    box.addEventListener('mousedown', () => {
+      const drop = document.createElement('span');
+      drop.innerHTML = '<input class="select2-search__field" type="search"><ul></ul>';
+      document.body.append(drop);
+      const search = drop.querySelector('input')!;
+      search.addEventListener('input', () => {
+        drop.querySelector('ul')!.innerHTML = ['Example State University', 'Example University'].filter((n) => n.toLowerCase().includes(search.value.toLowerCase()))
+          .map((n) => `<li role="option">${n}</li>`).join('');
+        drop.querySelectorAll('li').forEach((o) => o.addEventListener('click', () => { shown.textContent = o.textContent; drop.remove(); }));
+      });
+      search.focus();
+    });
+    const f = { id: 'wf-0', label: 'School', kind: 'select', required: true, groupIndex: 0, container: document.getElementById('w')! } as never;
+    expect(comboboxValue(box)).toBe('');
+    expect(await fillGeneric(f, 'Example University', 300)).toBe('filled');
+    expect(comboboxValue(box)).toBe('Example University');
+  });
   it('never submits the form through a button combobox', async () => {
     document.body.innerHTML = '<form id="f"><button role="combobox" aria-label="Degree"></button><button role="combobox" aria-label="School">Select</button></form>';
     const f = document.getElementById('f')!;

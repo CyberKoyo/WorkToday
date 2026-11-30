@@ -272,7 +272,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       && (!key || (!f.profileKey && !NEVER_ASKED.has(key) && (f.kind === 'select' || !!f.options || (noValue && f.required))))) {
       leftover.set(f, { flag: f.required || !!key, keyed: !!key });
     }
-    else if (f.required || key) { report.attention.push(f); flag(f); }
+    // An optional box the profile has nothing for stays empty and quiet: flagging it would stop hands-free advance on
+    // every optional "URL" (live Avature). One the value did not fit is still shown.
+    else if (f.required || (key && !noValue)) { report.attention.push(f); flag(f); }
     if (d.resumeFirst && resumeUploaded) { report.reloading = true; break; }
   }
   if (leftover.size && !report.reloading) await answerLeftovers(d, leftover, report);
