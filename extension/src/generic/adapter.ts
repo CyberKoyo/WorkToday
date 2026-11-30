@@ -42,7 +42,8 @@ export const applicationFields = (doc: Document, reach: Reach = {}) => discoverF
 const IDENTITY = /\b(first|last|full|legal|given|family) name\b|e-?mail|\bphone\b|r[eé]sum[eé]|\bcv\b|linkedin/i;
 export const asksIdentity = (doc: Document, reach: Reach = {}) => applicationFields(doc, reach).filter((f) => IDENTITY.test(f.label)).length >= 2;
 
-const path = (doc: Document) => `${doc.defaultView?.location.pathname ?? ''}${doc.defaultView?.location.search ?? ''}`;
+// With the hash: Cornerstone moves #1 → #2 between steps under the same heading (live 2026-11-30).
+const path = (doc: Document) => { const l = doc.defaultView?.location; return `${l?.pathname ?? ''}${l?.search ?? ''}${l?.hash ?? ''}`; };
 
 /** The generic reader with `reach` for a site that needs it (src/hosted). */
 export const genericWith = (reach: Reach): AtsAdapter => ({

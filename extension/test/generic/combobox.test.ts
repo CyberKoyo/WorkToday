@@ -189,6 +189,11 @@ describe('fillCombobox', () => {
     expect(comboboxValue(c)).toBe('No');
     expect(await fillCombobox(c, 'Yes', 60)).toBe('skipped_nonempty');
   });
+  it("reads Lyte's \"-None-\" as nothing chosen (live Zoho Recruit)", () => {
+    document.body.innerHTML = '<div role="combobox" tabindex="0"><span>-None-</span></div><div role="combobox" tabindex="0"><span>Graduate</span></div>';
+    const [none, picked] = document.querySelectorAll<HTMLElement>('[role="combobox"]');
+    expect([comboboxValue(none!), comboboxValue(picked!)]).toEqual(['', 'Graduate']);
+  });
   it('never submits the form through a button combobox', async () => {
     document.body.innerHTML = '<form id="f"><button role="combobox" aria-label="Degree"></button><button role="combobox" aria-label="School">Select</button></form>';
     const f = document.getElementById('f')!;

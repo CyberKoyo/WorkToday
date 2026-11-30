@@ -10,9 +10,13 @@ const findBox = (c: HTMLElement) => (c.matches('[role="combobox"]') ? c : c.quer
 export function comboboxValue(c: HTMLElement): string {
   const shown = c.querySelector('[class*="single-value"],[class*="multi-value"]');
   if (shown) return clean(shown.textContent);
-  // Select-only comboboxes (MUI Select, ojSelect) have no text box and show the choice as their own text.
+  // Select-only comboboxes (MUI Select, ojSelect) have no text box and show the choice as their own text; with nothing
+  // chosen, a placeholder (Zoho Recruit's Lyte: "-None-", "None", live 2026-11-30).
   const box = findBox(c);
-  if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) return clean(box.textContent);
+  if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) {
+    const t = clean(box.textContent);
+    return /^-*\s*none\s*-*$/i.test(t) ? '' : t;
+  }
   const el = c.matches('input[role="combobox"]') ? c : c.querySelector('input[role="combobox"],[role="combobox"] input');
   return (el as HTMLInputElement | null)?.value.trim() ?? '';
 }
