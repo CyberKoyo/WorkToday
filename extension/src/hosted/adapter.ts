@@ -2,6 +2,7 @@ import type { AtsAdapter } from '../ats/types';
 import { asksIdentity, genericWith } from '../generic/adapter';
 import type { Reach } from '../generic/extract';
 import { safeClick } from '../fill/dom';
+import { clean } from '../ats/field';
 
 // Hosted application pages the generic reader handles as they are (live captures in test/fixtures, 2026-11-22). Listing
 // them makes the banner show by itself, once the form asks who you are (not on job lists or newsletter boxes).
@@ -20,6 +21,26 @@ async function jazzAttach(doc: Document) {
   const pick = doc.getElementById('resumator-choose-upload');
   if (pick && hidden('resumator-resume-upload-wrapper') && hidden('resumator-resume-paste-wrapper')) safeClick(pick);
 }
+
+// Zoho Recruit's widgets (Lyte, live 2026-11-30) sit beside <label id="crc-label-rec-form_N">, tied to them by nothing;
+// a name or phone box sharing its row with a salutation or country-code picker went unlabelled. Tie them by
+// aria-labelledby, or name a widget with no label of its own (the salutation) by the component's cx-prop-label.
+// Choices keep their own labels: their question is read from the row.
+function zohoLabels(doc: Document) {
+  for (const c of doc.querySelectorAll('[id^="rec-form_"]:not(template)')) {
+    const label = doc.getElementById(`crc-label-${c.id}`);
+    const controls = [...c.querySelectorAll('input:not([type="radio"]):not([type="checkbox"]),select,textarea,[role="combobox"]')];
+    const text = controls.some((el) => el.matches('input'));
+    for (const el of controls) {
+      if (el.parentElement?.closest('[role="combobox"]') || el.hasAttribute('aria-labelledby') || el.hasAttribute('aria-label')) continue;
+      // A picker in a row with a text box is the phone's country code.
+      if (label && text && el.matches('[role="combobox"]') && !el.querySelector('input')) el.setAttribute('aria-label', `${clean(label.textContent).replace(/\*$/, '').trim()} country code`);
+      else if (label) el.setAttribute('aria-labelledby', label.id);
+      else if (c.getAttribute('cx-prop-label')) el.setAttribute('aria-label', c.getAttribute('cx-prop-label')!);
+    }
+  }
+}
+const zoho = genericWith({});
 
 export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
@@ -43,15 +64,20 @@ export const HOSTED: AtsAdapter[] = [
   hosted('manatal', /(^|\.)careers-page\.com$/),
   // The form is an iframe from comeet.co inside the employer's comeet.com page.
   hosted('comeet', /^www\.comeet\.co$/, /^\/jobs\//),
-  // shortcut: listed from the systems' public URL shapes, not live captures (they need an account or refuse automated
-  // browsers). Check each against a real application and add its fixture to test/platforms/hosted.test.ts.
-  hosted('taleo', /\.taleo\.net$/, /^\/careersection\//),
+  // Live captures 2026-11-30 (signed in where the site needs it). Taleo's and Cornerstone's application URLs say it is
+  // the application, and their later steps (questions, EEO) ask nothing about who you are: any step with fields is the form.
+  { ...genericWith({}), id: 'taleo',
+    detect: (u) => /\.taleo\.net$/.test(u.hostname) && /^\/careersection\/(.+\/)?(candidateacquisition\/flow\.jsf|application\.jss)/.test(u.pathname) },
+  { ...genericWith({}), id: 'cornerstone',
+    detect: (u) => /\.csod\.com$/.test(u.hostname) && /^\/ux\/ats\/careersite\/\d+\/requisition\/\d+\/application/.test(u.pathname) },
+  // shortcut: one URL from search to the last step (#Applypage) and Avature's wizard; both need the identity questions
+  // on screen for the banner. Give them their own step check if a later step is seen without it.
   hosted('brassring', /(^|\.)brassring\.com$/),
   hosted('avature', /\.avature\.net$/),
-  hosted('cornerstone', /\.csod\.com$/, /^\/ux\/ats\//),
-  hosted('bullhorn', /\.bullhornstaffing\.com$/),
-  hosted('zohorecruit', /\.zohorecruit\.(com|eu|in)$/),
+  hosted('zohorecruit', /\.zohorecruit\.(com|eu|in)$/, /^/, {}, {
+    extract: (doc) => { zohoLabels(doc); return zoho.extract(doc); },
+  }),
   // Indeed Apply, after signing in to Indeed. Its later steps (resume, employer questions) ask nothing about who the
-  // applicant is, so any step with fields is the form. shortcut: untested live, like the ones above.
+  // applicant is, so any step with fields is the form (live 2026-11-30).
   { ...genericWith({}), id: 'indeed', detect: (u) => u.hostname === 'smartapply.indeed.com' },
 ];

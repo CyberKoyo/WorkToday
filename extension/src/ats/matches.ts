@@ -44,7 +44,6 @@ export const MATCHES = {
   brassring: ['https://*.brassring.com/*'],
   avature: ['https://*.avature.net/*'],
   cornerstone: ['https://*.csod.com/ux/ats/*'],
-  bullhorn: ['https://*.bullhornstaffing.com/*'],
   zohorecruit: ['https://*.zohorecruit.com/*', 'https://*.zohorecruit.eu/*', 'https://*.zohorecruit.in/*'],
   indeed: ['https://smartapply.indeed.com/*'],
 } as const;

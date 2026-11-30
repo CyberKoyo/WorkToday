@@ -3,8 +3,14 @@ import { clean } from '../ats/field';
 import { discoverFields, extractGeneric, shadowRoots, type Reach, type Skip } from './extract';
 import { fillGeneric, fillFileGeneric, optionsGeneric } from './fill';
 
-// Search, login and job-alert forms sit beside the application and have enough fields to pass for one.
-export const notApplication = (f: HTMLFormElement) => !!f.querySelector('input[type="password"]')
+// Search, login and job-alert forms sit beside the application and have enough fields to pass for one. A password box
+// marks a login form only when shown (Taleo's one page-wide form keeps a hidden re-enter-password popup) and the form
+// asks little else (Avature's application creates the account on the same page, live 2026-11-30).
+const shown = (el: HTMLElement) => !el.closest('[hidden],[style*="display: none"],[style*="display:none"]') && (el.checkVisibility?.() ?? true);
+const LOGIN_FIELDS = 6;
+const signIn = (f: HTMLFormElement) => [...f.querySelectorAll<HTMLElement>('input[type="password"]')].some(shown)
+  && [...f.querySelectorAll<HTMLElement>('input:not([type="hidden"]):not([type="password"]),select,textarea')].filter(shown).length < LOGIN_FIELDS;
+export const notApplication = (f: HTMLFormElement) => signIn(f)
   || /search|login|signin|sign-in|alert/i.test(`${f.id} ${f.className} ${f.getAttribute('action') ?? ''} ${f.getAttribute('role') ?? ''}`);
 
 const inSideForm: Skip = (el) => { const f = el.closest('form'); return !!f && notApplication(f); };

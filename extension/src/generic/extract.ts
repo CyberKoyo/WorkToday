@@ -57,9 +57,10 @@ const groupKey = (el: HTMLElement): unknown => {
 };
 
 // Sites spell the flag out in the label: "Email (required)", "Phone (optional)", or a screen-reader "Required" glued to
-// the end ("First nameRequired", live Teamtailor). Only glued or bracketed: "Is sponsorship required" is a question.
-const FLAG = /\s*\((?:required|optional)\)\s*|(?<=[a-z?.:)*])Required\s*$/gi;
-const flaggedRequired = (raw: string) => /\(required\)|(?<=[a-z?.:)*])required\s*$/i.test(raw);
+// the end ("First nameRequired", live Teamtailor; "First Name . Required", live Taleo). Only glued, after a full stop,
+// or bracketed: "Is sponsorship required" is a question.
+const FLAG = /\s*\((?:required|optional)\)\s*|(?<=[a-z?.:)*])Required\s*$|\s*\.\s*Required\s*$/gi;
+const flaggedRequired = (raw: string) => /\(required\)|(?<=[a-z?.:)*])required\s*$|\.\s*required\s*$/i.test(raw);
 const unflag = (raw: string) => raw.replace(FLAG, ' ');
 
 // Ids resolve inside the element's own tree: a form in a shadow root (live UKG) labels its fields there.
@@ -97,6 +98,8 @@ function textOf(el: Element | null | undefined): string {
   [...outside.children].forEach((c) => { if (c.querySelector('input,select,textarea,[role="combobox"],[role="radiogroup"]')) c.remove(); });
   if (outside.children.length < copy.children.length && clean(outside.textContent)) return outside.textContent ?? '';
   copy.querySelectorAll('input,select,textarea').forEach((e) => e.remove());
+  // A select2 inside the label shows its placeholder ("Select an option", live Avature): not part of the question.
+  copy.querySelectorAll('*').forEach((e) => { if (!e.children.length && PROMPT.test(clean(e.textContent))) e.remove(); });
   return copy.textContent ?? '';
 }
 

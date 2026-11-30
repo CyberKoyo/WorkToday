@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { pickAdapter } from '../../src/ats/registry';
 import { CONTENT_MATCHES } from '../../src/ats/matches';
+import { notApplication } from '../../src/generic/adapter';
 import type { ExtractedField } from '../../src/ats/field';
 
 import { PLATFORMS } from './platforms';
@@ -32,7 +33,9 @@ function hydrate(n: ParentNode) {
 // CANARY_DIR: pages scripts/canary.ts just captured live, checked in place of the saved fixtures.
 const load = (id: string) => {
   const dir = process.env.CANARY_DIR;
-  document.body.innerHTML = readFileSync(dir ? `${dir}/real-${id}-apply.html` : `${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8');
+  // Browsers match an input's type case-insensitively (live Cornerstone: type="Text"); happy-dom does not.
+  document.body.innerHTML = readFileSync(dir ? `${dir}/real-${id}-apply.html` : `${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8')
+    .replace(/(<input\b[^>]*\stype=")(\w+)"/gi, (_, pre: string, t: string) => `${pre}${t.toLowerCase()}"`);
   hydrate(document.body);
 };
 const matches = (f: ExtractedField, l: string | RegExp) => (typeof l === 'string' ? f.label === l : l.test(f.label));
@@ -105,11 +108,11 @@ describe('hosted listing', () => {
   });
   it('picks the untested listings by their URLs, and the content script runs there', () => {
     const urls: Array<[string, string]> = [
-      ['https://acme.taleo.net/careersection/2/jobapply.ftl?job=123', 'taleo'],
+      ['https://acme.taleo.net/careersection/careersection/candidateacquisition/flow.jsf', 'taleo'],
+      ['https://acme.taleo.net/careersection/application.jss?lang=en&type=1&csNo=2&reqNo=1', 'taleo'],
       ['https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=1&siteid=5', 'brassring'],
       ['https://acme.avature.net/careers/ApplicationMethods?jobId=1', 'avature'],
-      ['https://acme.csod.com/ux/ats/careersite/1/home/requisition/2', 'cornerstone'],
-      ['https://acme.bullhornstaffing.com/jobs/1', 'bullhorn'],
+      ['https://acme.csod.com/ux/ats/careersite/4/requisition/3300/application?c=acme&jobboardid=0', 'cornerstone'],
       ['https://acme.zohorecruit.com/jobs/Careers/1/Engineer', 'zohorecruit'],
       ['https://smartapply.indeed.com/beta/indeedapply/form/questions/1', 'indeed'],
     ];
@@ -117,7 +120,23 @@ describe('hosted listing', () => {
       expect(pickAdapter(new URL(url))?.id).toBe(id);
       expect(CONTENT_MATCHES.some((p) => covers(p, new URL(url)))).toBe(true);
     }
-    expect(pickAdapter(new URL('https://acme.taleo.net/home'))).toBeNull();
+    // Their job lists, job pages and sign-in pages have fields of their own; no banner there.
+    for (const url of ['https://acme.taleo.net/home', 'https://acme.taleo.net/careersection/2/jobsearch.ftl',
+      'https://acme.taleo.net/careersection/iam/accessmanagement/login.jsf', 'https://acme.csod.com/ux/ats/careersite/4/home/requisition/3300']) {
+      expect(pickAdapter(new URL(url)), url).toBeNull();
+    }
+  });
+  it('cornerstone: a later step without name or email still shows the banner', () => {
+    load('cornerstone-questions');
+    const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).find((f) => /legally authorized to work/.test(f.label))?.kind).toBe('select');
+  });
+  it('a sign-in form is not the application, a long one with a password box is (Avature)', () => {
+    document.body.innerHTML = '<form><label for="u">Email</label><input id="u" type="email"><label for="p">Password</label><input id="p" type="password"></form>';
+    expect(notApplication(document.forms[0]!)).toBe(true);
+    load('avature');
+    expect(notApplication(document.querySelector<HTMLFormElement>('form.tpt_wizard')!)).toBe(false);
   });
   it('Indeed: a questions step with no name or email is still the form', () => {
     document.body.innerHTML = '<main><form><label for="q1">Years of Python experience</label><input id="q1" type="text"></form></main>';

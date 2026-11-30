@@ -28,7 +28,8 @@ function fillRadio(c: HTMLElement, options: string[], text: string, members?: HT
   const radios = members ?? all<HTMLElement>(c, 'input[type="radio"],[role="radio"]');
   const checked = (r: HTMLElement) => (r instanceof HTMLInputElement ? r.checked
     : r.getAttribute('aria-checked') === 'true' || r.getAttribute('aria-pressed') === 'true');
-  if (radios.some(checked)) return 'skipped_nonempty';
+  // A choice ticked by the site that answers nothing (live Taleo: "Not Specified") leaves the question open.
+  if (radios.some((r, i) => checked(r) && !/^(not specified|no answer|none|-+)$/i.test(options[i] ?? ''))) return 'skipped_nonempty';
   const i = matchOption(text, options);
   if (i === -1) return 'no_match';
   return safeClick(radios[i]!) ? 'filled' : 'error';
