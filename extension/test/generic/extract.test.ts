@@ -77,6 +77,14 @@ describe('extractGeneric', () => {
     expect(f[0]!.container.querySelectorAll('input').length).toBe(1);
     expect(f[0]!.container.dataset.wfId).toBe('wf-0');
   });
+  it('a widget\'s required="false" is not required; a native box\'s is, as the browser reads it', () => {
+    // Live Avature: select2 copies the hidden select's flags onto its combobox as text.
+    document.body.innerHTML = `<form id="f"><div><label id="l1" for="s1">Language</label>
+      <select id="s1" class="select2-hidden-accessible" aria-hidden="true"><option></option></select>
+      <span role="combobox" aria-labelledby="l1" required="false" aria-required="false" tabindex="0">Select an option</span></div>
+      <div><label for="t1">Notes</label><input id="t1" type="text" required="false"></div></form>`;
+    expect(discoverFields(document.getElementById('f')!).map((d) => [d.label, d.required])).toEqual([['Language', false], ['Notes', true]]);
+  });
   it('numbered sections set groupIndex; custom sectionOf wins', () => {
     document.body.innerHTML = '<form id="f"><div class="g"><label for="a">School</label><input id="a"></div><div class="g"><label for="b">School</label><input id="b"></div></form>';
     const groups = [...document.querySelectorAll<HTMLElement>('.g')];

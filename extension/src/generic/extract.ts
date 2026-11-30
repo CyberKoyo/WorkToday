@@ -119,6 +119,9 @@ function boxLabel(box: HTMLElement): string {
   return legendOf(box)?.textContent ?? (byIds(box, 'aria-labelledby') || box.getAttribute('aria-label') || '');
 }
 
+// A widget copies its select's flags as text (live Avature select2: required="false" on the combobox); a native control
+// is required by the attribute alone, as the browser reads it.
+const REQUIRED = ':is(input,select,textarea)[required],[required]:not([required="false"]),[aria-required="true"]';
 /** Sites like Oracle mark required with a class on the label (or a child of it), not with a star. */
 const REQUIRED_CLASS = '[class*="required" i]';
 // aria-labelledby often points at a span inside the <label> that carries the class.
@@ -181,7 +184,7 @@ export function wrapperField(w: HTMLElement, rawLabel: string, optionText: (el: 
   const kind = kindOf(first);
   const d: Discovered = {
     container: w, label: clean(unflag(rawLabel)), kind,
-    required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches('[required],[aria-required="true"]')),
+    required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches(REQUIRED)),
   };
   if (kind === 'radio' || (kind === 'checkbox' && members.length > 1)) { d.options = members.map(optionText); d.members = members; }
   return d;
@@ -278,7 +281,7 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     if (!label) continue;
     const d: Discovered = {
       container, label, kind,
-      required: flagText.includes('*') || flaggedRequired(flagText) || members.some((m) => m.matches('[required],[aria-required="true"]')) || container.matches('[aria-required="true"]')
+      required: flagText.includes('*') || flaggedRequired(flagText) || members.some((m) => m.matches(REQUIRED)) || container.matches('[aria-required="true"]')
         || requiredLabel(first, members, ownBox, lab, groupsIn, root),
     };
     if (kind === 'radio') {
@@ -288,7 +291,7 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
         : members;
       d.options = items.map(choiceLabel);
       d.members = items;
-      if (items.some((m) => m.matches('[required],[aria-required="true"]'))) d.required = true; // live Eightfold: aria-required radios
+      if (items.some((m) => m.matches(REQUIRED))) d.required = true; // live Eightfold: aria-required radios
     } else if (kind === 'checkbox' && members.length > 1) {
       d.options = members.map(choiceLabel);
       d.members = members;
