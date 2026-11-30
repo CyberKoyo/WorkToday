@@ -73,7 +73,7 @@ export const HOSTED: AtsAdapter[] = [
   // shortcut: one URL from search to the last step (#Applypage) and Avature's wizard; both need the identity questions
   // on screen for the banner. Give them their own step check if a later step is seen without it.
   hosted('brassring', /(^|\.)brassring\.com$/),
-  hosted('avature', /\.avature\.net$/),
+  hosted('avature', /\.avature\.net$/, /^/, {}, { accountOnForm: true }),
   hosted('zohorecruit', /\.zohorecruit\.(com|eu|in)$/, /^/, {}, {
     extract: (doc) => { zohoLabels(doc); return zoho.extract(doc); },
   }),

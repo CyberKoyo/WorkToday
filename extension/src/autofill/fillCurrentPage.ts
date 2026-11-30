@@ -9,8 +9,8 @@ import type { AtsAdapter } from '../ats/types';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
 import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
-import { clearAdvance, complete, markAdvance, markAccountTried, nextButton } from './advance';
-import { waitFor } from '../fill/dom';
+import { clearAdvance, complete, markAdvance, markAccountTried, nextButton, shown } from './advance';
+import { setNativeValue, waitFor } from '../fill/dom';
 import { setDetails } from './banner';
 import { companyFromPage } from '../tracker/company';
 import { jobLocation } from '../tracker/location';
@@ -143,8 +143,11 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
       .catch((e) => console.warn('[workday-filler] application not logged', e));
   }
   setDetails(details(adapter.id, !!stored, report));
+  // The form creates the account (Avature): its empty password boxes take the standard password; without one, the step
+  // can't be sent, so it is not pressed.
+  const noPassword = adapter.accountOnForm ? !(await fillFormPasswords(document)) : false;
   // Nothing left for the applicant: press Next, and the step it lands on fills itself (mount.ts).
-  const next = complete(report) ? (adapter.nextButton ?? nextButton)(document) : null;
+  const next = complete(report) && !noPassword ? (adapter.nextButton ?? nextButton)(document) : null;
   if (next) {
     await new Promise((r) => setTimeout(r, 500)); // let the site's own checks of the last field settle
     // Pressed once only: Workday turns this same button into Submit on the last step, so a retry could submit.
@@ -154,7 +157,19 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   }
   onReport?.(report);
   const choose = mustChoose && report.attention.some((f) => f.kind === 'file') ? 'Pick the resume to upload above, then press Auto-fill again.' : '';
-  return [mapProblem, formatReport(report), choose].filter(Boolean).join(' ');
+  const account = noPassword ? 'This form creates your account: type a password, or save an account password in setup to have it done for you.' : '';
+  return [mapProblem, formatReport(report), choose, account].filter(Boolean).join(' ');
+}
+
+/** Fills the form's empty, shown password boxes (password and its confirmation) with the saved account password.
+ *  False when there is a box left empty: no password saved. */
+export async function fillFormPasswords(doc: Document, secret: () => Promise<string | null | undefined> = () => askSecret('account')): Promise<boolean> {
+  const boxes = [...doc.querySelectorAll<HTMLInputElement>('input[type="password"]')].filter(shown);
+  if (!boxes.length || boxes.some((b) => b.value)) return true; // the applicant's own password: left as typed
+  const password = await secret();
+  if (!password) return false;
+  for (const b of boxes) setNativeValue(b, password);
+  return true;
 }
 
 // For a bug report ("Copy details" on the banner): what the reader saw and did on this page. Labels and markup shape

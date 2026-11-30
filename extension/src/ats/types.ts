@@ -30,6 +30,8 @@ export interface AtsAdapter {
   account?(doc: Document, email: string, password: string, onAttempt: () => void): Promise<string | null>;
   /** Which account step is on screen, or null. */
   accountPage?(doc: Document): 'create' | 'signin' | null;
+  /** The application form creates the account itself (Avature): its password boxes take the standard password. */
+  accountOnForm?: boolean;
   /** Click "Add" until there is one work/education group per profile entry. */
   ensureGroups(doc: Document, profile: Profile): Promise<void>;
 }
