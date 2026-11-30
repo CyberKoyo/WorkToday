@@ -210,6 +210,11 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     } else if (key) {
       let value: ProfileValue | null = resolveProfileValue(d.profile, key, f.groupIndex);
       if (key === 'ethnicity' && typeof value === 'string' && (hispanicBox || asksHispanicYesNo(f.label))) value = hispanicAnswer(value);
+      // "Ethnicity" whose only answers are Hispanic or not (live Taleo; race is its own question): the matching one.
+      else if (key === 'ethnicity' && typeof value === 'string' && f.options?.some((o) => /^not hispanic/i.test(o))) {
+        const h = hispanicAnswer(value);
+        value = h === 'Yes' ? 'Hispanic or Latino' : h === 'No' ? 'Not Hispanic or Latino' : 'decline';
+      }
       if (raceList) value = racesAnswer(d.profile);
       if (value === null && key === 'previouslyEmployed') value = 'no'; // unset: most applicants never worked there; not Gemini's guess
       if (typeof value === 'string' && /^(yes|no)$/.test(value)) value = value === 'yes' ? 'Yes' : 'No'; // as a person types it

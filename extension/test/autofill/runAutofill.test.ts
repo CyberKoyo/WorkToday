@@ -384,6 +384,15 @@ describe('runAutofill', () => {
     expect((document.getElementById('t1') as HTMLInputElement).value).toBe('N/A'); // Taleo will not go on without it
     expect(r.attention).toHaveLength(0);
   });
+  it('an "Ethnicity" that only asks Hispanic or not gets the matching choice (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<fieldset><legend>2. Ethnicity</legend>
+      <label><input type="radio" name="e" checked> Not Specified</label><label><input type="radio" name="e"> Hispanic or Latino</label><label><input type="radio" name="e"> Not Hispanic or Latino</label></fieldset>`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'ethnicity']])), profile: { ...emptyProfile(), ethnicity: 'asian', reviewed: true } } as never);
+    expect([...document.querySelectorAll<HTMLInputElement>('input')].findIndex((i) => i.checked)).toBe(2);
+    expect(r.attention).toHaveLength(0);
+  });
   it('a degree question is the degree, not the field of study the mapper says (live Workday RTX)', async () => {
     const base = deps();
     document.body.innerHTML = `
