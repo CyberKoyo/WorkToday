@@ -35,7 +35,10 @@ async function openList(c: HTMLElement, timeoutMs: number) {
   const before = new Set(doc.querySelectorAll(OPTION));
   const fresh = () => {
     const popup = popupId ? doc.getElementById(popupId) : null;
-    return popup ? [...popup.querySelectorAll<HTMLElement>(OPTION)] : [...doc.querySelectorAll<HTMLElement>(OPTION)].filter((o) => !before.has(o));
+    const own = popup ? [...popup.querySelectorAll<HTMLElement>(OPTION)] : [];
+    // A named popup with no options: the list opened elsewhere (Zoho's Lyte names its own wrapper, then moves the open
+    // list out of it, live 2026-11-30); the options that appeared on opening are this box's.
+    return own.length ? own : [...doc.querySelectorAll<HTMLElement>(OPTION)].filter((o) => !before.has(o));
   };
   target.focus();
   for (const open of [

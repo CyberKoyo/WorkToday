@@ -6,6 +6,7 @@ import { askSecret } from './secret';
 import { rememberAnswers } from '../answers/remembered';
 import { storedToFile } from '../storage/fileCodec';
 import type { AtsAdapter } from '../ats/types';
+import { clean } from '../ats/field';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
 import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
@@ -56,6 +57,12 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   mapProblem = '';
   const profile = await getProfile();
   if (!profile?.reviewed) throw new Error('Review your profile in setup first.');
+  const gate = adapter.gate?.(document);
+  if (gate) {
+    await markAdvance(); // the form behind it fills itself
+    gate.click();
+    return `Pressed "${clean(gate instanceof HTMLInputElement ? gate.value : gate.textContent)}" for you. Moving to the next step.`;
+  }
   const accountStep = adapter.accountPage?.(document);
   if (accountStep && adapter.account) {
     const password = await askSecret('account');

@@ -14,7 +14,11 @@ export type Skip = (el: HTMLElement) => boolean;
 export interface Discovered { container: HTMLElement; label: string; kind: FieldKind; required: boolean; options?: string[]; members?: HTMLElement[] }
 
 function isControl(el: HTMLElement, skip?: Skip, hiddenFileOk = false, ariaHidden = false): boolean {
-  if (el.closest(ariaHidden ? '[hidden]' : '[hidden],[aria-hidden="true"]') || skip?.(el)) return false;
+  // A file input may carry aria-hidden itself, its styled <label> being the button (live Cornerstone); only a hidden box
+  // around it hides it.
+  const hiddenSel = ariaHidden ? '[hidden]' : '[hidden],[aria-hidden="true"]';
+  const own = el.matches('input[type="file"]') && !el.hidden ? el.parentElement : el;
+  if (own?.closest(hiddenSel) || skip?.(el)) return false;
   // Sites keep a helper input in the markup and toggle it with an inline display:none. A drop zone's file input is hidden
   // that way too (live Gem, Breezy): taken when it is the form's only way to attach a file.
   if (el.style.display === 'none' && !(hiddenFileOk && el.matches('input[type="file"]'))) return false;

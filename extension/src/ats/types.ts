@@ -32,6 +32,9 @@ export interface AtsAdapter {
   accountPage?(doc: Document): 'create' | 'signin' | null;
   /** The application form creates the account itself (Avature): its password boxes take the standard password. */
   accountOnForm?: boolean;
+  /** A step with no fields, passed by one press the applicant agreed to have made for them (Taleo's "I Accept" on its
+   *  privacy agreement): that button, or null. */
+  gate?(doc: Document): HTMLElement | null;
   /** Click "Add" until there is one work/education group per profile entry. */
   ensureGroups(doc: Document, profile: Profile): Promise<void>;
 }

@@ -126,11 +126,40 @@ describe('hosted listing', () => {
       expect(pickAdapter(new URL(url)), url).toBeNull();
     }
   });
+  it("taleo: its privacy agreement shows the banner, and Auto-fill's one press there is I Accept", () => {
+    document.body.innerHTML = '<h1>Privacy Agreement</h1><p>Please read…</p>'
+      + '<input type="button" id="dialogTemplate-dialogForm-legalDisclaimerPage-legalDisclaimerContinueButton" value="I Accept">'
+      + '<input type="button" id="dialogTemplate-LegalDisclaimerPage-CancelButton" value="I Decline">';
+    const a = pickAdapter(new URL('https://cu.taleo.net/careersection/application.jss?lang=en&type=1&csNo=2&reqNo=1'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect((a.gate!(document) as HTMLInputElement).value).toBe('I Accept');
+    load('taleo');
+    expect(a.gate!(document)).toBeNull();
+  });
+  it('avature: its resume-only first step shows the banner and reads the resume box', () => {
+    load('avature-resume');
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationMethods?jobId=46368'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).map((f) => [f.label, f.kind])).toEqual([['Please upload your resume', 'file']]);
+    load('avature');
+    expect(a.isFormPage(document)).toBe(true);
+  });
+  it("indeed: the overview before the first section shows the banner, and Auto-fill's press goes on", () => {
+    document.body.innerHTML = '<main><h1>Complete your application</h1><ul><li>Contact information</li><li>Resume</li></ul>'
+      + '<button type="button">Continue to contact information</button></main>';
+    const a = pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/preflight-check'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.gate!(document)?.textContent).toBe('Continue to contact information');
+    load('indeed');
+    expect(a.gate!(document)).toBeNull();
+  });
   it('cornerstone: a later step without name or email still shows the banner', () => {
     load('cornerstone-questions');
     const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;
     expect(a.isFormPage(document)).toBe(true);
     expect(a.extract(document).find((f) => /legally authorized to work/.test(f.label))?.kind).toBe('select');
+    // Its resume box is aria-hidden itself, behind the "Upload Resume/CV" label.
+    expect(a.extract(document).filter((f) => f.kind === 'file').map((f) => f.label)[0]).toMatch(/resume/i);
   });
   it('a sign-in form is not the application, a long one with a password box is (Avature)', () => {
     document.body.innerHTML = '<form><label for="u">Email</label><input id="u" type="email"><label for="p">Password</label><input id="p" type="password"></form>';

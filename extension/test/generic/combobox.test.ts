@@ -194,6 +194,20 @@ describe('fillCombobox', () => {
     const [none, picked] = document.querySelectorAll<HTMLElement>('[role="combobox"]');
     expect([comboboxValue(none!), comboboxValue(picked!)]).toEqual(['', 'Graduate']);
   });
+  it('finds a list opened outside the popup it names (live Zoho Lyte)', async () => {
+    document.body.innerHTML = '<lyte-dropdown id="d1"><div role="combobox" tabindex="0" aria-controls="d1"><span>None</span></div></lyte-dropdown>';
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    box.addEventListener('mousedown', () => {
+      const list = document.createElement('lyte-drop-box');
+      list.innerHTML = '<lyte-drop-item role="option">Yes</lyte-drop-item><lyte-drop-item role="option">No</lyte-drop-item>';
+      list.querySelectorAll('lyte-drop-item').forEach((o) => o.addEventListener('click', () => { box.firstElementChild!.textContent = o.textContent; }));
+      document.body.append(list);
+    });
+    expect(await comboboxOptions(box, 200)).toEqual(['Yes', 'No']);
+    document.querySelectorAll('lyte-drop-box').forEach((l) => l.remove());
+    expect(await fillCombobox(box, 'No', 200)).toBe('filled');
+    expect(comboboxValue(box)).toBe('No');
+  });
   it('never submits the form through a button combobox', async () => {
     document.body.innerHTML = '<form id="f"><button role="combobox" aria-label="Degree"></button><button role="combobox" aria-label="School">Select</button></form>';
     const f = document.getElementById('f')!;

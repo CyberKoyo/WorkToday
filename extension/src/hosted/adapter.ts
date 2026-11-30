@@ -41,6 +41,22 @@ function zohoLabels(doc: Document) {
   }
 }
 const zoho = genericWith({});
+const taleo = genericWith({});
+const avature = genericWith({});
+const indeed = genericWith({});
+const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
+  : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^continue to\b/i.test(clean(b.textContent))) ?? null);
+// Avature opens on a resume-only step whose box is labelled "From Device": tie it to the "Please upload your resume"
+// heading, so the resume goes in and the step counts as the form (live 2026-11-30).
+function avatureResume(doc: Document): boolean {
+  const input = doc.getElementById('resumeFile');
+  const heading = [...doc.querySelectorAll<HTMLElement>('h1,h2,h3')].find((h) => /\bresume\b/i.test(h.textContent ?? ''));
+  if (!input || !heading) return false;
+  heading.id ||= 'wf-avature-resume';
+  input.setAttribute('aria-labelledby', heading.id);
+  return true;
+}
+const taleoAccept = (doc: Document) => doc.querySelector<HTMLElement>('[id$="legalDisclaimerContinueButton"]');
 
 export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
@@ -66,18 +82,24 @@ export const HOSTED: AtsAdapter[] = [
   hosted('comeet', /^www\.comeet\.co$/, /^\/jobs\//),
   // Live captures 2026-11-30 (signed in where the site needs it). Taleo's and Cornerstone's application URLs say it is
   // the application, and their later steps (questions, EEO) ask nothing about who you are: any step with fields is the form.
-  { ...genericWith({}), id: 'taleo',
+  // Each application opens on Taleo's privacy agreement (only "I Accept" / "I Decline"): the applicant chose to have it
+  // accepted for them (2026-11-30).
+  { ...taleo, id: 'taleo', gate: taleoAccept, isFormPage: (doc) => !!taleoAccept(doc) || taleo.isFormPage(doc),
     detect: (u) => /\.taleo\.net$/.test(u.hostname) && /^\/careersection\/(.+\/)?(candidateacquisition\/flow\.jsf|application\.jss)/.test(u.pathname) },
   { ...genericWith({}), id: 'cornerstone',
     detect: (u) => /\.csod\.com$/.test(u.hostname) && /^\/ux\/ats\/careersite\/\d+\/requisition\/\d+\/application/.test(u.pathname) },
   // shortcut: one URL from search to the last step (#Applypage) and Avature's wizard; both need the identity questions
   // on screen for the banner. Give them their own step check if a later step is seen without it.
   hosted('brassring', /(^|\.)brassring\.com$/),
-  hosted('avature', /\.avature\.net$/, /^/, {}, { accountOnForm: true }),
+  { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
+    isFormPage: (doc) => avatureResume(doc) || asksIdentity(doc),
+    extract: (doc) => { avatureResume(doc); return avature.extract(doc); } },
   hosted('zohorecruit', /\.zohorecruit\.(com|eu|in)$/, /^/, {}, {
     extract: (doc) => { zohoLabels(doc); return zoho.extract(doc); },
   }),
   // Indeed Apply, after signing in to Indeed. Its later steps (resume, employer questions) ask nothing about who the
   // applicant is, so any step with fields is the form (live 2026-11-30).
-  { ...genericWith({}), id: 'indeed', detect: (u) => u.hostname === 'smartapply.indeed.com' },
+  // Its overview first ("Complete your application", no fields): its one button goes on to the first section.
+  { ...indeed, id: 'indeed', detect: (u) => u.hostname === 'smartapply.indeed.com', gate: indeedOverview,
+    isFormPage: (doc) => !!indeedOverview(doc) || indeed.isFormPage(doc) },
 ];
