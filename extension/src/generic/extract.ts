@@ -264,8 +264,13 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     // Then the <label for> if the zone has one (live Homerun: aria-labelledby names the prompt, the <label> the question).
     const forLabel = () => (first.id ? scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`) : null);
     const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
-    const rawLabel = (ownBox && boxLabel(ownBox)) || labText || meaningful(first.getAttribute('aria-label')) || meaningful(near)
+    // A lone box or dropdown with its own <label for> in a fieldset is named by that label, not the legend: Taleo's
+    // "Place of Residence" holds Country alone until it is picked (State then unlocks), live 2026-11-30.
+    const ownFor = ownBox && !isGroup && (kind === 'text' || kind === 'select') && first.id
+      ? clean(textOf(scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`))) : '';
+    const rawLabel = ownFor || (ownBox && boxLabel(ownBox)) || labText || meaningful(first.getAttribute('aria-label')) || meaningful(near)
       || meaningful(first.getAttribute('placeholder')) || (kind === 'file' ? fileName(first) : '');
+    const flagText = ownFor && ownBox ? `${ownFor} ${boxLabel(ownBox)}` : rawLabel; // the legend carries the required mark
     // Name parts under one "Name" label say only "First" / "Last" (live Personio). The federal disability form (CC-305)
     // labels only its choices; the question sits above them in text tied to nothing (live JazzHR).
     const label = clean(unflag(rawLabel)).replace(/^(first|last|middle|given|family)$/i, '$1 name')
@@ -273,7 +278,7 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     if (!label) continue;
     const d: Discovered = {
       container, label, kind,
-      required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches('[required],[aria-required="true"]')) || container.matches('[aria-required="true"]')
+      required: flagText.includes('*') || flaggedRequired(flagText) || members.some((m) => m.matches('[required],[aria-required="true"]')) || container.matches('[aria-required="true"]')
         || requiredLabel(first, members, ownBox, lab, groupsIn, root),
     };
     if (kind === 'radio') {

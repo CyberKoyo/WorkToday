@@ -1,8 +1,10 @@
 import type { AtsAdapter } from '../ats/types';
 import { asksIdentity, genericWith } from '../generic/adapter';
 import type { Reach } from '../generic/extract';
-import { safeClick } from '../fill/dom';
-import { clean } from '../ats/field';
+import { safeClick, waitFor } from '../fill/dom';
+import { fillFileGeneric } from '../generic/fill';
+import { clean, type ExtractedField } from '../ats/field';
+import { nextButton } from '../autofill/advance';
 
 // Hosted application pages the generic reader handles as they are (live captures in test/fixtures, 2026-11-22). Listing
 // them makes the banner show by itself, once the form asks who you are (not on job lists or newsletter boxes).
@@ -46,16 +48,22 @@ const avature = genericWith({});
 const indeed = genericWith({});
 const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
   : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^continue to\b/i.test(clean(b.textContent))) ?? null);
-// Avature opens on a resume-only step whose box is labelled "From Device": tie it to the "Please upload your resume"
-// heading, so the resume goes in and the step counts as the form (live 2026-11-30).
-function avatureResume(doc: Document): boolean {
-  const input = doc.getElementById('resumeFile');
-  const heading = [...doc.querySelectorAll<HTMLElement>('h1,h2,h3')].find((h) => /\bresume\b/i.test(h.textContent ?? ''));
-  if (!input || !heading) return false;
-  heading.id ||= 'wf-avature-resume';
-  input.setAttribute('aria-labelledby', heading.id);
-  return true;
+/** A resume box the reader can't see, opened by a styled button: read as the resume field in place of whatever the
+ *  reader made of it. */
+function withResume(fields: ExtractedField[], input: HTMLElement | null): ExtractedField[] {
+  if (!input?.parentElement) return fields;
+  const container = input.parentElement;
+  container.dataset.wfId = 'wf-resume';
+  return [{ id: 'wf-resume', label: 'Resume', kind: 'file', required: true, groupIndex: 0, container, profileKey: 'resumeFile' },
+    ...fields.filter((f) => !(f.kind === 'file' && f.container.contains(input)))];
 }
+// Avature opens on a resume-only step: its box (#resumeFile, labelled "From Device") sits in a panel that stays hidden
+// until "From Device" opens the computer's file picker, so it is sent directly and the panel's own Continue goes on
+// (live 2026-11-30).
+const avatureResume = (doc: Document) => doc.getElementById('resumeFile');
+// Indeed's resume step: "Upload a resume" over a hidden file box; Continue shows once the upload is read (live 2026-11-30).
+const indeedResume = (doc: Document) => (/\/resume-selection/.test(doc.defaultView?.location.pathname ?? '')
+  ? doc.querySelector<HTMLElement>('input[type="file"]') : null);
 const taleoAccept = (doc: Document) => doc.querySelector<HTMLElement>('[id$="legalDisclaimerContinueButton"]');
 
 export const HOSTED: AtsAdapter[] = [
@@ -92,8 +100,8 @@ export const HOSTED: AtsAdapter[] = [
   // on screen for the banner. Give them their own step check if a later step is seen without it.
   hosted('brassring', /(^|\.)brassring\.com$/),
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
-    isFormPage: (doc) => avatureResume(doc) || asksIdentity(doc),
-    extract: (doc) => { avatureResume(doc); return avature.extract(doc); } },
+    isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc), extract: (doc) => withResume(avature.extract(doc), avatureResume(doc)),
+    nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)) },
   hosted('zohorecruit', /\.zohorecruit\.(com|eu|in)$/, /^/, {}, {
     extract: (doc) => { zohoLabels(doc); return zoho.extract(doc); },
   }),
@@ -101,5 +109,11 @@ export const HOSTED: AtsAdapter[] = [
   // applicant is, so any step with fields is the form (live 2026-11-30).
   // Its overview first ("Complete your application", no fields): its one button goes on to the first section.
   { ...indeed, id: 'indeed', detect: (u) => u.hostname === 'smartapply.indeed.com', gate: indeedOverview,
-    isFormPage: (doc) => !!indeedOverview(doc) || indeed.isFormPage(doc) },
+    isFormPage: (doc) => !!indeedOverview(doc) || !!indeedResume(doc) || indeed.isFormPage(doc),
+    extract: (doc) => withResume(indeed.extract(doc), indeedResume(doc)),
+    fillFile: async (f, file) => {
+      const r = await fillFileGeneric(f, file);
+      if (r === 'filled') await waitFor(() => nextButton(f.container.ownerDocument), 15000);
+      return r;
+    } },
 ];

@@ -140,7 +140,8 @@ describe('hosted listing', () => {
     load('avature-resume');
     const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationMethods?jobId=46368'))!;
     expect(a.isFormPage(document)).toBe(true);
-    expect(a.extract(document).map((f) => [f.label, f.kind])).toEqual([['Please upload your resume', 'file']]);
+    expect(a.extract(document).map((f) => [f.label, f.kind, f.profileKey])).toEqual([['Resume', 'file', 'resumeFile']]);
+    expect(a.nextButton!(document)?.id).toBe('uploadFileResume'); // in the panel "From Device" opens, hidden until then
     load('avature');
     expect(a.isFormPage(document)).toBe(true);
   });
@@ -152,6 +153,13 @@ describe('hosted listing', () => {
     expect(a.gate!(document)?.textContent).toBe('Continue to contact information');
     load('indeed');
     expect(a.gate!(document)).toBeNull();
+  });
+  it('indeed: its resume step reads the hidden upload box behind "Upload a resume" as the resume', () => {
+    (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL('https://smartapply.indeed.com/beta/indeedapply/form/resume-selection-module/resume-selection');
+    load('indeed-resume');
+    const a = pickAdapter(new URL(location.href))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).find((f) => f.kind === 'file')).toMatchObject({ label: 'Resume', profileKey: 'resumeFile' });
   });
   it('cornerstone: a later step without name or email still shows the banner', () => {
     load('cornerstone-questions');

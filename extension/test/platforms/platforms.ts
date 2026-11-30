@@ -105,7 +105,7 @@ export const PLATFORMS: Platform[] = [
   // labels end in a screen-reader ". Required"; each yes/no starts on a ticked "Not Specified".
   { id: 'taleo', url: 'https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf',
     fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Street Address (line 1)', 'text', true], ['City', 'text', true],
-      ['Place of Residence', 'select', true], ['Zip/Postal Code', 'text', true], ['Home Phone Number', 'text', true], ['Email Address', 'text', true],
+      ['Country', 'select', true], ['Zip/Postal Code', 'text', true], ['Home Phone Number', 'text', true], ['Email Address', 'text', true],
       ['LinkedIn Personal URL', 'text', false], [/legally authorized to work in the United States/, 'radio', true], [/require sponsorship/, 'radio', true]],
     fill: [[/^First Name$/, 'Ada', value, 'Ada'], [/legally authorized/, true, checked, 1]] },
   // Signed in, 2026-11-30 (values scrubbed). Its pickers keep a hidden native <select> beside the combobox.
