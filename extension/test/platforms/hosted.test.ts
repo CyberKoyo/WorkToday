@@ -149,6 +149,16 @@ describe('hosted listing', () => {
     expect([section('Start Date'), section('Graduation Month/Year'), section('Legal First Name')])
       .toEqual(['Work Experience', 'Education History', 'Personal Information']);
   });
+  it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
+    load('avature');
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=46368'))!;
+    const phone = a.extract(document).find((f) => f.label === 'Primary Phone Number')!;
+    expect(await a.fill(phone, '(555) 010-0199')).toBe('filled');
+    expect(phone.container.querySelector('input')!.value).toBe('5550100199');
+    phone.container.querySelector('input')!.value = '(555) 010-0199'; // as its own resume reading fills it
+    await a.fill(phone, '(555) 010-0199');
+    expect(phone.container.querySelector('input')!.value).toBe('5550100199');
+  });
   it("indeed: the overview before the first section shows the banner, and Auto-fill's press goes on", () => {
     document.body.innerHTML = '<main><h1>Complete your application</h1><ul><li>Contact information</li><li>Resume</li></ul>'
       + '<button type="button">Continue to contact information</button></main>';

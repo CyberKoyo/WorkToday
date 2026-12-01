@@ -10,7 +10,7 @@ import { clean } from '../ats/field';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
 import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
-import { clearAdvance, complete, markAdvance, markAccountTried, nextButton, shown } from './advance';
+import { advancePending, clearAdvance, complete, markAdvance, markAccountTried, nextButton, shown } from './advance';
 import { setNativeValue, waitFor } from '../fill/dom';
 import { setDetails } from './banner';
 import { companyFromPage } from '../tracker/company';
@@ -53,6 +53,7 @@ let accountRunning = false;
 export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: AutofillReport) => void): Promise<string> {
   const resumeDone = !!adapter.resumeReloadsPage && resumeReloadPending();
   clearResumeReload(); // before any await, so a second banner on the reloaded page does not fill again
+  const auto = advancePending(); // this run started itself after a press of Next
   clearAdvance();
   mapProblem = '';
   const profile = await getProfile();
@@ -154,10 +155,15 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   // can't be sent, so it is not pressed.
   const noPassword = adapter.accountOnForm ? !(await fillFormPasswords(document)) : false;
   // Nothing left for the applicant: press Next, and the step it lands on fills itself (mount.ts).
-  const next = complete(report) && !noPassword ? (adapter.nextButton ?? nextButton)(document) : null;
+  // Back on the step Next was last pressed on: the site refused it (live Avature: a phone its own check rejects). Pressing
+  // again would loop; the applicant reads the site's message, and their own press of Auto-fill sends it.
+  const step = `${location.pathname}|${adapter.extract(document).map((f) => f.label).join('|')}`;
+  const refused = auto && sentStep() === step;
+  const next = complete(report) && !noPassword && !refused ? (adapter.nextButton ?? nextButton)(document) : null;
   if (next) {
     await new Promise((r) => setTimeout(r, 500)); // let the site's own checks of the last field settle
     // Pressed once only: Workday turns this same button into Submit on the last step, so a retry could submit.
+    sentStep(step);
     await markAdvance(); // stored before the page can unload
     next.click();
     report.advanced = true;
@@ -165,7 +171,17 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   onReport?.(report);
   const choose = mustChoose && report.attention.some((f) => f.kind === 'file') ? 'Pick the resume to upload above, then press Auto-fill again.' : '';
   const account = noPassword ? 'This form creates your account: type a password, or save an account password in setup to have it done for you.' : '';
-  return [mapProblem, formatReport(report), choose, account].filter(Boolean).join(' ');
+  const sentBack = refused && complete(report) ? 'The site sent this step back: fix what it shows, then press Auto-fill.' : '';
+  return [mapProblem, formatReport(report), choose, account, sentBack].filter(Boolean).join(' ');
+}
+
+// Per tab. Page script can change it, but that only lets Next be pressed once more, as before this check.
+function sentStep(step?: string): string | null {
+  try {
+    if (step === undefined) return sessionStorage.getItem('wf:sent-step');
+    sessionStorage.setItem('wf:sent-step', step);
+  } catch { /* storage blocked: no loop check */ }
+  return null;
 }
 
 /** Fills the form's empty, shown password boxes (password and its confirmation) with the saved account password.

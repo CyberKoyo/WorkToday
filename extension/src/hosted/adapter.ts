@@ -1,7 +1,7 @@
 import type { AtsAdapter } from '../ats/types';
 import { asksIdentity, genericWith } from '../generic/adapter';
 import type { Reach } from '../generic/extract';
-import { safeClick, waitFor } from '../fill/dom';
+import { safeClick, setNativeValue, waitFor } from '../fill/dom';
 import { fillFileGeneric } from '../generic/fill';
 import { clean, type ExtractedField } from '../ats/field';
 import { nextButton } from '../autofill/advance';
@@ -126,7 +126,16 @@ export const HOSTED: AtsAdapter[] = [
   hosted('brassring', /(^|\.)brassring\.com$/),
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
     isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc), extract: (doc) => withResume(avature.extract(doc), avatureResume(doc)),
-    nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)) },
+    nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)),
+    // Its phone box takes digits only ("Please enter digits only"), though its own resume reading fills it as
+    // "(555) 010-0199"; the country code is its own picker.
+    // shortcut: a number saved with its "+1" keeps the 1; strip the code too once a non-US applicant needs it.
+    fill: (f, v, ...rest) => {
+      const tel = f.container.querySelector<HTMLInputElement>('input[type="tel"]');
+      if (!tel || typeof v !== 'string') return avature.fill(f, v, ...rest);
+      if (/\D/.test(tel.value)) setNativeValue(tel, tel.value.replace(/\D/g, ''));
+      return avature.fill(f, v.replace(/\D/g, ''), ...rest);
+    } },
   hosted('zohorecruit', /\.zohorecruit\.(com|eu|in)$/, /^/, {}, {
     extract: (doc) => { zohoLabels(doc); return zoho.extract(doc); },
   }),
