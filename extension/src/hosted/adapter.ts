@@ -125,7 +125,8 @@ export const HOSTED: AtsAdapter[] = [
   // on screen for the banner. Give them their own step check if a later step is seen without it.
   hosted('brassring', /(^|\.)brassring\.com$/),
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
-    isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc), extract: (doc) => withResume(avature.extract(doc), avatureResume(doc)),
+    // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form.
+    isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withResume(avature.extract(doc), avatureResume(doc)),
     nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)),
     // Its phone box takes digits only ("Please enter digits only"), though its own resume reading fills it as
     // "(555) 010-0199"; the country code is its own picker.

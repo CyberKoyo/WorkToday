@@ -149,6 +149,13 @@ describe('hosted listing', () => {
     expect([section('Start Date'), section('Graduation Month/Year'), section('Legal First Name')])
       .toEqual(['Work Experience', 'Education History', 'Personal Information']);
   });
+  it('avature: its Questions step, with no name or email, still shows the banner', () => {
+    document.body.innerHTML = '<form class="form form--step2 tpt_wizard"><label for="q">Tell us how you first discovered this job</label>'
+      + '<select id="q"><option></option><option>LinkedIn</option></select></form>';
+    expect(pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationForm?jobId=46368'))!.isFormPage(document)).toBe(true);
+    document.body.innerHTML = '<form class="form"><label for="q">Keyword</label><select id="q"><option>All</option></select></form>';
+    expect(pickAdapter(new URL('https://bloomberg.avature.net/careers/SearchJobs'))!.isFormPage(document)).toBe(false);
+  });
   it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
     load('avature');
     const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=46368'))!;
