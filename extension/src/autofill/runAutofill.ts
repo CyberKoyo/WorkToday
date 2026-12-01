@@ -145,6 +145,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'addressLine2' && /\bline\s*[3-9]\b/i.test(f.label)) key = null;
     // The birth date goes only where an adapter asks for it (ADP's tax credit opt-out), never where the mapper guesses.
     if (key === 'dateOfBirth' && !f.profileKey) key = null;
+    // "Are you a referral of a client, vendor or government official?" is a Yes/No question, not how they heard (live Avature).
+    if (key === 'referralSource' && f.options?.length && f.options.every((o) => /^(yes|no)$/i.test(o.trim()))) key = null;
     // A work or school entry's dates: the mapper can leave one out (live Avature: "End Date" in "Work Experience").
     if (!key && f.kind === 'date') key = entryDate(f.label, f.section ?? '');
     // A resume-import box re-parses the resume and resets the form (live Oracle); it is never the resume upload.
@@ -271,6 +273,12 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
         const meanings = fixed.filter(Boolean);
         const i = options.length ? (await d.meanings(f.label, options, meanings).catch(() => []))[meanings.indexOf(own)] : null;
         if (typeof i === 'number') result = await d.fill(f, options[i]!, undefined, missed);
+      }
+      // Authorized by what, as a list of kinds ("Citizenship", "Permanent Residency", "Work Visa"; live Avature): a
+      // citizen's is citizenship.
+      if (result === 'no_match' && key === 'workAuthorized' && d.profile.usCitizen === 'yes' && (f.kind === 'select' || f.options)) {
+        const citizenship = (f.options ?? (await d.options?.(f).catch(() => []) ?? [])).find((o) => /\bcitizen/i.test(o));
+        if (citizenship) result = await d.fill(f, citizenship, undefined, missed);
       }
     }
     // Which of the employer's sites: none matches the answer word for word, any careers site is how they came.

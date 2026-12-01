@@ -542,6 +542,18 @@ describe('runAutofill', () => {
     expect(fillFile.mock.calls.map((c) => c[0].label)).toEqual(['Upload Resume']);
     expect(fill.mock.calls.map((c) => [c[0].label, c[1]])).toEqual([['End Date', '2026-08']]);
   });
+  it('a citizen\'s work authorization kind is citizenship; a Yes/No question takes no referral source (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="w">What is your existing work authorization in the country in which this position is located?</label>
+      <select id="w"><option value="">Select an option</option><option>Citizenship</option><option>Permanent Residency</option><option>Work Visa</option></select>
+      <fieldset><legend>To the best of your knowledge, are you a referral of a) an existing/potential client?</legend>
+      <label><input type="radio" name="r" value="1">Yes</label><label><input type="radio" name="r" value="0">No</label></fieldset></form>`;
+    const profile = { ...base.profile, workAuthorized: 'yes', usCitizen: 'yes', referralSource: 'LinkedIn' };
+    const r = await runAutofill({ ...base, profile, extract: () => extractGeneric(document.forms[0]!), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'workAuthorized'], ['wf-1', 'referralSource']])) } as never);
+    expect((document.getElementById('w') as HTMLSelectElement).selectedOptions[0]!.text).toBe('Citizenship');
+    expect(r.log!.find((l) => l.startsWith('wf-1'))).toMatch(/key=null/);
+  });
   it('a resume upload that reloads the page goes first and alone (live iCIMS: the reload wiped the filled form)', async () => {
     const d = deps({ resumeFirst: true });
     const r = await runAutofill(d as never);
