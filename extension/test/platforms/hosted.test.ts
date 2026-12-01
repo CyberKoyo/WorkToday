@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { pickAdapter } from '../../src/ats/registry';
 import { CONTENT_MATCHES } from '../../src/ats/matches';
+import { notApplication } from '../../src/generic/adapter';
 import type { ExtractedField } from '../../src/ats/field';
 
 import { PLATFORMS } from './platforms';
@@ -32,7 +33,9 @@ function hydrate(n: ParentNode) {
 // CANARY_DIR: pages scripts/canary.ts just captured live, checked in place of the saved fixtures.
 const load = (id: string) => {
   const dir = process.env.CANARY_DIR;
-  document.body.innerHTML = readFileSync(dir ? `${dir}/real-${id}-apply.html` : `${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8');
+  // Browsers match an input's type case-insensitively (live Cornerstone: type="Text"); happy-dom does not.
+  document.body.innerHTML = readFileSync(dir ? `${dir}/real-${id}-apply.html` : `${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8')
+    .replace(/(<input\b[^>]*\stype=")(\w+)"/gi, (_, pre: string, t: string) => `${pre}${t.toLowerCase()}"`);
   hydrate(document.body);
 };
 const matches = (f: ExtractedField, l: string | RegExp) => (typeof l === 'string' ? f.label === l : l.test(f.label));
@@ -102,6 +105,132 @@ describe('hosted listing', () => {
   it('is not picked on a job list without a form', () => {
     document.body.innerHTML = '<form role="search"><input name="q" placeholder="Search jobs"></form><a href="/jobs/1">Engineer</a>';
     expect(pickAdapter(new URL('https://ensek.teamtailor.com/jobs'))!.isFormPage(document)).toBe(false);
+  });
+  it('picks the untested listings by their URLs, and the content script runs there', () => {
+    const urls: Array<[string, string]> = [
+      ['https://acme.taleo.net/careersection/careersection/candidateacquisition/flow.jsf', 'taleo'],
+      ['https://acme.taleo.net/careersection/application.jss?lang=en&type=1&csNo=2&reqNo=1', 'taleo'],
+      ['https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=1&siteid=5', 'brassring'],
+      ['https://acme.avature.net/careers/ApplicationMethods?jobId=1', 'avature'],
+      ['https://acme.csod.com/ux/ats/careersite/4/requisition/3300/application?c=acme&jobboardid=0', 'cornerstone'],
+      ['https://acme.zohorecruit.com/jobs/Careers/1/Engineer', 'zohorecruit'],
+      ['https://smartapply.indeed.com/beta/indeedapply/form/questions/1', 'indeed'],
+    ];
+    for (const [url, id] of urls) {
+      expect(pickAdapter(new URL(url))?.id).toBe(id);
+      expect(CONTENT_MATCHES.some((p) => covers(p, new URL(url)))).toBe(true);
+    }
+    // Their job lists, job pages and sign-in pages have fields of their own; no banner there.
+    for (const url of ['https://acme.taleo.net/home', 'https://acme.taleo.net/careersection/2/jobsearch.ftl',
+      'https://acme.taleo.net/careersection/iam/accessmanagement/login.jsf', 'https://acme.csod.com/ux/ats/careersite/4/home/requisition/3300']) {
+      expect(pickAdapter(new URL(url)), url).toBeNull();
+    }
+  });
+  it("taleo: its privacy agreement shows the banner, and Auto-fill's one press there is I Accept", () => {
+    document.body.innerHTML = '<h1>Privacy Agreement</h1><p>Please read…</p>'
+      + '<input type="button" id="dialogTemplate-dialogForm-legalDisclaimerPage-legalDisclaimerContinueButton" value="I Accept">'
+      + '<input type="button" id="dialogTemplate-LegalDisclaimerPage-CancelButton" value="I Decline">';
+    const a = pickAdapter(new URL('https://cu.taleo.net/careersection/application.jss?lang=en&type=1&csNo=2&reqNo=1'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect((a.gate!(document) as HTMLInputElement).value).toBe('I Accept');
+    load('taleo');
+    expect(a.gate!(document)).toBeNull();
+  });
+  it('avature: its resume-only first step shows the banner and reads the resume box', () => {
+    load('avature-resume');
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationMethods?jobId=46368'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).map((f) => [f.label, f.kind, f.profileKey])).toEqual([['Resume', 'file', 'resumeFile']]);
+    expect(a.nextButton!(document)?.id).toBe('uploadFileResume'); // in the panel "From Device" opens, hidden until then
+    load('avature');
+    expect(a.isFormPage(document)).toBe(true);
+    // Named by its group, not the page's job title: the mapper reads a work entry's dates only in "Work Experience".
+    const section = (label: string) => a.extract(document).find((f) => f.label === label)?.section;
+    expect([section('Start Date'), section('Graduation Month/Year'), section('Legal First Name')])
+      .toEqual(['Work Experience', 'Education History', 'Personal Information']);
+  });
+  it('avature: its Questions step, with no name or email, still shows the banner', () => {
+    document.body.innerHTML = '<form class="form form--step2 tpt_wizard"><label for="q">Tell us how you first discovered this job</label>'
+      + '<select id="q"><option></option><option>LinkedIn</option></select></form>';
+    expect(pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationForm?jobId=46368'))!.isFormPage(document)).toBe(true);
+    document.body.innerHTML = '<form class="form"><label for="q">Keyword</label><select id="q"><option>All</option></select></form>';
+    expect(pickAdapter(new URL('https://bloomberg.avature.net/careers/SearchJobs'))!.isFormPage(document)).toBe(false);
+  });
+  it('avature: a question about "the above requirement" is read with it', () => {
+    document.body.innerHTML = '<form class="form tpt_wizard"><div class="fieldSpec JobVariableField">This role requires a: Bachelor\'s Degree or Equivalent Experience<input type="hidden"></div>'
+      + '<div class="fieldSpec RadioButtonListFormField"><fieldset><legend>Do you meet the above experience requirement for this role?</legend>'
+      + '<label><input type="radio" name="e" value="1">Yes</label><label><input type="radio" name="e" value="0">No</label></fieldset></div>'
+      + '<div class="fieldSpec"><label for="n">First name</label><input id="n"></div></form>';
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationForm?jobId=46368'))!;
+    expect(a.extract(document).map((f) => f.label)).toEqual([
+      "This role requires a: Bachelor's Degree or Equivalent Experience Do you meet the above experience requirement for this role?", 'First name']);
+  });
+  it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
+    load('avature');
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=46368'))!;
+    const phone = a.extract(document).find((f) => f.label === 'Primary Phone Number')!;
+    expect(await a.fill(phone, '(555) 010-0199')).toBe('filled');
+    expect(phone.container.querySelector('input')!.value).toBe('5550100199');
+    phone.container.querySelector('input')!.value = '(555) 010-0199'; // as its own resume reading fills it
+    await a.fill(phone, '(555) 010-0199');
+    expect(phone.container.querySelector('input')!.value).toBe('5550100199');
+  });
+  it("indeed: the overview before the first section shows the banner, and Auto-fill's press goes on", () => {
+    document.body.innerHTML = '<main><h1>Complete your application</h1><ul><li>Contact information</li><li>Resume</li></ul>'
+      + '<button type="button">Continue to contact information</button></main>';
+    const a = pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/preflight-check'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.gate!(document)?.textContent).toBe('Continue to contact information');
+    for (const [label, pressed] of [['Review details', true], ['Continue', true], ['Submit your application', false]] as const) {
+      document.body.innerHTML = `<main><h1>Step</h1><button type="button">Go back</button><button type="button">${label}</button></main>`;
+      expect(a.gate!(document)?.textContent ?? null).toBe(pressed ? label : null);
+    }
+    load('indeed');
+    expect(a.gate!(document)).toBeNull();
+  });
+  it('indeed: its resume step reads the hidden upload box behind "Upload a resume" as the resume', () => {
+    (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL('https://smartapply.indeed.com/beta/indeedapply/form/resume-selection-module/resume-selection');
+    load('indeed-resume');
+    const a = pickAdapter(new URL(location.href))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).find((f) => f.kind === 'file')).toMatchObject({ label: 'Resume', profileKey: 'resumeFile' });
+  });
+  it("taleo: Required Documents ticks a resume the account holds, else attaches it (live 2026-11-30)", async () => {
+    const a = pickAdapter(new URL('https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf'))!;
+    const page = (rows: string) => {
+      document.body.innerHTML = `<form><label for="up">Select the file to attach</label><input type="file" id="up">
+        <input type="button" id="x-AttachedFilesBlock-attachFileCommand" value="Attach">${rows}</form>`;
+    };
+    page(`<table><tr><td><input type="checkbox" id="b:0:selectionid" title="Select the file: Ada.docx"></td>
+      <td><input type="checkbox" id="b:0:resumeselectionid" title="Document is a resume"></td><td>Ada.docx</td></tr></table>`);
+    await a.prepare!(document);
+    expect([...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((b) => b.checked)).toEqual([true, true]);
+    const f = { id: 'wf-0', label: 'Select the file to attach', kind: 'file', required: false, groupIndex: 0, container: document.querySelector('form')! } as never;
+    expect(await a.fillFile(f, new File(['x'], 'Ada.docx'))).toBe('skipped_nonempty');
+    page('');
+    const attach = vi.fn();
+    document.getElementById('x-AttachedFilesBlock-attachFileCommand')!.addEventListener('click', attach);
+    expect(await a.fillFile({ ...(f as object), container: document.querySelector('form')! } as never, new File(['x'], 'Ada.docx'))).toBe('filled');
+    expect(attach).toHaveBeenCalledOnce();
+    expect(a.resumeReloadsPage).toBe(true); // Attach reloads the page; the rows are ticked after it
+  });
+  it('cornerstone: a later step without name or email still shows the banner', () => {
+    load('cornerstone-questions');
+    const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).find((f) => /legally authorized to work/.test(f.label))?.kind).toBe('select');
+    // Its resume box is aria-hidden itself, behind the "Upload Resume/CV" label.
+    expect(a.extract(document).filter((f) => f.kind === 'file').map((f) => f.label)[0]).toMatch(/resume/i);
+  });
+  it('a sign-in form is not the application, a long one with a password box is (Avature)', () => {
+    document.body.innerHTML = '<form><label for="u">Email</label><input id="u" type="email"><label for="p">Password</label><input id="p" type="password"></form>';
+    expect(notApplication(document.forms[0]!)).toBe(true);
+    load('avature');
+    expect(notApplication(document.querySelector<HTMLFormElement>('form.tpt_wizard')!)).toBe(false);
+  });
+  it('Indeed: a questions step with no name or email is still the form', () => {
+    document.body.innerHTML = '<main><form><label for="q1">Years of Python experience</label><input id="q1" type="text"></form></main>';
+    expect(pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/questions/1'))!.isFormPage(document)).toBe(true);
   });
   it('BambooHR only on its careers pages, not the app', () => {
     expect(pickAdapter(new URL('https://acme.bamboohr.com/home'))).toBeNull();

@@ -155,6 +155,11 @@ describe('fillCombobox', () => {
     expect(await fillCombobox(c, 'Stanford University', 200)).toBe('filled');
     expect(comboboxValue(c)).toBe('Stanford University');
   });
+  it('searches a word of the answer when the whole of it finds nothing (live Avature "how did you discover")', async () => {
+    const c = fakeSelect(['CareerSeekers', 'eFinancialCareers', 'Bloomberg.com/company - Careers', 'LinkedIn'], { searchOnly: true });
+    expect(await fillCombobox(c, 'Company career site', 100)).toBe('filled');
+    expect(comboboxValue(c)).toBe('Bloomberg.com/company - Careers');
+  });
   it('never replaces a shown value', async () => {
     const c = fakeSelect(['Yes', 'No']);
     c.querySelector('.select__placeholder')!.outerHTML = '<div class="select__single-value">No</div>';
@@ -188,6 +193,47 @@ describe('fillCombobox', () => {
     const c = document.getElementById('c')!;
     expect(comboboxValue(c)).toBe('No');
     expect(await fillCombobox(c, 'Yes', 60)).toBe('skipped_nonempty');
+  });
+  it("reads Lyte's \"-None-\" as nothing chosen (live Zoho Recruit)", () => {
+    document.body.innerHTML = '<div role="combobox" tabindex="0"><span>-None-</span></div><div role="combobox" tabindex="0"><span>Graduate</span></div>';
+    const [none, picked] = document.querySelectorAll<HTMLElement>('[role="combobox"]');
+    expect([comboboxValue(none!), comboboxValue(picked!)]).toEqual(['', 'Graduate']);
+  });
+  it('finds a list opened outside the popup it names (live Zoho Lyte)', async () => {
+    document.body.innerHTML = '<lyte-dropdown id="d1"><div role="combobox" tabindex="0" aria-controls="d1"><span>None</span></div></lyte-dropdown>';
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    box.addEventListener('mousedown', () => {
+      const list = document.createElement('lyte-drop-box');
+      list.innerHTML = '<lyte-drop-item role="option">Yes</lyte-drop-item><lyte-drop-item role="option">No</lyte-drop-item>';
+      list.querySelectorAll('lyte-drop-item').forEach((o) => o.addEventListener('click', () => { box.firstElementChild!.textContent = o.textContent; }));
+      document.body.append(list);
+    });
+    expect(await comboboxOptions(box, 200)).toEqual(['Yes', 'No']);
+    document.querySelectorAll('lyte-drop-box').forEach((l) => l.remove());
+    expect(await fillCombobox(box, 'No', 200)).toBe('filled');
+    expect(comboboxValue(box)).toBe('No');
+  });
+  it('select2: fills through its box and the search field it focuses, past the hidden <select> (live Avature)', async () => {
+    document.body.innerHTML = `<div id="w"><label for="s">School</label><select id="s" class="select2-hidden-accessible" aria-hidden="true"><option></option></select>
+      <span class="select2-selection" role="combobox" tabindex="0"><span class="select2-selection__rendered"><span class="select2-selection__placeholder">Select an option</span></span></span></div>`;
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    const shown = box.querySelector('.select2-selection__rendered')!;
+    box.addEventListener('mousedown', () => {
+      const drop = document.createElement('span');
+      drop.innerHTML = '<input class="select2-search__field" type="search"><ul><li role="option" class="select2-results__option">Searching…</li></ul>';
+      document.getElementById('w')!.append(drop); // Avature's dropdownParent: inside the field's own box
+      const search = drop.querySelector('input')!;
+      search.addEventListener('input', () => {
+        drop.querySelector('ul')!.innerHTML = ['Example State University', 'Example University'].filter((n) => n.toLowerCase().includes(search.value.toLowerCase()))
+          .map((n) => `<li role="option" class="select2-results__option">${n}</li>`).join('');
+        drop.querySelectorAll('li').forEach((o) => o.addEventListener('mouseup', () => { shown.textContent = o.textContent; drop.remove(); })); // select2 picks on mouseup
+      });
+      setTimeout(() => search.focus(), 100); // select2 focuses its search box a moment after opening
+    });
+    const f = { id: 'wf-0', label: 'School', kind: 'select', required: true, groupIndex: 0, container: document.getElementById('w')! } as never;
+    expect(comboboxValue(box)).toBe('');
+    expect(await fillGeneric(f, 'Example University', 300)).toBe('filled');
+    expect(comboboxValue(box)).toBe('Example University');
   });
   it('never submits the form through a button combobox', async () => {
     document.body.innerHTML = '<form id="f"><button role="combobox" aria-label="Degree"></button><button role="combobox" aria-label="School">Select</button></form>';

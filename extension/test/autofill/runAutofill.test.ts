@@ -5,7 +5,7 @@ import { extractGeneric } from '../../src/generic/extract';
 import { emptyProfile, emptyEdu } from '../../src/profile/profile';
 import { greenhouse } from '../../src/greenhouse/adapter';
 import { readFileSync } from 'node:fs';
-import { fillGeneric } from '../../src/generic/fill';
+import { fillGeneric, optionsGeneric } from '../../src/generic/fill';
 import { today } from '../../src/fill/dateParts';
 
 const html = `
@@ -160,6 +160,14 @@ describe('runAutofill', () => {
     await runAutofill(d as never);
     expect(stale.dataset.wfUnfilled).toBeUndefined();
     expect(stale.style.outline).toBe('');
+  });
+  it("another pass of the same press keeps the first pass's highlights (live Avature: every blue one was lost)", async () => {
+    const d = deps();
+    const answered = document.querySelector<HTMLElement>('[data-automation-id="formField-a"]')!;
+    answered.dataset.wfUnfilled = '1';
+    answered.style.outline = '2px solid #3b82f6';
+    await runAutofill({ ...d, again: true } as never);
+    expect(answered.style.outline).toContain('#3b82f6');
   });
   it('no resume stored -> resume field needs attention', async () => {
     const r = await runAutofill(deps({ resume: null }) as never);
@@ -361,6 +369,38 @@ describe('runAutofill', () => {
       profile: { ...emptyProfile(), referralSource: 'Company Career Website', reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => [c[0].id, c[1]])).toEqual([['wf-0', 'Company Career Website'], ['wf-0', 'not listed'], ['wf-1', 'Company Career Website']]);
   });
+  it("the dropdown named after the source picked asks which one: a careers site, to check (live Taleo)", async () => {
+    const base = deps();
+    document.body.innerHTML = `
+      <label for="s1">Source Type</label><select id="s1"><option value="">Select One...</option><option>Job Board</option><option>Our Web Site</option></select>
+      <label for="s2">Our Web Site</label><select id="s2"><option value="">Select One...</option><option>CU Careers</option><option>Career Section</option><option>Intranet</option></select>`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource'], ['wf-1', 'websiteUrl']])), // the mapper's guess for "Our Web Site"
+      profile: { ...emptyProfile(), referralSource: 'Our Web Site', websiteUrl: 'https://ada.dev', reviewed: true } } as never);
+    expect([...document.querySelectorAll('select')].map((s) => s.selectedOptions[0]!.text)).toEqual(['Our Web Site', 'CU Careers']);
+    expect(r.attention).toHaveLength(0);
+    expect(r.answered!.map((f) => f.label)).toEqual(['Our Web Site']);
+  });
+  it('"If you answered "Other" in the previous question": "N/A" when required, empty when not, if the answer was not Other (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `
+      <label for="s1">2. How did you hear about this employment opportunity?*</label><select id="s1"><option value="">Select One...</option><option>CU Careers</option><option>Other</option></select>
+      <label for="t1">3. If you answered "Other" in the previous question, please provide where you heard about this opportunity.*</label><input id="t1" type="text">`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource'], ['wf-1', 'referralSource']])),
+      profile: { ...emptyProfile(), referralSource: 'CU Careers', reviewed: true } } as never);
+    expect((document.getElementById('t1') as HTMLInputElement).value).toBe('N/A'); // Taleo will not go on without it
+    expect(r.attention).toHaveLength(0);
+  });
+  it('an "Ethnicity" that only asks Hispanic or not gets the matching choice (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<fieldset><legend>2. Ethnicity</legend>
+      <label><input type="radio" name="e" checked> Not Specified</label><label><input type="radio" name="e"> Hispanic or Latino</label><label><input type="radio" name="e"> Not Hispanic or Latino</label></fieldset>`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'ethnicity']])), profile: { ...emptyProfile(), ethnicity: 'asian', reviewed: true } } as never);
+    expect([...document.querySelectorAll<HTMLInputElement>('input')].findIndex((i) => i.checked)).toBe(2);
+    expect(r.attention).toHaveLength(0);
+  });
   it('a degree question is the degree, not the field of study the mapper says (live Workday RTX)', async () => {
     const base = deps();
     document.body.innerHTML = `
@@ -496,6 +536,44 @@ describe('runAutofill', () => {
     await runAutofill({ ...base, extract: () => extractFields(document), fillFile: fresh,
       map: vi.fn().mockResolvedValue(new Map([['wf-0', 'resumeFile']])) } as never);
     expect(fresh).not.toHaveBeenCalled();
+  });
+  it('a box that says it is the resume gets it among extra documents; an entry date the mapper left out is filled (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><h2>Work Experience</h2><label for="e">End Date</label><input id="e" type="month">
+      <h2>Additional Documents</h2><label for="r">Upload Resume *</label><input id="r" type="file">
+      <label for="c">Cover Letter or any additional file</label><input id="c" type="file"></form>`;
+    const fillFile = vi.fn().mockResolvedValue('filled');
+    const fill = vi.fn().mockResolvedValue('filled');
+    const profile = { ...base.profile, work: [{ title: 'Intern', company: 'Acme', location: '', startDate: '2026-06', endDate: '2026-08', current: false, description: '' }] };
+    await runAutofill({ ...base, profile, extract: () => extractGeneric(document.forms[0]!, { hiddenFiles: true }), fill, fillFile,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', null], ['wf-1', 'resumeFile'], ['wf-2', 'resumeFile']])) } as never);
+    expect(fillFile.mock.calls.map((c) => c[0].label)).toEqual(['Upload Resume']);
+    expect(fill.mock.calls.map((c) => [c[0].label, c[1]])).toEqual([['End Date', '2026-08']]);
+  });
+  it('a citizen\'s work authorization kind is citizenship; a Yes/No question takes no referral source (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="w">What is your existing work authorization in the country in which this position is located?</label>
+      <select id="w"><option value="">Select an option</option><option>Citizenship</option><option>Permanent Residency</option><option>Work Visa</option></select>
+      <fieldset><legend>To the best of your knowledge, are you a referral of a) an existing/potential client?</legend>
+      <label><input type="radio" name="r" value="1">Yes</label><label><input type="radio" name="r" value="0">No</label></fieldset></form>`;
+    const profile = { ...base.profile, workAuthorized: 'yes', usCitizen: 'yes', referralSource: 'LinkedIn' };
+    const r = await runAutofill({ ...base, profile, extract: () => extractGeneric(document.forms[0]!), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'workAuthorized'], ['wf-1', 'referralSource']])) } as never);
+    expect((document.getElementById('w') as HTMLSelectElement).selectedOptions[0]!.text).toBe('Citizenship');
+    expect(r.log!.find((l) => l.startsWith('wf-1'))).toMatch(/key=null/);
+  });
+  it('a referral of a client, vendor or official is No, to check; "how you first discovered this job" is the referral source (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="h">Tell us how you first discovered this job</label>
+      <select id="h"><option value="">Select an option</option><option>LinkedIn</option><option>Job Board - Other</option></select>
+      <fieldset><legend>To the best of your knowledge, are you a referral of a) an existing/potential client, b) an existing/potential vendor, or c) a current government official?</legend>
+      <label><input type="radio" name="r" value="1">Yes</label><label><input type="radio" name="r" value="0">No</label></fieldset></form>`;
+    const r = await runAutofill({ ...base, profile: { ...base.profile, referralSource: 'LinkedIn' }, extract: () => extractGeneric(document.forms[0]!),
+      fill: fillGeneric, options: optionsGeneric, map: vi.fn().mockResolvedValue(new Map([['wf-0', null], ['wf-1', null]])) } as never);
+    expect((document.getElementById('h') as HTMLSelectElement).selectedOptions[0]!.text).toBe('LinkedIn');
+    expect((document.querySelector('input[value="0"]') as HTMLInputElement).checked).toBe(true);
+    expect(r.answered!.map((f) => f.id)).toEqual(['wf-1']);
+    expect(r.attention).toEqual([]);
   });
   it('a resume upload that reloads the page goes first and alone (live iCIMS: the reload wiped the filled form)', async () => {
     const d = deps({ resumeFirst: true });

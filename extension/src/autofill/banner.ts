@@ -11,6 +11,7 @@ let details = '';
 export const setDetails = (s: string) => { details = s; };
 
 const CSS = `
+  [hidden] { display: none !important; } /* a class's display rule (.pick) must not show what is hidden */
   .box { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 300px; padding: 12px 14px;
     background: #fff; color: #1f2937; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.18);
     font: 14px system-ui, sans-serif; }

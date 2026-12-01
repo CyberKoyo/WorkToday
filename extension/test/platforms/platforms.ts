@@ -95,5 +95,39 @@ export const PLATFORMS: Platform[] = [
     fields: [['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['Phone', 'text', true], ['Resume', 'file', true],
       ['Cover Letter', 'file']],
     fill: [[/^Email$/, 'ada@example.com', value, 'ada@example.com']] },
+  // Captured 2026-11-30. Lyte widgets labelled by a <label> beside them (zohoLabels); the form opens in place on the job page.
+  { id: 'zohorecruit', url: 'https://shortlist.zohorecruit.com/jobs/Careers/840301000003909285/Finance-Associate?source=CareerSite',
+    fields: [['Salutation', 'select', false], ['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true],
+      ['Mobile country code', 'select', false], ['Mobile', 'text', true], ['City', 'select', true], ['Country', 'text', true], ['LinkedIn', 'text', false],
+      ['Resume', 'file', true], ['What is your highest level of education completed?', 'select', true], ['Do you currently earn an income?', 'radio', true]],
+    fill: [[/^First Name$/, 'Ada', value, 'Ada'], [/^Do you currently earn an income\?$/, false, checked, 1]] },
+  // Signed in, 2026-11-30 (values scrubbed). One JSF form for the whole page, with a hidden re-enter-password popup in it;
+  // labels end in a screen-reader ". Required"; each yes/no starts on a ticked "Not Specified".
+  { id: 'taleo', url: 'https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf',
+    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Street Address (line 1)', 'text', true], ['City', 'text', true],
+      ['Country', 'select', true], ['Zip/Postal Code', 'text', true], ['Home Phone Number', 'text', true], ['Email Address', 'text', true],
+      ['LinkedIn Personal URL', 'text', false], [/legally authorized to work in the United States/, 'radio', true], [/require sponsorship/, 'radio', true]],
+    fill: [[/^First Name$/, 'Ada', value, 'Ada'], [/legally authorized/, true, checked, 1]] },
+  // Signed in, 2026-11-30 (values scrubbed). Its pickers keep a hidden native <select> beside the combobox.
+  { id: 'brassring', url: 'https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539&siteid=5313',
+    fields: [['First name', 'text', true], ['Last name', 'text', true], ['Address line 1', 'text', false], ['City', 'text', false],
+      ['Zip/Postal code', 'text', false], ['Email', 'text', true], ['Home phone', 'text', true]],
+    fill: [[/^Home phone$/, '5550100', value, '5550100']] },
+  // Step 2 of 4 after a resume upload, 2026-11-30 (values scrubbed; the choices shown were parsed from a synthetic resume).
+  // It creates the account on the same form (visible password boxes), and its select2 labels show "Select an option".
+  { id: 'avature', url: 'https://bloomberg.avature.net/careers/Register?jobId=46368',
+    fields: [['Legal First Name', 'text', true], ['Legal Last Name', 'text', true], ['Email (Username)', 'text', true],
+      ['Primary Phone Number', 'text', true], ['Country/Territory of Residence', 'select', true], ['City', 'text', false],
+      ['Degree Type', 'select', true], ['Field of Study', 'select', true], ['Are you 18 years or older?', 'select', true]],
+    fill: [[/^Legal First Name$/, 'Ada', value, 'Ada']] },
+  // Signed in, contact step, 2026-11-30 (values scrubbed). The phone's country picker and box share one legend, so each
+  // is named by its own aria-label.
+  { id: 'indeed', url: 'https://smartapply.indeed.com/beta/indeedapply/form/contact-info-module',
+    fields: [['First name', 'text', true], ['Last name', 'text', true], [/phone number/i, 'text', false]],
+    fill: [[/^First name$/, 'Ada', value, 'Ada']] },
+  // Step 1 of 4, the guest's contact details; the later steps need the applicant's own email.
+  { id: 'cornerstone', url: 'https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0',
+    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true]],
+    fill: [[/^Last Name$/, 'Lovelace', value, 'Lovelace']] },
 ];
 

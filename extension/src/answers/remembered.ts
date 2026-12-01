@@ -40,7 +40,8 @@ export function readAnswer(f: ExtractedField): ProfileValue | null {
   switch (f.kind) {
     case 'text':
     case 'date': {
-      const el = (c.matches('input') ? c : c.querySelector(TEXT_INPUT)) as HTMLInputElement | null;
+      // A date box is a month or date input too (live Avature, filled by its own resume reading).
+      const el = (c.matches('input') ? c : c.querySelector(f.kind === 'date' ? 'input' : TEXT_INPUT)) as HTMLInputElement | null;
       return el?.value.trim() || null;
     }
     case 'textarea': {

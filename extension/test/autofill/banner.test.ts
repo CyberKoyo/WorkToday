@@ -24,6 +24,7 @@ describe('banner', () => {
   it('asks which resume to upload only when there are several, and keeps the pick', () => {
     const one = showBanner({ needsSetup: false, onFill: vi.fn(), onSetup: vi.fn(), onDismiss: vi.fn(), resumes: ['a.pdf'] });
     expect(one.host.shadowRoot!.querySelector<HTMLElement>('.pick')!.hidden).toBe(true);
+    expect(getComputedStyle(one.host.shadowRoot!.querySelector<HTMLElement>('.pick')!).display).toBe('none'); // live: .pick's display:block showed it anyway
     const onResume = vi.fn();
     const { host } = showBanner({ needsSetup: false, onFill: vi.fn(), onSetup: vi.fn(), onDismiss: vi.fn(), resumes: ['swe.pdf', 'data.pdf'], resume: 'data.pdf', onResume });
     const pick = host.shadowRoot!.querySelector<HTMLElement>('.pick')!;

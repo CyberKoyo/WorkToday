@@ -10,6 +10,13 @@ const all = <T extends Element>(c: HTMLElement, sel: string) => [...(c.matches(s
 
 const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
 
+// select2 hides the real <select> and lists its choices from a search as you type (live Avature: School, Language): the
+// visible combobox beside it is the one to use.
+const nativeSelect = (c: HTMLElement) => {
+  const sel = own<HTMLSelectElement>(c, 'select');
+  return sel && !(sel.matches('.select2-hidden-accessible') && c.querySelector('[role="combobox"]')) ? sel : null;
+};
+
 const inGroup = (o: HTMLOptionElement) => `${o.closest('optgroup')?.getAttribute('label') ?? ''} ${o.text}`.trim();
 
 function fillNativeSelect(sel: HTMLSelectElement, text: string): FillResult {
@@ -28,7 +35,8 @@ function fillRadio(c: HTMLElement, options: string[], text: string, members?: HT
   const radios = members ?? all<HTMLElement>(c, 'input[type="radio"],[role="radio"]');
   const checked = (r: HTMLElement) => (r instanceof HTMLInputElement ? r.checked
     : r.getAttribute('aria-checked') === 'true' || r.getAttribute('aria-pressed') === 'true');
-  if (radios.some(checked)) return 'skipped_nonempty';
+  // A choice ticked by the site that answers nothing (live Taleo: "Not Specified") leaves the question open.
+  if (radios.some((r, i) => checked(r) && !/^(not specified|no answer|none|-+)$/i.test(options[i] ?? ''))) return 'skipped_nonempty';
   const i = matchOption(text, options);
   if (i === -1) return 'no_match';
   return safeClick(radios[i]!) ? 'filled' : 'error';
@@ -50,7 +58,7 @@ function fillChecks(boxes: HTMLInputElement[], options: string[], values: string
 
 /** The choices a dropdown offers, for a question that has to go to Gemini. A combobox lists them only once opened. */
 export async function optionsGeneric(f: ExtractedField): Promise<string[]> {
-  const sel = own<HTMLSelectElement>(f.container, 'select');
+  const sel = nativeSelect(f.container);
   return sel ? [...sel.options].filter((o) => !placeholderOption(o)).map(inGroup) : comboboxOptions(f.container);
 }
 
@@ -70,7 +78,7 @@ export async function fillGeneric(f: ExtractedField, value: ProfileValue, timeou
         return 'filled';
       }
       case 'select': {
-        const sel = own<HTMLSelectElement>(c, 'select');
+        const sel = nativeSelect(c);
         if (sel) return fillNativeSelect(sel, text);
         if (!f.multi || !Array.isArray(value)) return await fillCombobox(c, text, timeoutMs, f.tieBreak);
         // A multi-select takes its choices one at a time; its list closes after each.

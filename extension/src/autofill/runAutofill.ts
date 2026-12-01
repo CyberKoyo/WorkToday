@@ -44,6 +44,8 @@ export interface AutofillDeps {
   resumeFirst?: boolean;
   /** This run follows that reload; the resume is already on file. */
   resumeDone?: boolean;
+  /** Another pass of the same press, for fields the first one revealed: its highlights stay (live Avature lost every blue one). */
+  again?: boolean;
   /** Answers the applicant gave on earlier forms, by `answerKey`. */
   remembered?: Record<string, ProfileValue>;
   /** Answers to the questions left over, by field id (Gemini). */
@@ -63,6 +65,15 @@ const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a
 interface Leftover { flag: boolean; keyed: boolean }
 
 // Amber: needs an answer. Blue: answered for the applicant (Gemini, or a default); check before submitting.
+// "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?"
+const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)/i;
+
+function entryDate(label: string, section: string): ProfileKey | null {
+  const group = /\b(work|employment|experience)\b/i.test(section) ? 'work' : /\b(education|school)\b/i.test(section) ? 'edu' : null;
+  const end = /^(end|to|until)\b/i.test(label) ? 'endDate' : /^(start|from|begin)\b/i.test(label) ? 'startDate' : null;
+  return group && end ? `${group}.${end}` : null;
+}
+
 function flag(f: ExtractedField, color = '#f59e0b') {
   f.container.dataset.wfUnfilled = '1';
   f.container.style.outline = `2px solid ${color}`;
@@ -81,7 +92,7 @@ function unflagAll(doc: Document) {
 export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
   await d.ensureGroups(d.profile);
   const fields = d.extract();
-  if (fields[0]) unflagAll(fields[0].container.ownerDocument);
+  if (fields[0] && !d.again) unflagAll(fields[0].container.ownerDocument);
   const report: AutofillReport = { filled: 0, skipped: 0, attention: [], missed: [], recalled: 0, answered: [], accepted: 0, log: [] };
   const leftover = new Map<ExtractedField, Leftover>();
   let afterSponsor = false; // the field before this one was the sponsorship question
@@ -92,6 +103,12 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
   let resumeUploaded = false;
   let resumeOnPage = false; // the resume box already holds a file: the step has its resume
   let otherAnswer: string | null = null; // the real answer behind a catch-all pick, for its follow-up box
+  // How the applicant heard, as picked: a dropdown named after that pick asks which one (live Taleo: Source Type
+  // "Our Web Site", then "Our Web Site": CU Careers / Career Section / Intranet).
+  let sourcePick: string | null = null;
+  // The answer just given: "If you answered "Other" in the previous question, …" asks nothing when it was not "Other"
+  // (live Taleo questionnaire).
+  let previous: ProfileValue | null = null;
   // Anything filled before a reloading upload is lost, so the resume box goes first.
   const isResume = (f: ExtractedField) => (f.profileKey ?? standardKey(f.label) ?? mapping.get(f.id)) === 'resumeFile';
   const order = d.resumeFirst ? [...fields.filter(isResume), ...fields.filter((f) => !isResume(f))] : fields;
@@ -99,7 +116,17 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (!f.container.isConnected) continue; // e.g. "To" date removed after ticking "I currently work here"
     if (!seen(f.container)) continue; // never fill, tick or upload into a box the applicant cannot see
     if (f.asked?.() === false) continue; // a follow-up the earlier answers did not call for
+    const ifAnswered = /^\W*(?:\d+\.\s*)?if (?:you )?(?:answered|selected|chose|picked) ["“']([^"”']+)["”']/i.exec(f.label)?.[1];
+    // Taleo makes it mandatory all the same: a required one takes "N/A".
+    if (ifAnswered && typeof previous !== 'boolean' && previous !== null && ![previous].flat().some((p) => p.trim().toLowerCase() === ifAnswered.trim().toLowerCase())) {
+      const na = f.required && (f.kind === 'text' || f.kind === 'textarea') ? await d.fill(f, 'N/A', undefined, []) : 'skipped_nonempty';
+      if (na === 'filled') report.filled++; else report.skipped++;
+      report.log!.push(`${f.id} ${na}: asks only after "${ifAnswered}" | ${f.label.slice(0, 80)}`);
+      continue;
+    }
     let key = f.profileKey ?? standardKey(f.label) ?? plausibleKey(mapping.get(f.id) ?? null, f.label);
+    const sourceFollowUp = !f.profileKey && f.kind === 'select' && !!sourcePick && f.label.trim().toLowerCase() === sourcePick.toLowerCase();
+    if (sourceFollowUp) key = 'referralSource'; // the mapper reads "Our Web Site" as the applicant's own website
     // A lone checkbox is a consent or a statement. The mapper reads its sentence as some yes/no profile fact, and that
     // fact's "yes" would tick an optional box while its "no" leaves a required one (reported on Adobe). Only
     // "I currently work here" is the mapper's to place on one.
@@ -123,6 +150,10 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'addressLine2' && /\bline\s*[3-9]\b/i.test(f.label)) key = null;
     // The birth date goes only where an adapter asks for it (ADP's tax credit opt-out), never where the mapper guesses.
     if (key === 'dateOfBirth' && !f.profileKey) key = null;
+    // "Are you a referral of a client, vendor or government official?" is a Yes/No question, not how they heard (live Avature).
+    if (key === 'referralSource' && f.options?.length && f.options.every((o) => /^(yes|no)$/i.test(o.trim()))) key = null;
+    // A work or school entry's dates: the mapper can leave one out (live Avature: "End Date" in "Work Experience").
+    if (!key && f.kind === 'date') key = entryDate(f.label, f.section ?? '');
     // A resume-import box re-parses the resume and resets the form (live Oracle); it is never the resume upload.
     if (key === 'resumeFile' && /\b(import|auto-?fill|parse|populate)\b/i.test(f.label)) key = null;
     // A certification's upload wants its proof, never the resume (the mapper or its cache can say resume).
@@ -130,7 +161,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // One resume per run, and never as the cover letter or an extra document (live Oracle: the resume was attached
     // twice; with the Resume box already filled it went into "Additional Documents").
     if (key === 'resumeFile' && (resumeUploaded || resumeOnPage
-      || /\bcover\b|\b(additional|misc(ellaneous)?|other|supporting)\b/i.test(`${f.label} ${f.section ?? ''}`))) key = null;
+      || /\bcover\b/i.test(`${f.label} ${f.section ?? ''}`)
+      // An extra-documents box, unless it says it is the resume (live Avature: required "Upload Resume" in "Additional Documents").
+      || (/\b(additional|misc(ellaneous)?|other|supporting)\b/i.test(`${f.label} ${f.section ?? ''}`) && !/\b(resume|cv)\b/i.test(f.label)))) key = null;
     let result: FillResult = 'no_match';
     let noValue = false; // the profile field this question maps to is blank
     const missed: string[] = [];
@@ -191,9 +224,18 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     } else if (!key && rememberable(f) && d.remembered?.[answerKey(f)] !== undefined) {
       result = await d.fill(f, d.remembered[answerKey(f)]!, undefined, missed);
       if (result === 'filled') report.recalled!++;
+    } else if (!key && (f.kind === 'radio' || f.kind === 'select') && CONFLICT_REFERRAL.test(f.label)) {
+      // Nothing in the profile says, and hardly anyone is: No, highlighted to check (live Avature).
+      result = await d.fill(f, 'No', undefined, missed);
+      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
     } else if (key) {
       let value: ProfileValue | null = resolveProfileValue(d.profile, key, f.groupIndex);
       if (key === 'ethnicity' && typeof value === 'string' && (hispanicBox || asksHispanicYesNo(f.label))) value = hispanicAnswer(value);
+      // "Ethnicity" whose only answers are Hispanic or not (live Taleo; race is its own question): the matching one.
+      else if (key === 'ethnicity' && typeof value === 'string' && f.options?.some((o) => /^not hispanic/i.test(o))) {
+        const h = hispanicAnswer(value);
+        value = h === 'Yes' ? 'Hispanic or Latino' : h === 'No' ? 'Not Hispanic or Latino' : 'decline';
+      }
       if (raceList) value = racesAnswer(d.profile);
       if (value === null && key === 'previouslyEmployed') value = 'no'; // unset: most applicants never worked there; not Gemini's guess
       if (typeof value === 'string' && /^(yes|no)$/.test(value)) value = value === 'yes' ? 'Yes' : 'No'; // as a person types it
@@ -241,9 +283,22 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
         const i = options.length ? (await d.meanings(f.label, options, meanings).catch(() => []))[meanings.indexOf(own)] : null;
         if (typeof i === 'number') result = await d.fill(f, options[i]!, undefined, missed);
       }
+      // Authorized by what, as a list of kinds ("Citizenship", "Permanent Residency", "Work Visa"; live Avature): a
+      // citizen's is citizenship.
+      if (result === 'no_match' && key === 'workAuthorized' && d.profile.usCitizen === 'yes' && (f.kind === 'select' || f.options)) {
+        const citizenship = (f.options ?? (await d.options?.(f).catch(() => []) ?? [])).find((o) => /\bcitizen/i.test(o));
+        if (citizenship) result = await d.fill(f, citizenship, undefined, missed);
+      }
+    }
+    // Which of the employer's sites: none matches the answer word for word, any careers site is how they came.
+    if (sourceFollowUp && result === 'no_match') {
+      const career = (f.options ?? (await d.options?.(f).catch(() => []) ?? [])).find((o) => /\bcareers?\b/i.test(o));
+      if (career && (await d.fill(f, career, undefined, missed)) === 'filled') { result = 'filled'; report.answered!.push(f); flag(f, '#3b82f6'); }
     }
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).
     if (result === 'no_match' && readAnswer(f) !== null) result = 'skipped_nonempty';
+    if (key === 'referralSource' && !sourceFollowUp && (result === 'filled' || result === 'skipped_nonempty')) sourcePick = String(readAnswer(f) ?? '') || null;
+    previous = readAnswer(f);
     report.missed.push(...missed);
     report.log!.push(`${f.id} ${f.kind}${f.required ? '*' : ''} key=${key} -> ${result} | ${f.label.slice(0, 80)}`);
     // Partly filled. A skill the site's catalog lacks is only noted: nothing for the applicant to pick (live RTX).
@@ -261,7 +316,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       && (!key || (!f.profileKey && !NEVER_ASKED.has(key) && (f.kind === 'select' || !!f.options || (noValue && f.required))))) {
       leftover.set(f, { flag: f.required || !!key, keyed: !!key });
     }
-    else if (f.required || key) { report.attention.push(f); flag(f); }
+    // An optional box the profile has nothing for stays empty and quiet: flagging it would stop hands-free advance on
+    // every optional "URL" (live Avature). One the value did not fit is still shown.
+    else if (f.required || (key && !noValue)) { report.attention.push(f); flag(f); }
     if (d.resumeFirst && resumeUploaded) { report.reloading = true; break; }
   }
   if (leftover.size && !report.reloading) await answerLeftovers(d, leftover, report);

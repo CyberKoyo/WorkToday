@@ -50,4 +50,13 @@ describe('generic adapter', () => {
     document.body.innerHTML = `<form id="apply"><h2>Voluntary questions</h2><label for="g">Gender</label><select id="g"><option></option></select><label for="v">Veteran</label><input id="v"></form>`;
     expect(generic.stepKey(document)).not.toBe(first);
   });
+
+  it('step key follows the URL hash: same heading, next step (live Cornerstone #1 → #2)', () => {
+    const at = (url: string) => (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL(url);
+    document.body.innerHTML = APPLY;
+    at('https://acme.csod.com/ux/ats/careersite/4/requisition/1/application#1');
+    const first = generic.stepKey(document);
+    at('https://acme.csod.com/ux/ats/careersite/4/requisition/1/application#2');
+    expect(generic.stepKey(document)).not.toBe(first);
+  });
 });

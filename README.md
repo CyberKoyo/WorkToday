@@ -3,7 +3,7 @@
 Browser extension (Chrome + Firefox) that fills job applications from your reviewed resume profile: automatically on Workday, Greenhouse, iCIMS, Oracle Recruiting Cloud, SAP SuccessFactors, Ashby, ADP, Eightfold, Phenom, Lever, SmartRecruiters, Dayforce, Tesla and 20 more application platforms (below), and on any other site from the toolbar button. It logs each application you fill (name, date, link) on its dashboard and,
 once connected, in a Google Sheet, and drafts answers to essay questions for you to edit.
 
-- `extension/` — WXT extension. `npm run dev -w extension` (Chrome) / `npm run dev:firefox -w extension`.
+- `extension/` — WXT extension. `npm run dev -w extension` (Chrome) / `npm run dev:firefox -w extension`. Dev mode writes into `extension/.output/chrome-mv3`, the folder you load (an unpacked extension's saved data belongs to its folder), and reloads the extension on each change; after a browser restart, reload it once by hand in `chrome://extensions`. `npm run build -w extension` puts the normal build back.
 - `server/` — Cloudflare Worker that maps form labels to profile keys with Llama 3.1 8B on Workers AI. `npm run deploy -w server`.
 - `shared/` — request/response contract.
 
@@ -25,6 +25,7 @@ once connected, in a Google Sheet, and drafts answers to essay questions for you
 | Dayforce | `jobs.dayforcehcm.com` ("Apply without an Account") | Fills Candidate Info, its dropdowns, and the open education and employment entry, and attaches the resume. State/Province, which unlocks after Country, is filled once it does. Saving each entry (Update), further entries and the privacy statement are yours. |
 | Tesla | `www.tesla.com/careers/search/job/apply/…` | Fills the "Personal Information" step and attaches the resume. Later steps go through the same reader but were not seen live. |
 | Workable, JazzHR, Recruitee, Paylocity, Gem, Breezy HR, Pinpoint, Rippling, Teamtailor, BambooHR, Personio, Jobvite, UKG Pro (UltiPro), ADP Workforce Now, Paycom, Freshteam, JobScore, Homerun, Manatal, Comeet | `apply.workable.com`, `*.applytojob.com`, `*.recruitee.com`, `recruiting.paylocity.com`, `jobs.gem.com`, `*.breezy.hr`, `*.pinpointhq.com`, `ats.rippling.com`, `*.teamtailor.com`, `*.bamboohr.com/careers`, `*.jobs.personio.de`/`.com`, `jobs.jobvite.com`, `recruiting(2).ultipro.com`, `workforcenow.adp.com/mascsr`, `paycomonline.net/v4/ats`, `*.freshteam.com`, `careers.jobscore.com`, `*.homerun.co`, `*.careers-page.com`, `www.comeet.co/jobs` (the iframe in a comeet.com job page) | The generic reader, checked against a live capture of each site's form (`extension/test/platforms`). The banner shows once the form asks for your name or email. Fills text boxes, dropdowns, radio and checkbox questions and attaches the resume; work/education rows are not added, and site-specific widgets (Rippling's and Personio's custom dropdowns, Jobvite's resume menu) are yours. Paycom and ADP Workforce Now: the guest step that opens the application. |
+| Taleo, BrassRing, Avature, Cornerstone (csod), Zoho Recruit, Indeed Apply | `*.taleo.net/careersection` (the application flow), `*.brassring.com`, `*.avature.net`, `*.csod.com/ux/ats` (`…/requisition/…/application`), `*.zohorecruit.com`/`.eu`/`.in`, `smartapply.indeed.com` | The generic reader, as above. Taleo, BrassRing and Avature need you signed in (or Taleo's "Apply as Guest"); Taleo's privacy agreement at the start of each application: agrees to it for you ("I Accept"); Avature asks for the resume first (uploaded for you), then shows the form, which also creates your account: its password boxes take the account password saved in setup (without one, Auto-fill stops there for you to type it); its phone box gets your number as digits only. The Questions, Equal Opportunity and Finalize steps fill by themselves; a question about "the above requirement" is read with the job's own line before it ("This role requires a: Bachelor's Degree or Equivalent Experience"); "are you a referral of a client, vendor or government official?" is answered No and outlined blue; its EEO step's consent to processing your demographic answers: agrees to it for you. A question that mentions an agreement (non-compete) is left for you. On Zoho Recruit the form opens on the job page after "I'm interested". Cornerstone and BrassRing: the first steps are filled; the resume upload and later steps may need you (Cornerstone's server refused the add-on's resume upload in testing; BrassRing takes the resume in its own pop-up). Indeed Apply: after you sign in to Indeed; every step with fields counts as the form. The job loop does not pick jobs from Indeed's side list. |
 | Any other site, including employers' own careers sites (Meta, Amazon, Microsoft) | Click the toolbar button on the application page and press **Auto-fill this page**. With **Allow on all sites** (dashboard → Settings) the banner shows by itself when a careers page has a form asking for your name, email, phone or resume | Uses the generic form reader. Same as iCIMS for extra rows. Without the permission, click the button again after moving to a new site. |
 
 ## Setup
@@ -149,13 +150,16 @@ Your resumes (every version you add) go only to Google Gemini under your key. Th
 Questions no profile field covers go to Gemini too, under your key, with your profile minus the answers you enter by hand
 (work authorization, sponsorship, salary, EEO; your earliest start date, relocation answer and whether you worked at the employer
 before are sent). Gemini picks only from the options a question offers; on Greenhouse and unlisted sites a dropdown is opened and
-closed again to read them. Its answers are outlined blue for you to check. Two answers follow a rule, not a fact you entered: with
+closed again to read them. Its answers are outlined blue for you to check. Some answers follow a rule, not a fact you entered: with
 no earliest start date in the profile, "are you available from / for …" is answered yes; "which locations are you open to" takes
-every location when you are willing to relocate, otherwise only those in your city or state. An empty free-text box ("Why do you want to work here?") gets a draft in a Gemini request of its own, written from your
+every location when you are willing to relocate, otherwise only those in your city or state; a stated working condition (days in the
+office, hours, travel) "with or without accommodation" is answered yes; a degree requirement is met only once that degree's end date
+has passed ("or equivalent experience" takes about four years of full-time work, not internships); "are you based in or near the
+location of this role" compares your city, state and country with the job's, so the job page's text goes along with that question. An empty free-text box ("Why do you want to work here?") gets a draft in a Gemini request of its own, written from your
 profile and your stored resume files, all versions (so projects and coursework the profile has no field for can be used); the tab's title and
 the job description (up to 8,000 characters) go along so the draft can refer to the job. On Greenhouse the description comes
 from Greenhouse's public job API (the request names only the employer's board and the job id); on Workday, Oracle and
-SmartRecruiters from the same public job APIs the log reads the location from; else from the posting data on the page or
+SmartRecruiters from the same public job APIs the log reads the location from; on Avature from the job's own page on the same site; else from the posting data on the page or
 on the posting page the form was opened from; else it is the visible text of the form's own page. Edit the draft: it is
 a starting point, not your words. Work authorization, sponsorship, demographic, consent and salary questions are never sent.
 A required consent checkbox (one the form will not continue without) is ticked for you and outlined blue, and the summary
@@ -168,7 +172,7 @@ Your date of birth stays in this browser and is used only for ADP's tax credit o
 **Export backup** (Settings) saves everything the extension stores (profile, resumes, answers, applications, settings, the Gemini key and passwords) to one file, encrypted (AES-GCM, PBKDF2) with a passphrase you choose; **Import backup** in another browser replaces what is stored there with it. Google sign-ins are not in the file. **Delete all my data** (Settings) clears everything the extension stores in this browser. The full privacy policy is `store/PRIVACY.md`, served by the mapping server at `/privacy`.
 The extension never overwrites a field that already has a value, and never submits an application unless you turn on
 **Submit applications for me** for the job loop. On its own it moves to the next step only when every field on the current one
-was filled, and only through a button named Next or Continue (ADP: the pager arrow, never on the last step). The loop's sign-in email and password are stored in the extension
+was filled, and only through a button named Next or Continue (ADP: the pager arrow, never on the last step). When the site sends a step back (its own check refused a value), it fills that step again but leaves Next to you. The loop's sign-in email and password are stored in the extension
 (this browser only; the password encrypted once you set a passphrase) and typed only into the sign-in form of a supported application site (the table above), over https;
 they are never sent to Gemini or the mapping server. On other sites, sign in yourself.
 
@@ -185,15 +189,17 @@ they are never sent to Gemini or the mapping server. On other sites, sign in you
   after "Source type") is filled as it appears. Other sites' custom category trees are left for manual entry.
 - Option matching ignores `+` and `#`, so "C++" or "C#" can match an option named "C".
 - Company career sites that build their own form on top of Greenhouse's API (not the Greenhouse iframe) are not detected.
-- Oracle Taleo (`*.taleo.net`) and other unlisted sites work only through the toolbar button, with the generic reader.
+- Unlisted sites work only through the toolbar button, with the generic reader.
 - From the toolbar button, a form inside a frame from another site (an embedded application on a company page) may not be reached.
 - SuccessFactors career sites on a company's own domain (`jobs.acme.com`) are not detected.
 - SuccessFactors picklist options load only when opened, so the mapper sees the question without its choices.
-- Dropdown choices are read for Gemini only on Greenhouse and unlisted sites; on the other supported systems a dropdown the
-  profile cannot answer is highlighted for you.
+- Dropdown choices are read for Gemini only on Greenhouse and on sites the generic reader fills (the table's generic-reader rows and
+  unlisted sites); on the other supported systems a dropdown the profile cannot answer is highlighted for you.
 - "How did you hear about us": with no default answer in the profile, the employer's own careers page is chosen (or "Other"
   when the list has no such choice) and outlined blue. Set your own default under Profile to replace it.
 - Searchable dropdowns (Greenhouse School, Location) pick a result only when exactly one clearly matches; otherwise the field is highlighted.
+  When a search for the whole answer finds nothing, up to two of its words are searched (Avature: "company" finds
+  "Bloomberg.com/company - Careers"), each result still judged against the whole answer.
 - iCIMS dropdowns are set through the underlying list; if a dropdown looks empty after Auto-fill, pick the value by hand.
 
 ## Store packages

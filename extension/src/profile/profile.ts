@@ -118,6 +118,8 @@ const STANDARD: Array<[ScalarKey, RegExp]> = [
   ['relatedToEmployee', /\brelated to\b.*\b(employees?|works?|working|employed)\b|\b(family|relatives?)\b.*\b(work(s|ing)?|employed)\b/i],
   // Defense contractors ask both (live RTX); one answer covers "CURRENT ..." and "FORMER ... employee?".
   ['usCitizen', /\bcitizen of the (u\.?\s?s\.?a?|united states)\b|\b(u\.?\s?s\.?|united states|american) citizen\b/i],
+  // The mapper leaves out "Tell us how you first discovered this job" (live Avature).
+  ['referralSource', /\bhow (did )?you (first )?discover(ed)?\b/i],
   ['disabilityStatus', /^disability status$/i], // the name the generic reader gives the federal form's unlabelled choices
   ['governmentEmployee', /\b(federal|government)\b.*\b(civilian|military)\b.*\bemployee\b/i],
   // "by / at / here": "Have you ever worked with Python?" is not about this company.

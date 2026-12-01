@@ -91,6 +91,7 @@ describe('handleMessage', () => {
     const ask = (which: 'account' | 'loop', frameUrl?: string) => handleMessage({ type: 'secret', which }, {}, {}, frameUrl);
     expect(await ask('account', 'https://acme.wd5.myworkdayjobs.com/en-US/careers/login')).toEqual({ value: 'pw-acct' });
     expect(await ask('loop', 'https://acme.icims.com/jobs/1/login')).toEqual({ value: 'pw-loop' });
+    expect(await ask('account', 'https://acme.avature.net/careers/Register?jobId=1')).toEqual({ value: 'pw-acct' }); // its form creates the account
     expect(await ask('account', 'https://acme.icims.com/jobs/1/login')).toEqual({ value: '' }); // not the site it is for
     expect(await ask('loop', 'https://acme.example/careers/login')).toEqual({ value: '' }); // the generic reader's sites
     expect(await ask('loop', 'http://acme.icims.com/jobs/1/login')).toEqual({ value: '' });

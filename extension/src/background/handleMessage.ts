@@ -8,8 +8,8 @@ import { atsAt } from '../ats/matches';
 import { markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
 import type { AnswerReply, BgMessage, LoopReply, OptionReply, ResumeChoiceReply, MapReply, SecretReply, SyncReply } from '../messages';
 
-// The ATS whose own account step the account password is for (the adapters with `account`).
-const ACCOUNT_SITES = ['workday'];
+// The ATS whose own account step the account password is for (the adapters with `account` or `accountOnForm`).
+const ACCOUNT_SITES = ['workday', 'avature'];
 import { loopJob, loopStart } from './loop';
 import { greenhousePosting } from '../greenhouse/posting';
 import { companyFromUrl } from '../tracker/company';

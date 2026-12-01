@@ -10,9 +10,13 @@ const findBox = (c: HTMLElement) => (c.matches('[role="combobox"]') ? c : c.quer
 export function comboboxValue(c: HTMLElement): string {
   const shown = c.querySelector('[class*="single-value"],[class*="multi-value"]');
   if (shown) return clean(shown.textContent);
-  // Select-only comboboxes (MUI Select, ojSelect) have no text box and show the choice as their own text.
+  // Select-only comboboxes (MUI Select, ojSelect) have no text box and show the choice as their own text; with nothing
+  // chosen, a placeholder (Zoho Recruit's Lyte: "-None-", "None", live 2026-11-30).
   const box = findBox(c);
-  if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) return clean(box.textContent);
+  if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) {
+    const t = clean(box.textContent);
+    return /^-*\s*none\s*-*$/i.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
+  }
   const el = c.matches('input[role="combobox"]') ? c : c.querySelector('input[role="combobox"],[role="combobox"] input');
   return (el as HTMLInputElement | null)?.value.trim() ?? '';
 }
@@ -31,7 +35,10 @@ async function openList(c: HTMLElement, timeoutMs: number) {
   const before = new Set(doc.querySelectorAll(OPTION));
   const fresh = () => {
     const popup = popupId ? doc.getElementById(popupId) : null;
-    return popup ? [...popup.querySelectorAll<HTMLElement>(OPTION)] : [...doc.querySelectorAll<HTMLElement>(OPTION)].filter((o) => !before.has(o));
+    const own = popup ? [...popup.querySelectorAll<HTMLElement>(OPTION)] : [];
+    // A named popup with no options: the list opened elsewhere (Zoho's Lyte names its own wrapper, then moves the open
+    // list out of it, live 2026-11-30); the options that appeared on opening are this box's.
+    return own.length ? own : [...doc.querySelectorAll<HTMLElement>(OPTION)].filter((o) => !before.has(o));
   };
   target.focus();
   for (const open of [
@@ -42,7 +49,12 @@ async function openList(c: HTMLElement, timeoutMs: number) {
     open();
     if (await waitFor(() => (fresh().length ? true : null), Math.min(timeoutMs, 500))) break;
   }
-  return { input, target, fresh };
+  // No text box of its own: the list's search box takes the focus a moment after it opens (select2, live Avature).
+  const search = input ? null : await waitFor(() => {
+    const a = doc.activeElement;
+    return a instanceof HTMLInputElement && !box.contains(a) && a.type === 'search' ? a : null;
+  }, Math.min(timeoutMs, 400));
+  return { input: input ?? search, target, fresh };
 }
 
 /** The choices a closed combobox offers: opened, read, closed again. A list that waits for typing (School) reads as empty. */
@@ -73,13 +85,13 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     return null;
   };
   let hit = pick();
-  if (!hit && input) {
-    // Long or server-searched lists (Greenhouse School, Location) only show the match after typing.
-    // SuccessFactors picklists filter on keyup, not input, by text the option contains ("NY" is not in "New York").
-    const search = (/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || value;
-    rawSet(input, search);
+  // Long or server-searched lists (Greenhouse School, Location) only show the match after typing.
+  // SuccessFactors picklists filter on keyup, not input, by text the option contains ("NY" is not in "New York").
+  const search = async (text: string) => {
+    if (!input) return null;
+    rawSet(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new KeyboardEvent('keyup', { key: search.slice(-1), bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keyup', { key: text.slice(-1), bubbles: true }));
     // The list can say it has nothing ("No results were found.", live Oracle): no use waiting out the search.
     const listId = target.getAttribute('aria-controls');
     const typed = Date.now();
@@ -88,14 +100,21 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
       return Date.now() - typed > 700 && !!list && !fresh().length && /\bno (results|matches)\b/i.test(list.textContent ?? '');
     };
     const found = await waitFor(() => pick() ?? (none() ? 'none' : null), timeoutMs * 2);
-    hit = found === 'none' ? null : found;
-  }
+    return found === 'none' ? null : found;
+  };
+  if (!hit) hit = await search((/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || value);
+  // A server search for the whole answer can find nothing where one of its words finds it, still judged against the
+  // whole answer (live Avature: "Company career site" finds nothing, "company" finds "Bloomberg.com/company - Careers").
+  const words = value.split(/\s+/).filter((w) => w.length >= 4);
+  for (const w of words.length > 1 ? words.slice(0, 2) : []) if (!hit) hit = await search(w);
   if (!hit) {
     console.warn('[workday-filler] no option for', JSON.stringify(value));
     if (input) { rawSet(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); }
     pressKey(target, 'Escape', 27);
     return 'no_match';
   }
+  // select2 takes the pick on mouseup (live Avature).
+  if (hit.matches('.select2-results__option')) hit.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
   hit.click();
   return 'filled';
 }

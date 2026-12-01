@@ -25,4 +25,10 @@ describe('jobDescription', () => {
     expect(f).toHaveBeenCalledWith('https://jobs.lever.co/acme/1234-abcd');
     expect(await jobDescription(doc(''), 'https://example.com/apply', vi.fn())).toBe('');
   });
+  it("Avature: the job page's own fields, labelled (no posting data there)", async () => {
+    const f = vi.fn().mockResolvedValue(new Response('<div class="article__content__view__field"><div class="article__content__view__field__value">Account Manager</div></div>'
+      + '<div class="article__content__view__field"><div class="article__content__view__field__label">Location</div><div class="article__content__view__field__value">Hong Kong</div></div>', { status: 200 }));
+    expect(await jobDescription(doc(''), 'https://acme.avature.net/careers/ApplicationForm?jobId=7', f)).toBe('Account Manager\nLocation: Hong Kong');
+    expect(f).toHaveBeenCalledWith('https://acme.avature.net/careers/JobDetail?jobId=7');
+  });
 });

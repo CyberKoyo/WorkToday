@@ -51,12 +51,14 @@ describe('remembered answers', () => {
     document.body.innerHTML = `<div id="t"><input type="text" value=" 3 "></div>
       <div id="y"><button aria-pressed="false">Yes</button><button aria-pressed="true">No</button></div>
       <div id="c"><input type="checkbox" checked><input type="checkbox"><input type="checkbox" checked></div>
-      <div id="s"><select><option value="">Pick</option><option value="b" selected>Beta</option></select></div>`;
+      <div id="s"><select><option value="">Pick</option><option value="b" selected>Beta</option></select></div>
+      <div id="m"><label>End Date</label><input type="month" value="2026-08"></div>`;
     const el = (id: string) => document.getElementById(id)!;
     expect(readAnswer(field({ container: el('t') }))).toBe('3');
     expect(readAnswer(field({ kind: 'radio', container: el('y'), options: ['Yes', 'No'], members: [...el('y').querySelectorAll('button')] }))).toBe('No');
     expect(readAnswer(field({ kind: 'checkbox', container: el('c'), options: ['A', 'B', 'C'] }))).toEqual(['A', 'C']);
     expect(readAnswer(field({ kind: 'select', container: el('s') }))).toBe('Beta');
+    expect(readAnswer(field({ kind: 'date', container: el('m') }))).toBe('2026-08'); // live Avature, filled by the site
     expect(readAnswer(field({ container: el('y'), kind: 'radio', options: ['Yes', 'No'], members: [] }))).toBeNull();
   });
   it('reads Workday choices: a prompt chip, a dropdown button, and "Select One" as none (live RTX)', () => {

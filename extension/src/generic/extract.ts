@@ -14,7 +14,11 @@ export type Skip = (el: HTMLElement) => boolean;
 export interface Discovered { container: HTMLElement; label: string; kind: FieldKind; required: boolean; options?: string[]; members?: HTMLElement[] }
 
 function isControl(el: HTMLElement, skip?: Skip, hiddenFileOk = false, ariaHidden = false): boolean {
-  if (el.closest(ariaHidden ? '[hidden]' : '[hidden],[aria-hidden="true"]') || skip?.(el)) return false;
+  // A file input may carry aria-hidden itself, its styled <label> being the button (live Cornerstone); only a hidden box
+  // around it hides it.
+  const hiddenSel = ariaHidden ? '[hidden]' : '[hidden],[aria-hidden="true"]';
+  const own = el.matches('input[type="file"]') && !el.hidden ? el.parentElement : el;
+  if (own?.closest(hiddenSel) || skip?.(el)) return false;
   // Sites keep a helper input in the markup and toggle it with an inline display:none. A drop zone's file input is hidden
   // that way too (live Gem, Breezy): taken when it is the form's only way to attach a file.
   if (el.style.display === 'none' && !(hiddenFileOk && el.matches('input[type="file"]'))) return false;
@@ -57,9 +61,10 @@ const groupKey = (el: HTMLElement): unknown => {
 };
 
 // Sites spell the flag out in the label: "Email (required)", "Phone (optional)", or a screen-reader "Required" glued to
-// the end ("First nameRequired", live Teamtailor). Only glued or bracketed: "Is sponsorship required" is a question.
-const FLAG = /\s*\((?:required|optional)\)\s*|(?<=[a-z?.:)*])Required\s*$/gi;
-const flaggedRequired = (raw: string) => /\(required\)|(?<=[a-z?.:)*])required\s*$/i.test(raw);
+// the end ("First nameRequired", live Teamtailor; "First Name . Required", live Taleo). Only glued, after a full stop,
+// or bracketed: "Is sponsorship required" is a question.
+const FLAG = /\s*\((?:required|optional)\)\s*|(?<=[a-z?.:)*])Required\s*$|\s*\.\s*Required\s*$/gi;
+const flaggedRequired = (raw: string) => /\(required\)|(?<=[a-z?.:)*])required\s*$|\.\s*required\s*$/i.test(raw);
 const unflag = (raw: string) => raw.replace(FLAG, ' ');
 
 // Ids resolve inside the element's own tree: a form in a shadow root (live UKG) labels its fields there.
@@ -97,6 +102,8 @@ function textOf(el: Element | null | undefined): string {
   [...outside.children].forEach((c) => { if (c.querySelector('input,select,textarea,[role="combobox"],[role="radiogroup"]')) c.remove(); });
   if (outside.children.length < copy.children.length && clean(outside.textContent)) return outside.textContent ?? '';
   copy.querySelectorAll('input,select,textarea').forEach((e) => e.remove());
+  // A select2 inside the label shows its placeholder ("Select an option", live Avature): not part of the question.
+  copy.querySelectorAll('*').forEach((e) => { if (!e.children.length && PROMPT.test(clean(e.textContent))) e.remove(); });
   return copy.textContent ?? '';
 }
 
@@ -112,6 +119,9 @@ function boxLabel(box: HTMLElement): string {
   return legendOf(box)?.textContent ?? (byIds(box, 'aria-labelledby') || box.getAttribute('aria-label') || '');
 }
 
+// A widget copies its select's flags as text (live Avature select2: required="false" on the combobox); a native control
+// is required by the attribute alone, as the browser reads it.
+const REQUIRED = ':is(input,select,textarea)[required],[required]:not([required="false"]),[aria-required="true"]';
 /** Sites like Oracle mark required with a class on the label (or a child of it), not with a star. */
 const REQUIRED_CLASS = '[class*="required" i]';
 // aria-labelledby often points at a span inside the <label> that carries the class.
@@ -174,7 +184,7 @@ export function wrapperField(w: HTMLElement, rawLabel: string, optionText: (el: 
   const kind = kindOf(first);
   const d: Discovered = {
     container: w, label: clean(unflag(rawLabel)), kind,
-    required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches('[required],[aria-required="true"]')),
+    required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches(REQUIRED)),
   };
   if (kind === 'radio' || (kind === 'checkbox' && members.length > 1)) { d.options = members.map(optionText); d.members = members; }
   return d;
@@ -257,8 +267,13 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     // Then the <label for> if the zone has one (live Homerun: aria-labelledby names the prompt, the <label> the question).
     const forLabel = () => (first.id ? scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`) : null);
     const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
-    const rawLabel = (ownBox && boxLabel(ownBox)) || labText || meaningful(first.getAttribute('aria-label')) || meaningful(near)
+    // A lone box or dropdown with its own <label for> in a fieldset is named by that label, not the legend: Taleo's
+    // "Place of Residence" holds Country alone until it is picked (State then unlocks), live 2026-11-30.
+    const ownFor = ownBox && !isGroup && (kind === 'text' || kind === 'select') && first.id
+      ? clean(textOf(scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`))) : '';
+    const rawLabel = ownFor || (ownBox && boxLabel(ownBox)) || labText || meaningful(first.getAttribute('aria-label')) || meaningful(near)
       || meaningful(first.getAttribute('placeholder')) || (kind === 'file' ? fileName(first) : '');
+    const flagText = ownFor && ownBox ? `${ownFor} ${boxLabel(ownBox)}` : rawLabel; // the legend carries the required mark
     // Name parts under one "Name" label say only "First" / "Last" (live Personio). The federal disability form (CC-305)
     // labels only its choices; the question sits above them in text tied to nothing (live JazzHR).
     const label = clean(unflag(rawLabel)).replace(/^(first|last|middle|given|family)$/i, '$1 name')
@@ -266,7 +281,7 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     if (!label) continue;
     const d: Discovered = {
       container, label, kind,
-      required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches('[required],[aria-required="true"]')) || container.matches('[aria-required="true"]')
+      required: flagText.includes('*') || flaggedRequired(flagText) || members.some((m) => m.matches(REQUIRED)) || container.matches('[aria-required="true"]')
         || requiredLabel(first, members, ownBox, lab, groupsIn, root),
     };
     if (kind === 'radio') {
@@ -276,7 +291,7 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
         : members;
       d.options = items.map(choiceLabel);
       d.members = items;
-      if (items.some((m) => m.matches('[required],[aria-required="true"]'))) d.required = true; // live Eightfold: aria-required radios
+      if (items.some((m) => m.matches(REQUIRED))) d.required = true; // live Eightfold: aria-required radios
     } else if (kind === 'checkbox' && members.length > 1) {
       d.options = members.map(choiceLabel);
       d.members = members;

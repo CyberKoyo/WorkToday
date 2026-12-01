@@ -5,6 +5,7 @@ export interface AtsAdapter {
   id: 'workday' | 'greenhouse' | 'icims' | 'oracle' | 'successfactors' | 'ashby' | 'adp' | 'adp-tax' | 'eightfold' | 'phenom' | 'lever' | 'tesla' | 'smartrecruiters' | 'dayforce'
     | 'workable' | 'jazzhr' | 'recruitee' | 'paylocity' | 'gem' | 'breezy' | 'pinpoint' | 'rippling' | 'teamtailor' | 'bamboohr' | 'personio' | 'jobvite'
     | 'ukg' | 'adpwfn' | 'paycom' | 'freshteam' | 'jobscore' | 'homerun' | 'manatal' | 'comeet'
+    | 'taleo' | 'brassring' | 'avature' | 'cornerstone' | 'zohorecruit' | 'indeed'
     | 'generic';
   detect(url: URL): boolean;
   /** An application form with fields is on screen in this document. */
@@ -29,6 +30,11 @@ export interface AtsAdapter {
   account?(doc: Document, email: string, password: string, onAttempt: () => void): Promise<string | null>;
   /** Which account step is on screen, or null. */
   accountPage?(doc: Document): 'create' | 'signin' | null;
+  /** The application form creates the account itself (Avature): its password boxes take the standard password. */
+  accountOnForm?: boolean;
+  /** A step with no fields, passed by one press the applicant agreed to have made for them (Taleo's "I Accept" on its
+   *  privacy agreement): that button, or null. */
+  gate?(doc: Document): HTMLElement | null;
   /** Click "Add" until there is one work/education group per profile entry. */
   ensureGroups(doc: Document, profile: Profile): Promise<void>;
 }

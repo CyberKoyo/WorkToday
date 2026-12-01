@@ -29,7 +29,8 @@ When a form asks a question no profile field covers, the question, its answer op
 the answers you enter by hand for work authorization, sponsorship, salary, demographic/EEO questions and date of birth,
 which are never sent. To draft an answer to an open question ("Why do you want to work here?"), your profile, your
 stored resume files, the page title and up to 8,000 characters of the job posting (from the job sites' public APIs
-below, else the posting's data on the page, else the job page's text) are sent. When a job page says
+below, else the posting's data on the page, else the job page's text) are sent; the same job text goes along with a
+question asking whether you are based near the job's location. When a job page says
 nowhere in its data where the job is, up to 8,000 characters of its text (nothing from your profile) are sent to ask
 for the location, which the application log marks "(guessed)". These requests go
 directly from your browser to Google under your key and are governed by Google's Gemini API terms. If you enter a
@@ -50,7 +51,8 @@ description. The request contains only the employer's board name and the job id 
 
 **Job locations, from the job sites' public APIs.** When it logs an application, the extension asks where the job is:
 the application site's own public job API (Workday, Oracle, Dayforce, ADP), Greenhouse's or SmartRecruiters' public
-API, or the job's posting page. Each request contains only the employer and job id from the page address.
+API, or the job's posting page (on Avature, the job's page on the same site). Each request contains only the employer and
+job id from the page address.
 
 **The job sites you apply to.** When you press Auto-fill (and on the steps it moves to, or while the job loop runs), your profile
 values, the answers above and your selected resume file are entered into the application form on that site. A saved

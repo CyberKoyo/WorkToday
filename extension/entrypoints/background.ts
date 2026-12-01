@@ -21,6 +21,9 @@ async function registerAuto() {
 }
 
 export default defineBackground(() => {
+  // `npm run dev` only: an idle worker drops the dev server's connection and misses its reloads; an extension call
+  // every 20s keeps it up. Stripped from store builds.
+  if (import.meta.env.DEV) setInterval(() => { void browser.runtime.getPlatformInfo(); }, 20_000);
   // A fresh install opens setup: nothing works until a profile is saved, and nothing else says where to start.
   browser.runtime.onInstalled.addListener(({ reason }) => { if (reason === 'install') void browser.runtime.openOptionsPage(); });
   browser.permissions.onAdded.addListener(() => { void registerAuto(); });

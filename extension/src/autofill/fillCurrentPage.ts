@@ -6,11 +6,12 @@ import { askSecret } from './secret';
 import { rememberAnswers } from '../answers/remembered';
 import { storedToFile } from '../storage/fileCodec';
 import type { AtsAdapter } from '../ats/types';
+import { clean } from '../ats/field';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
 import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
-import { clearAdvance, complete, markAdvance, markAccountTried, nextButton } from './advance';
-import { waitFor } from '../fill/dom';
+import { advancePending, clearAdvance, complete, markAdvance, markAccountTried, nextButton, shown } from './advance';
+import { setNativeValue, waitFor } from '../fill/dom';
 import { setDetails } from './banner';
 import { companyFromPage } from '../tracker/company';
 import { jobLocation } from '../tracker/location';
@@ -38,7 +39,8 @@ const JOB_TEXT_MAX = 6000;
 
 async function answerViaBackground(fields: FieldDescriptor[]): Promise<Map<string, string[]>> {
   // The posting itself where the site's job API or posting data has it (a form on its own page shows only the title).
-  const essays = fields.some((f) => f.kind === 'textarea');
+  // Also for a question about the job's place ("Are you based in or near the location of this role?", live Avature).
+  const essays = fields.some((f) => f.kind === 'textarea' || /\blocation of (this|the) (role|job|position)\b|\bbased (in|near)\b/i.test(f.label));
   const posting = essays ? await jobDescription(document, location.href).catch(() => '') : '';
   const job = essays ? `${document.title}\n${posting || document.body.innerText}`.slice(0, JOB_TEXT_MAX) : '';
   const reply = (await browser.runtime.sendMessage({ type: 'answer-fields', fields, job } satisfies BgMessage)) as AnswerReply;
@@ -52,10 +54,17 @@ let accountRunning = false;
 export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: AutofillReport) => void): Promise<string> {
   const resumeDone = !!adapter.resumeReloadsPage && resumeReloadPending();
   clearResumeReload(); // before any await, so a second banner on the reloaded page does not fill again
+  const auto = advancePending(); // this run started itself after a press of Next
   clearAdvance();
   mapProblem = '';
   const profile = await getProfile();
   if (!profile?.reviewed) throw new Error('Review your profile in setup first.');
+  const gate = adapter.gate?.(document);
+  if (gate) {
+    await markAdvance(); // the form behind it fills itself
+    gate.click();
+    return `Pressed "${clean(gate instanceof HTMLInputElement ? gate.value : gate.textContent)}" for you. Moving to the next step.`;
+  }
   const accountStep = adapter.accountPage?.(document);
   if (accountStep && adapter.account) {
     const password = await askSecret('account');
@@ -122,7 +131,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   const grew = () => waitFor(() => (revealed(read, openFields(adapter.extract(document))) ? true : null), 2000);
   // Only after something was filled: nothing else on this page can reveal a field.
   for (let pass = 0; pass < 3 && report.filled && !report.reloading && (await grew()); pass++) {
-    const more = await runAutofill({ ...deps, resumeDone: true });
+    const more = await runAutofill({ ...deps, resumeDone: true, again: true });
     report = { ...more, filled: report.filled + more.filled, recalled: (report.recalled ?? 0) + (more.recalled ?? 0),
       answered: [...(report.answered ?? []), ...(more.answered ?? [])], missed: [...report.missed, ...more.missed] };
   }
@@ -143,18 +152,48 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
       .catch((e) => console.warn('[workday-filler] application not logged', e));
   }
   setDetails(details(adapter.id, !!stored, report));
+  // The form creates the account (Avature): its empty password boxes take the standard password; without one, the step
+  // can't be sent, so it is not pressed.
+  const noPassword = adapter.accountOnForm ? !(await fillFormPasswords(document)) : false;
   // Nothing left for the applicant: press Next, and the step it lands on fills itself (mount.ts).
-  const next = complete(report) ? (adapter.nextButton ?? nextButton)(document) : null;
+  // Back on the step Next was last pressed on: the site refused it (live Avature: a phone its own check rejects). Pressing
+  // again would loop; the applicant reads the site's message, and their own press of Auto-fill sends it.
+  const step = `${location.pathname}|${adapter.extract(document).map((f) => f.label).join('|')}`;
+  const refused = auto && sentStep() === step;
+  const next = complete(report) && !noPassword && !refused ? (adapter.nextButton ?? nextButton)(document) : null;
   if (next) {
     await new Promise((r) => setTimeout(r, 500)); // let the site's own checks of the last field settle
     // Pressed once only: Workday turns this same button into Submit on the last step, so a retry could submit.
+    sentStep(step);
     await markAdvance(); // stored before the page can unload
     next.click();
     report.advanced = true;
   }
   onReport?.(report);
   const choose = mustChoose && report.attention.some((f) => f.kind === 'file') ? 'Pick the resume to upload above, then press Auto-fill again.' : '';
-  return [mapProblem, formatReport(report), choose].filter(Boolean).join(' ');
+  const account = noPassword ? 'This form creates your account: type a password, or save an account password in setup to have it done for you.' : '';
+  const sentBack = refused && complete(report) ? 'The site sent this step back: fix what it shows, then press Auto-fill.' : '';
+  return [mapProblem, formatReport(report), choose, account, sentBack].filter(Boolean).join(' ');
+}
+
+// Per tab. Page script can change it, but that only lets Next be pressed once more, as before this check.
+function sentStep(step?: string): string | null {
+  try {
+    if (step === undefined) return sessionStorage.getItem('wf:sent-step');
+    sessionStorage.setItem('wf:sent-step', step);
+  } catch { /* storage blocked: no loop check */ }
+  return null;
+}
+
+/** Fills the form's empty, shown password boxes (password and its confirmation) with the saved account password.
+ *  False when there is a box left empty: no password saved. */
+export async function fillFormPasswords(doc: Document, secret: () => Promise<string | null | undefined> = () => askSecret('account')): Promise<boolean> {
+  const boxes = [...doc.querySelectorAll<HTMLInputElement>('input[type="password"]')].filter(shown);
+  if (!boxes.length || boxes.some((b) => b.value)) return true; // the applicant's own password: left as typed
+  const password = await secret();
+  if (!password) return false;
+  for (const b of boxes) setNativeValue(b, password);
+  return true;
 }
 
 // For a bug report ("Copy details" on the banner): what the reader saw and did on this page. Labels and markup shape
