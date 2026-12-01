@@ -222,6 +222,30 @@ describe('hosted listing', () => {
     // Its resume box is aria-hidden itself, behind the "Upload Resume/CV" label.
     expect(a.extract(document).filter((f) => f.kind === 'file').map((f) => f.label)[0]).toMatch(/resume/i);
   });
+  it("brassring: the resume goes in through its pop-up's file box", async () => {
+    load('brassring');
+    const a = pickAdapter(new URL('https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539&siteid=5313'))!;
+    const f = a.extract(document).find((x) => x.profileKey === 'resumeFile')!;
+    expect(f.container.id).toBe('resumewidget');
+    // "Add résumé/CV" opens the frame; its file box takes the file, and the form then shows the file's name.
+    let sent: File | undefined;
+    document.getElementById('AddResumeLink')!.addEventListener('click', () => {
+      const frame = Object.assign(document.createElement('iframe'), { id: 'profileBuilder' });
+      document.body.append(frame);
+      const input = frame.contentDocument!.createElement('input');
+      input.type = 'file';
+      input.addEventListener('change', () => {
+        sent = input.files?.[0];
+        document.getElementById('resumewidget')!.insertAdjacentHTML('beforeend', '<div class="fileHolder">resume.pdf</div>');
+      });
+      frame.contentDocument!.body.append(input);
+    });
+    expect(await a.fillFile(f, new File(['x'], 'resume.pdf'))).toBe('filled');
+    expect(sent?.name).toBe('resume.pdf');
+    // Attached: the step no longer asks for it.
+    document.getElementById('AddResumeLink')!.remove();
+    expect(a.extract(document).some((x) => x.profileKey === 'resumeFile')).toBe(false);
+  });
   it('cornerstone: the resume upload ends once its own parse is done (the parse writes over the form)', async () => {
     load('cornerstone-questions');
     const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;
