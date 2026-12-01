@@ -156,6 +156,15 @@ describe('hosted listing', () => {
     document.body.innerHTML = '<form class="form"><label for="q">Keyword</label><select id="q"><option>All</option></select></form>';
     expect(pickAdapter(new URL('https://bloomberg.avature.net/careers/SearchJobs'))!.isFormPage(document)).toBe(false);
   });
+  it('avature: a question about "the above requirement" is read with it', () => {
+    document.body.innerHTML = '<form class="form tpt_wizard"><div class="fieldSpec JobVariableField">This role requires a: Bachelor\'s Degree or Equivalent Experience<input type="hidden"></div>'
+      + '<div class="fieldSpec RadioButtonListFormField"><fieldset><legend>Do you meet the above experience requirement for this role?</legend>'
+      + '<label><input type="radio" name="e" value="1">Yes</label><label><input type="radio" name="e" value="0">No</label></fieldset></div>'
+      + '<div class="fieldSpec"><label for="n">First name</label><input id="n"></div></form>';
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationForm?jobId=46368'))!;
+    expect(a.extract(document).map((f) => f.label)).toEqual([
+      "This role requires a: Bachelor's Degree or Equivalent Experience Do you meet the above experience requirement for this role?", 'First name']);
+  });
   it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
     load('avature');
     const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=46368'))!;

@@ -66,6 +66,15 @@ function withResume(fields: ExtractedField[], input: HTMLElement | null): Extrac
 // until "From Device" opens the computer's file picker, so it is sent directly and the panel's own Continue goes on
 // (live 2026-11-30).
 const avatureResume = (doc: Document) => doc.getElementById('resumeFile');
+// "Do you meet the above experience requirement?" follows the job's own field ("This role requires a: Bachelor's
+// Degree or Equivalent Experience"): the question is read with it, or nobody can answer it.
+function withRequirement(fields: ExtractedField[]): ExtractedField[] {
+  for (const f of fields) {
+    const prev = (f.container.closest('.fieldSpec') ?? f.container).previousElementSibling;
+    if (prev?.matches('.JobVariableField') && /\b(above|this requirement)\b/i.test(f.label)) f.label = `${clean(prev.textContent)} ${f.label}`;
+  }
+  return fields;
+}
 // Indeed's resume step: "Upload a resume" over a hidden file box; Continue shows once the upload is read (live 2026-11-30).
 const indeedResume = (doc: Document) => (/\/resume-selection/.test(doc.defaultView?.location.pathname ?? '')
   ? doc.querySelector<HTMLElement>('input[type="file"]') : null);
@@ -126,7 +135,7 @@ export const HOSTED: AtsAdapter[] = [
   hosted('brassring', /(^|\.)brassring\.com$/),
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
     // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form.
-    isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withResume(avature.extract(doc), avatureResume(doc)),
+    isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),
     nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)),
     // Its phone box takes digits only ("Please enter digits only"), though its own resume reading fills it as
     // "(555) 010-0199"; the country code is its own picker.

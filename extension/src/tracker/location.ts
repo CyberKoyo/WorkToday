@@ -129,6 +129,23 @@ async function fromApi(u: URL, f: typeof fetch): Promise<string> {
   return '';
 }
 
+/** Avature: every step carries ?jobId=; the posting is /<portal>/JobDetail?jobId=<id>, with no posting data, only
+ *  its own label/value fields ("Location" / "Hong Kong"). */
+export function avaturePosting(u: URL): string {
+  const id = u.searchParams.get('jobId');
+  const portal = segsOf(u)[0];
+  return /\.avature\.net$/i.test(u.hostname) && id && portal ? `${u.origin}/${portal}/JobDetail?jobId=${encodeURIComponent(id)}` : '';
+}
+export async function avatureFields(u: URL, f: typeof fetch): Promise<Array<[string, string]>> {
+  const p = avaturePosting(u);
+  const res = p ? await f(p) : null;
+  if (!res?.ok) return [];
+  const d = new DOMParser().parseFromString(await res.text(), 'text/html');
+  const t = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return [...d.querySelectorAll('.article__content__view__field')]
+    .map((e): [string, string] => [t(e.querySelector('.article__content__view__field__label')), t(e.querySelector('.article__content__view__field__value')) || t(e)]);
+}
+
 /** The posting page a form step was reached from, where the form itself carries no posting data. */
 export function postingUrl(u: URL): string {
   // iCIMS: /jobs/<id>/<slug>/candidate… → the posting, which sits in the ?in_iframe=1 frame.
@@ -151,6 +168,7 @@ export async function jobLocation(doc: Document, url: string, f: typeof fetch = 
       const res = p ? await f(p) : null;
       return res?.ok ? locationInDoc(new DOMParser().parseFromString(await res.text(), 'text/html')) : '';
     },
+    async () => (await avatureFields(u, f)).find(([label]) => /^location$/i.test(label))?.[1] ?? '',
   ];
   for (const t of tries) {
     const loc = await t().catch(() => ''); // a site down or changed is no location, never a lost log entry

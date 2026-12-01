@@ -63,6 +63,9 @@ const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a
 interface Leftover { flag: boolean; keyed: boolean }
 
 // Amber: needs an answer. Blue: answered for the applicant (Gemini, or a default); check before submitting.
+// "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?"
+const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)/i;
+
 function entryDate(label: string, section: string): ProfileKey | null {
   const group = /\b(work|employment|experience)\b/i.test(section) ? 'work' : /\b(education|school)\b/i.test(section) ? 'edu' : null;
   const end = /^(end|to|until)\b/i.test(label) ? 'endDate' : /^(start|from|begin)\b/i.test(label) ? 'startDate' : null;
@@ -219,6 +222,10 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     } else if (!key && rememberable(f) && d.remembered?.[answerKey(f)] !== undefined) {
       result = await d.fill(f, d.remembered[answerKey(f)]!, undefined, missed);
       if (result === 'filled') report.recalled!++;
+    } else if (!key && (f.kind === 'radio' || f.kind === 'select') && CONFLICT_REFERRAL.test(f.label)) {
+      // Nothing in the profile says, and hardly anyone is: No, highlighted to check (live Avature).
+      result = await d.fill(f, 'No', undefined, missed);
+      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
     } else if (key) {
       let value: ProfileValue | null = resolveProfileValue(d.profile, key, f.groupIndex);
       if (key === 'ethnicity' && typeof value === 'string' && (hispanicBox || asksHispanicYesNo(f.label))) value = hispanicAnswer(value);

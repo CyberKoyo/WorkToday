@@ -1,7 +1,7 @@
 // The job posting's own text, for essay drafts and cover letters on systems that move the form away from the posting
 // (Workday, iCIMS, Oracle, SmartRecruiters, Lever). Same sources as the location (location.ts): the ATS's job API on
 // the form's own site, the page's schema.org JobPosting, the posting page the form was reached from.
-import { arr, getJson, isObj, oracleApi, postingUrl, postings, smartRecruitersApi, workdayApi } from './location';
+import { arr, avatureFields, getJson, isObj, oracleApi, postingUrl, postings, smartRecruitersApi, workdayApi } from './location';
 
 const MAX = 8000;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -54,6 +54,7 @@ export async function jobDescription(doc: Document, url: string, f: typeof fetch
       const res = p ? await f(p) : null;
       return res?.ok ? descriptionInDoc(new DOMParser().parseFromString(await res.text(), 'text/html')) : '';
     },
+    async () => (await avatureFields(u, f)).map(([label, value]) => (label ? `${label}: ${value}` : value)).join('\n'),
   ];
   for (const t of tries) {
     const d = await t().catch(() => ''); // a site down or changed costs the draft its context, nothing more

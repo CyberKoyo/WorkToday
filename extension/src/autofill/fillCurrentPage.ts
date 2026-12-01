@@ -39,7 +39,8 @@ const JOB_TEXT_MAX = 6000;
 
 async function answerViaBackground(fields: FieldDescriptor[]): Promise<Map<string, string[]>> {
   // The posting itself where the site's job API or posting data has it (a form on its own page shows only the title).
-  const essays = fields.some((f) => f.kind === 'textarea');
+  // Also for a question about the job's place ("Are you based in or near the location of this role?", live Avature).
+  const essays = fields.some((f) => f.kind === 'textarea' || /\blocation of (this|the) (role|job|position)\b|\bbased (in|near)\b/i.test(f.label));
   const posting = essays ? await jobDescription(document, location.href).catch(() => '') : '';
   const job = essays ? `${document.title}\n${posting || document.body.innerText}`.slice(0, JOB_TEXT_MAX) : '';
   const reply = (await browser.runtime.sendMessage({ type: 'answer-fields', fields, job } satisfies BgMessage)) as AnswerReply;

@@ -554,6 +554,19 @@ describe('runAutofill', () => {
     expect((document.getElementById('w') as HTMLSelectElement).selectedOptions[0]!.text).toBe('Citizenship');
     expect(r.log!.find((l) => l.startsWith('wf-1'))).toMatch(/key=null/);
   });
+  it('a referral of a client, vendor or official is No, to check; "how you first discovered this job" is the referral source (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="h">Tell us how you first discovered this job</label>
+      <select id="h"><option value="">Select an option</option><option>LinkedIn</option><option>Job Board - Other</option></select>
+      <fieldset><legend>To the best of your knowledge, are you a referral of a) an existing/potential client, b) an existing/potential vendor, or c) a current government official?</legend>
+      <label><input type="radio" name="r" value="1">Yes</label><label><input type="radio" name="r" value="0">No</label></fieldset></form>`;
+    const r = await runAutofill({ ...base, profile: { ...base.profile, referralSource: 'LinkedIn' }, extract: () => extractGeneric(document.forms[0]!),
+      fill: fillGeneric, options: optionsGeneric, map: vi.fn().mockResolvedValue(new Map([['wf-0', null], ['wf-1', null]])) } as never);
+    expect((document.getElementById('h') as HTMLSelectElement).selectedOptions[0]!.text).toBe('LinkedIn');
+    expect((document.querySelector('input[value="0"]') as HTMLInputElement).checked).toBe(true);
+    expect(r.answered!.map((f) => f.id)).toEqual(['wf-1']);
+    expect(r.attention).toEqual([]);
+  });
   it('a resume upload that reloads the page goes first and alone (live iCIMS: the reload wiped the filled form)', async () => {
     const d = deps({ resumeFirst: true });
     const r = await runAutofill(d as never);

@@ -85,13 +85,13 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     return null;
   };
   let hit = pick();
-  if (!hit && input) {
-    // Long or server-searched lists (Greenhouse School, Location) only show the match after typing.
-    // SuccessFactors picklists filter on keyup, not input, by text the option contains ("NY" is not in "New York").
-    const search = (/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || value;
-    rawSet(input, search);
+  // Long or server-searched lists (Greenhouse School, Location) only show the match after typing.
+  // SuccessFactors picklists filter on keyup, not input, by text the option contains ("NY" is not in "New York").
+  const search = async (text: string) => {
+    if (!input) return null;
+    rawSet(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new KeyboardEvent('keyup', { key: search.slice(-1), bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keyup', { key: text.slice(-1), bubbles: true }));
     // The list can say it has nothing ("No results were found.", live Oracle): no use waiting out the search.
     const listId = target.getAttribute('aria-controls');
     const typed = Date.now();
@@ -100,8 +100,13 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
       return Date.now() - typed > 700 && !!list && !fresh().length && /\bno (results|matches)\b/i.test(list.textContent ?? '');
     };
     const found = await waitFor(() => pick() ?? (none() ? 'none' : null), timeoutMs * 2);
-    hit = found === 'none' ? null : found;
-  }
+    return found === 'none' ? null : found;
+  };
+  if (!hit) hit = await search((/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || value);
+  // A server search for the whole answer can find nothing where one of its words finds it, still judged against the
+  // whole answer (live Avature: "Company career site" finds nothing, "company" finds "Bloomberg.com/company - Careers").
+  const words = value.split(/\s+/).filter((w) => w.length >= 4);
+  for (const w of words.length > 1 ? words.slice(0, 2) : []) if (!hit) hit = await search(w);
   if (!hit) {
     console.warn('[workday-filler] no option for', JSON.stringify(value));
     if (input) { rawSet(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); }

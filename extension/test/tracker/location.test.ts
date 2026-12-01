@@ -118,4 +118,10 @@ describe('jobLocation', () => {
     expect(await jobLocation(blank, 'not a url', down)).toBe('');
     expect(await jobLocation(blank, 'https://acme.com/careers', routes({}))).toBe(''); // no API, no posting address to try
   });
+  it("Avature: the job page's Location field, from any step's ?jobId=", async () => {
+    const detail = '<div class="article__content__view__field"><div class="article__content__view__field__value">Account Manager</div></div>'
+      + '<div class="article__content__view__field"><div class="article__content__view__field__label"> Location </div><div class="article__content__view__field__value"> Hong Kong </div></div>';
+    const f = routes({ 'https://acme.avature.net/careers/JobDetail?jobId=46368': detail });
+    expect(await jobLocation(blank, 'https://acme.avature.net/careers/ApplicationForm?jobId=46368&continue=continue', f)).toBe('Hong Kong');
+  });
 });

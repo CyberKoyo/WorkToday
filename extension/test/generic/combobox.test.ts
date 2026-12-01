@@ -155,6 +155,11 @@ describe('fillCombobox', () => {
     expect(await fillCombobox(c, 'Stanford University', 200)).toBe('filled');
     expect(comboboxValue(c)).toBe('Stanford University');
   });
+  it('searches a word of the answer when the whole of it finds nothing (live Avature "how did you discover")', async () => {
+    const c = fakeSelect(['CareerSeekers', 'eFinancialCareers', 'Bloomberg.com/company - Careers', 'LinkedIn'], { searchOnly: true });
+    expect(await fillCombobox(c, 'Company career site', 100)).toBe('filled');
+    expect(comboboxValue(c)).toBe('Bloomberg.com/company - Careers');
+  });
   it('never replaces a shown value', async () => {
     const c = fakeSelect(['Yes', 'No']);
     c.querySelector('.select__placeholder')!.outerHTML = '<div class="select__single-value">No</div>';
