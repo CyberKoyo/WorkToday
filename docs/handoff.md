@@ -27,7 +27,7 @@ git switch gursimar/dev   # in a fresh clone
 npm install
 npm run dev -w extension      # WXT does NOT auto-open a browser here
 ```
-- Load `extension/.output/chrome-mv3-dev` via `chrome://extensions` → Load unpacked. `.output` is hidden in Finder: press Cmd+Shift+. to show it.
+- Load `extension/.output/chrome-mv3` via `chrome://extensions` → Load unpacked (since 2026-12-01 dev mode writes there too). `.output` is hidden in Finder: press Cmd+Shift+. to show it.
 - After manifest changes, press the reload icon on the extension.
 - The Gemini key is entered on the extension's Options page, not in `.env`. `.env` only takes `WXT_API_BASE`.
 - Hosted Worker: `https://worktoday.keikoyoter-ui.workers.dev` (health + map-fields verified live this session). Local `wrangler dev --remote` needs `wrangler login`, which has not been done.
