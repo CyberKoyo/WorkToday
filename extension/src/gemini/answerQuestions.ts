@@ -24,8 +24,8 @@ Answer only what PROFILE supports. Work it out where you can:
 - worked at or for this company before: previouslyEmployed when PROFILE has it; otherwise yes only when a work entry
   names that company, else no;
 - years of experience from the work dates; experience with a tool or field when the work or skills name it;
-- meets a stated degree requirement: only with that degree's end date passed (one in progress is not held), unless the
-  requirement also takes equivalent experience and the work entries show it;
+- meets a stated degree requirement: only with that degree's end date passed; a degree in progress is not held, and
+  "or equivalent experience" takes about four years of full-time work, never internships or part-time roles;
 - able to meet a stated working condition (days in the office, hours, travel) with or without accommodation: yes, the
   candidate is applying for this role;
 - based in or near the job's location: compare PROFILE's city, state and country with the location JOB names; no JOB

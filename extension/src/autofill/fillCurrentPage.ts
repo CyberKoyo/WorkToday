@@ -131,7 +131,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   const grew = () => waitFor(() => (revealed(read, openFields(adapter.extract(document))) ? true : null), 2000);
   // Only after something was filled: nothing else on this page can reveal a field.
   for (let pass = 0; pass < 3 && report.filled && !report.reloading && (await grew()); pass++) {
-    const more = await runAutofill({ ...deps, resumeDone: true });
+    const more = await runAutofill({ ...deps, resumeDone: true, again: true });
     report = { ...more, filled: report.filled + more.filled, recalled: (report.recalled ?? 0) + (more.recalled ?? 0),
       answered: [...(report.answered ?? []), ...(more.answered ?? [])], missed: [...report.missed, ...more.missed] };
   }

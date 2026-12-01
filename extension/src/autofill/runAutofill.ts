@@ -44,6 +44,8 @@ export interface AutofillDeps {
   resumeFirst?: boolean;
   /** This run follows that reload; the resume is already on file. */
   resumeDone?: boolean;
+  /** Another pass of the same press, for fields the first one revealed: its highlights stay (live Avature lost every blue one). */
+  again?: boolean;
   /** Answers the applicant gave on earlier forms, by `answerKey`. */
   remembered?: Record<string, ProfileValue>;
   /** Answers to the questions left over, by field id (Gemini). */
@@ -90,7 +92,7 @@ function unflagAll(doc: Document) {
 export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
   await d.ensureGroups(d.profile);
   const fields = d.extract();
-  if (fields[0]) unflagAll(fields[0].container.ownerDocument);
+  if (fields[0] && !d.again) unflagAll(fields[0].container.ownerDocument);
   const report: AutofillReport = { filled: 0, skipped: 0, attention: [], missed: [], recalled: 0, answered: [], accepted: 0, log: [] };
   const leftover = new Map<ExtractedField, Leftover>();
   let afterSponsor = false; // the field before this one was the sponsorship question

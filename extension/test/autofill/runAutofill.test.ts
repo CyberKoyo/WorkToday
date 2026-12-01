@@ -161,6 +161,14 @@ describe('runAutofill', () => {
     expect(stale.dataset.wfUnfilled).toBeUndefined();
     expect(stale.style.outline).toBe('');
   });
+  it("another pass of the same press keeps the first pass's highlights (live Avature: every blue one was lost)", async () => {
+    const d = deps();
+    const answered = document.querySelector<HTMLElement>('[data-automation-id="formField-a"]')!;
+    answered.dataset.wfUnfilled = '1';
+    answered.style.outline = '2px solid #3b82f6';
+    await runAutofill({ ...d, again: true } as never);
+    expect(answered.style.outline).toContain('#3b82f6');
+  });
   it('no resume stored -> resume field needs attention', async () => {
     const r = await runAutofill(deps({ resume: null }) as never);
     expect(r.attention.map((f) => f.label)).toContain('Resume');
