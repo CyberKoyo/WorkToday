@@ -222,6 +222,22 @@ describe('hosted listing', () => {
     // Its resume box is aria-hidden itself, behind the "Upload Resume/CV" label.
     expect(a.extract(document).filter((f) => f.kind === 'file').map((f) => f.label)[0]).toMatch(/resume/i);
   });
+  it('cornerstone: the resume upload ends once its own parse is done (the parse writes over the form)', async () => {
+    load('cornerstone-questions');
+    const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;
+    const f = a.extract(document).find((x) => x.kind === 'file')!;
+    const input = f.container.querySelector('input[type="file"]')!;
+    let done = false;
+    const run = a.fillFile(f, new File(['x'], 'resume.pdf', { type: 'application/pdf' })).then((r) => { done = true; return r; });
+    // The site swaps the box for the file's name and shows its spinner while it reads the resume.
+    const spinner = Object.assign(document.createElement('div'), { className: 'p-preloader' });
+    document.body.append(spinner);
+    input.parentElement!.replaceChildren('resume.pdf');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(done).toBe(false);
+    spinner.remove();
+    expect(await run).toBe('filled');
+  });
   it('a sign-in form is not the application, a long one with a password box is (Avature)', () => {
     document.body.innerHTML = '<form><label for="u">Email</label><input id="u" type="email"><label for="p">Password</label><input id="p" type="password"></form>';
     expect(notApplication(document.forms[0]!)).toBe(true);

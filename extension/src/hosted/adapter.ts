@@ -99,6 +99,18 @@ async function taleoAttach(f: ExtractedField, file: File) {
   return r;
 }
 
+// Cornerstone reads the resume it is sent and writes what it finds over the form (City, State, Phone, work and school
+// rows): the rest is filled once its parse is done. The box gives way to the file's name, and a spinner shows until
+// the parse comes back (live 2026-12-01, ~3 s).
+async function cornerstoneResume(f: ExtractedField, file: File) {
+  const input = f.container.querySelector<HTMLInputElement>('input[type="file"]');
+  const r = await fillFileGeneric(f, file);
+  if (r !== 'filled' || !input) return r;
+  const doc = f.container.ownerDocument;
+  const busy = () => [...doc.querySelectorAll<HTMLElement>('.p-preloader, .p-loading')].some((e) => e.checkVisibility?.() ?? true);
+  return (await waitFor(() => !input.isConnected && !busy(), 30000)) ? r : 'error';
+}
+
 export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
   hosted('jazzhr', /\.applytojob\.com$/, /^/, {}, { prepare: jazzAttach }),
@@ -128,7 +140,7 @@ export const HOSTED: AtsAdapter[] = [
   { ...taleo, id: 'taleo', gate: taleoAccept, isFormPage: (doc) => !!taleoAccept(doc) || taleo.isFormPage(doc),
     prepare: taleoTickResume, fillFile: taleoAttach, resumeReloadsPage: true,
     detect: (u) => /\.taleo\.net$/.test(u.hostname) && /^\/careersection\/(.+\/)?(candidateacquisition\/flow\.jsf|application\.jss)/.test(u.pathname) },
-  { ...genericWith({}), id: 'cornerstone',
+  { ...genericWith({}), id: 'cornerstone', fillFile: cornerstoneResume,
     detect: (u) => /\.csod\.com$/.test(u.hostname) && /^\/ux\/ats\/careersite\/\d+\/requisition\/\d+\/application/.test(u.pathname) },
   // shortcut: one URL from search to the last step (#Applypage) and Avature's wizard; both need the identity questions
   // on screen for the banner. Give them their own step check if a later step is seen without it.

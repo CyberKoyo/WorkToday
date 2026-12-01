@@ -115,6 +115,10 @@ describe('jobLocation', () => {
     expect(await jobLocation(here, 'https://cmegroup.wd1.myworkdayjobs.com/en-US/cme_careers/job/Chicago/Intern_1/apply', down)).toBe('Chicago');
     expect(await jobLocation(blank, 'https://jobs.lever.co/palantir/6ed76ce8/apply', down)).toBe('');
     expect(await jobLocation(blank, 'https://jobs.dayforcehcm.com/en-US/lwcc/CANDIDATEPORTAL/jobs/595', routes({}))).toBe('');
+    // Cornerstone's job page is never fetched: it ends a guest application's session.
+    const csod = vi.fn(routes({})) as unknown as typeof fetch;
+    expect(await jobLocation(blank, 'https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm', csod)).toBe('');
+    expect(csod).not.toHaveBeenCalled();
     expect(await jobLocation(blank, 'not a url', down)).toBe('');
     expect(await jobLocation(blank, 'https://acme.com/careers', routes({}))).toBe(''); // no API, no posting address to try
   });
