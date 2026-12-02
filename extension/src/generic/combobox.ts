@@ -31,7 +31,8 @@ async function openList(c: HTMLElement, timeoutMs: number) {
   // Oracle's cx-select lists role="gridcell" items in a role="grid" popup instead of options in a listbox.
   const OPTION = '[role="option"],[role="gridcell"]';
   // The popup the box names is its own; without one, another list left open on the page is not this combobox's.
-  const popupId = target.getAttribute('aria-controls') ?? box.getAttribute('aria-controls');
+  // jQuery UI's autocomplete names it with aria-owns (live BrassRing).
+  const popupId = target.getAttribute('aria-controls') ?? box.getAttribute('aria-controls') ?? target.getAttribute('aria-owns');
   const before = new Set(doc.querySelectorAll(OPTION));
   const fresh = () => {
     const popup = popupId ? doc.getElementById(popupId) : null;
@@ -72,6 +73,8 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
   if (!findBox(c)) return 'error';
   if (!append && comboboxValue(c)) return 'skipped_nonempty';
   const { input, target, fresh } = (await openList(c, timeoutMs))!;
+  // A state code is searched as its name, and the name is what the list then shows ("NY" → "New York", live BrassRing).
+  const state = (/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || '';
   const pick = () => {
     const l = fresh();
     const t = tieBreak && norm(tieBreak);
@@ -79,8 +82,10 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     // applicant's has their ZIP (live Oracle: "74-12 35th Ave" listed Hawaii first).
     const named = t ? l.filter((o) => ` ${norm(o.textContent ?? '')} `.includes(` ${t} `)) : [];
     for (const set of named.length ? [named, l] : [l]) {
-      const i = matchOption(value, set.map((o) => clean(o.textContent)));
-      if (i !== -1) return set[i]!;
+      for (const want of state ? [value, state] : [value]) {
+        const i = matchOption(want, set.map((o) => clean(o.textContent)));
+        if (i !== -1) return set[i]!;
+      }
     }
     return null;
   };
@@ -102,7 +107,7 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     const found = await waitFor(() => pick() ?? (none() ? 'none' : null), timeoutMs * 2);
     return found === 'none' ? null : found;
   };
-  if (!hit) hit = await search((/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || value);
+  if (!hit) hit = await search(state || value);
   // A server search for the whole answer can find nothing where one of its words finds it, still judged against the
   // whole answer (live Avature: "Company career site" finds nothing, "company" finds "Bloomberg.com/company - Careers").
   const words = value.split(/\s+/).filter((w) => w.length >= 4);

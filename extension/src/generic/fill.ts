@@ -14,7 +14,9 @@ const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
 // visible combobox beside it is the one to use.
 const nativeSelect = (c: HTMLElement) => {
   const sel = own<HTMLSelectElement>(c, 'select');
-  return sel && !(sel.matches('.select2-hidden-accessible') && c.querySelector('[role="combobox"]')) ? sel : null;
+  // A select behind a combobox (select2; BrassRing's, not drawn at all and holding only a placeholder until a search
+  // fills it, live 2026-12-01) is the combobox's store: the combobox is what takes the answer.
+  return sel && !((sel.matches('.select2-hidden-accessible') || !(sel.checkVisibility?.() ?? sel.getClientRects().length)) && c.querySelector('[role="combobox"]')) ? sel : null;
 };
 
 const inGroup = (o: HTMLOptionElement) => `${o.closest('optgroup')?.getAttribute('label') ?? ''} ${o.text}`.trim();

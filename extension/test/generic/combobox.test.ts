@@ -235,6 +235,23 @@ describe('fillCombobox', () => {
     expect(await fillGeneric(f, 'Example University', 300)).toBe('filled');
     expect(comboboxValue(box)).toBe('Example University');
   });
+  it("BrassRing: past its undrawn <select>, a jQuery UI list named by aria-owns, a state code found by its name", async () => {
+    // Its select holds only a placeholder until a search fills it; typing renders the matches into the aria-owns list
+    // and picking one fills the box (live 2026-12-01).
+    document.body.innerHTML = `<div id="w" class="fieldcontain"><select id="s" class="ui-select" style="display:none"><option value="">PlaceHolder_Choose</option></select>
+      <label id="s-label">State/Region/Province</label><input role="combobox" id="s-input" aria-labelledby="s-label" aria-owns="s-input_listbox" type="text" value="">
+      <ul id="s-input_listbox" role="listbox" style="display:none"></ul></div>`;
+    const input = document.getElementById('s-input') as HTMLInputElement;
+    const list = document.getElementById('s-input_listbox')!;
+    input.addEventListener('input', () => setTimeout(() => {
+      list.innerHTML = ['New Jersey', 'New Mexico', 'New York'].filter((n) => input.value && n.toLowerCase().startsWith(input.value.toLowerCase()))
+        .map((n) => `<li role="option" class="ui-menu-item"><div class="ui-menu-item-wrapper">${n}</div></li>`).join('');
+      list.querySelectorAll('li').forEach((o) => o.addEventListener('click', () => { input.value = o.textContent!; list.innerHTML = ''; }));
+    }, 50));
+    const f = { id: 'wf-0', label: 'State/Region/Province', kind: 'select', required: false, groupIndex: 0, container: document.getElementById('w')! } as never;
+    expect(await fillGeneric(f, 'NY', 300)).toBe('filled');
+    expect(input.value).toBe('New York');
+  });
   it('never submits the form through a button combobox', async () => {
     document.body.innerHTML = '<form id="f"><button role="combobox" aria-label="Degree"></button><button role="combobox" aria-label="School">Select</button></form>';
     const f = document.getElementById('f')!;
