@@ -149,7 +149,9 @@ const YES_NO_TOPIC: Partial<Record<ScalarKey, RegExp>> = {
 export const plausibleKey = (key: ProfileKey | null, label: string): ProfileKey | null =>
   (key && YES_NO_TOPIC[key as ScalarKey] && !YES_NO_TOPIC[key as ScalarKey]!.test(label))
   // A school's date box is never its field of study (live Greenhouse: a cached "End date month" mapping).
-  || (key === 'edu.fieldOfStudy' && /\b(date|month|year)\b/i.test(label)) ? null : key;
+  || (key === 'edu.fieldOfStudy' && /\b(date|month|year)\b/i.test(label))
+  // The highest level achieved is a degree held: the degree in progress is not (live BrassRing: "Bachelor's" for a BS due 2028).
+  || (key === 'edu.degree' && /\bhighest\b/i.test(label) && /\b(achieved|completed|attained|obtained|earned|held)\b/i.test(label)) ? null : key;
 
 // A yes/no "are you Hispanic or Latino?" question (not a race/ethnicity list that includes it), answered from the ethnicity.
 export const asksHispanicYesNo = (label: string) => /hispanic|latin[oa]/i.test(label) && !/\b(race|ethnic\w*)\b/i.test(label);

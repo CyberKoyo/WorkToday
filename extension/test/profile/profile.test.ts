@@ -78,4 +78,9 @@ describe('plausibleKey', () => {
     expect(plausibleKey('edu.fieldOfStudy', 'End date month')).toBeNull();
     expect(plausibleKey('edu.fieldOfStudy', 'Major / Field of Study')).toBe('edu.fieldOfStudy');
   });
+  it('drops the degree on "highest level achieved": a degree in progress is not held (live BrassRing)', () => {
+    expect(plausibleKey('edu.degree', 'What is your highest level of education achieved?')).toBeNull();
+    expect(plausibleKey('edu.degree', 'Degree')).toBe('edu.degree');
+    expect(plausibleKey('edu.degree', 'Highest degree you are pursuing')).toBe('edu.degree');
+  });
 });
