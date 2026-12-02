@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fillCombobox, comboboxOptions, comboboxValue } from '../../src/generic/combobox';
 import { fillGeneric } from '../../src/generic/fill';
+import { extractGeneric } from '../../src/generic/extract';
 
 // Minimal react-select stand-in: mousedown opens the menu (unless server-searched), typing filters it, a click selects.
 function fakeSelect(options: string[], { searchOnly = false } = {}) {
@@ -252,6 +253,38 @@ describe('fillCombobox', () => {
     expect(await fillGeneric(f, 'NY', 300)).toBe('filled');
     expect(input.value).toBe('New York');
   });
+  it('BrassRing: "BS" found by searching "Bachelor"; skills take exact entries only, and "No matches" ends a search', async () => {
+    // A jQuery UI list fed by a server search: what contains the typed text, else one "No matches" item (live 2026-12-01).
+    const box = (id: string, all: string[], multiple = false) => {
+      document.body.insertAdjacentHTML('beforeend', `<div id="${id}" class="fieldcontain"><select ${multiple ? 'multiple' : ''} style="display:none"></select>
+        <label id="${id}-l">${id}</label><input role="combobox" id="${id}-i" aria-labelledby="${id}-l" aria-owns="${id}-lb" type="text" value="">
+        <ul id="${id}-lb" role="listbox"></ul></div>`);
+      const input = document.getElementById(`${id}-i`) as HTMLInputElement;
+      const list = document.getElementById(`${id}-lb`)!;
+      const picked: string[] = [];
+      input.addEventListener('input', () => setTimeout(() => {
+        const hits = all.filter((n) => input.value && n.toLowerCase().includes(input.value.toLowerCase()));
+        list.innerHTML = (hits.length ? hits : ['No matches']).map((n) => `<li role="option" class="ui-menu-item"><div>${n}</div></li>`).join('');
+        list.querySelectorAll('li').forEach((o) => o.addEventListener('click', () => { picked.push(o.textContent!); input.value = multiple ? '' : o.textContent!; list.innerHTML = ''; }));
+      }, 30));
+      return { c: document.getElementById(id)!, input, picked };
+    };
+    document.body.innerHTML = '';
+    const degree = box('Degree', ["Associate's degree", "Bachelor's degree", "Master's degree"]);
+    expect(await fillGeneric({ id: 'wf-0', label: 'Degree', kind: 'select', required: false, groupIndex: 0, container: degree.c } as never, 'BS', 300)).toBe('filled');
+    expect(degree.input.value).toBe("Bachelor's degree");
+    const skills = box('Add skills', ['Python - Errors and Exceptions in Python', 'Programming Languages - Python', 'Scripting Languages - Bash'], true);
+    const f = extractGeneric(document.body).find((x) => x.label === 'Add skills')!;
+    expect(f.multi).toBe(true);
+    const missed: string[] = [];
+    expect(await fillGeneric(f, ['Python', 'Wazuh', 'Bash Scripting'], 300, missed)).toBe('filled');
+    expect(skills.picked).toEqual(['Programming Languages - Python']);
+    expect(missed).toEqual(['Wazuh', 'Bash Scripting']); // "Bash Scripting" is no entry; "Scripting Languages - Bash" is a near miss
+    // "No matches" is an answer, not a wait: at the real timeout, a miss ends well before the 6s search limit.
+    const t0 = Date.now();
+    expect(await fillCombobox(skills.c, 'Wazuh', 3000, undefined, true)).toBe('no_match');
+    expect(Date.now() - t0).toBeLessThan(4000);
+  }, 15000);
   it('never submits the form through a button combobox', async () => {
     document.body.innerHTML = '<form id="f"><button role="combobox" aria-label="Degree"></button><button role="combobox" aria-label="School">Select</button></form>';
     const f = document.getElementById('f')!;

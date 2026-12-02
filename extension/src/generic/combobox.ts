@@ -2,6 +2,7 @@ import { clean, type FillResult } from '../ats/field';
 import { matchOption, norm } from '../fill/matchOption';
 import { pressKey, rawSet, safeClick, waitFor } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
+import { degreeWord } from '../fill/degree';
 
 // The extractor may hand us the combobox element itself as the container.
 const findBox = (c: HTMLElement) => (c.matches('[role="combobox"]') ? c : c.querySelector<HTMLElement>('[role="combobox"]'));
@@ -21,6 +22,8 @@ export function comboboxValue(c: HTMLElement): string {
   return (el as HTMLInputElement | null)?.value.trim() ?? '';
 }
 
+const NOTHING = /^no (results|matches)( found)?\.?$/i;
+
 // Open the combobox's list. `fresh` reads the options now on show.
 async function openList(c: HTMLElement, timeoutMs: number) {
   const box = findBox(c);
@@ -36,10 +39,12 @@ async function openList(c: HTMLElement, timeoutMs: number) {
   const before = new Set(doc.querySelectorAll(OPTION));
   const fresh = () => {
     const popup = popupId ? doc.getElementById(popupId) : null;
-    const own = popup ? [...popup.querySelectorAll<HTMLElement>(OPTION)] : [];
+    // "No matches" can itself be an option (live BrassRing): it is no choice.
+    const real = (l: HTMLElement[]) => l.filter((o) => !NOTHING.test(clean(o.textContent)));
+    const own = popup ? real([...popup.querySelectorAll<HTMLElement>(OPTION)]) : [];
     // A named popup with no options: the list opened elsewhere (Zoho's Lyte names its own wrapper, then moves the open
     // list out of it, live 2026-11-30); the options that appeared on opening are this box's.
-    return own.length ? own : [...doc.querySelectorAll<HTMLElement>(OPTION)].filter((o) => !before.has(o));
+    return own.length ? own : real([...doc.querySelectorAll<HTMLElement>(OPTION)].filter((o) => !before.has(o)));
   };
   target.focus();
   for (const open of [
@@ -82,8 +87,13 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     // applicant's has their ZIP (live Oracle: "74-12 35th Ave" listed Hawaii first).
     const named = t ? l.filter((o) => ` ${norm(o.textContent ?? '')} `.includes(` ${t} `)) : [];
     for (const set of named.length ? [named, l] : [l]) {
+      const texts = set.map((o) => clean(o.textContent));
       for (const want of state ? [value, state] : [value]) {
-        const i = matchOption(want, set.map((o) => clean(o.textContent)));
+        // The option that is the answer, or ends with it after its category (live BrassRing skills: "Programming
+        // Languages - Python", listed after "Python - Errors and Exceptions in Python"). A list of several choices
+        // takes nothing looser: a near miss there is a wrong skill added.
+        let i = texts.findIndex((x) => norm(x) === norm(want) || norm(x.split(' - ').at(-1)!) === norm(want));
+        if (i === -1 && !append) i = matchOption(want, texts);
         if (i !== -1) return set[i]!;
       }
     }
@@ -98,7 +108,7 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keyup', { key: text.slice(-1), bubbles: true }));
     // The list can say it has nothing ("No results were found.", live Oracle): no use waiting out the search.
-    const listId = target.getAttribute('aria-controls');
+    const listId = target.getAttribute('aria-controls') ?? target.getAttribute('aria-owns');
     const typed = Date.now();
     const none = () => {
       const list = listId ? c.ownerDocument.getElementById(listId) : null;
@@ -108,10 +118,13 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     return found === 'none' ? null : found;
   };
   if (!hit) hit = await search(state || value);
+  // "BS" is in no option's text; "Bachelor" is (live BrassRing: "Bachelor's degree").
+  const degree = degreeWord(value);
+  if (!hit && degree && norm(degree) !== norm(value)) hit = await search(degree);
   // A server search for the whole answer can find nothing where one of its words finds it, still judged against the
   // whole answer (live Avature: "Company career site" finds nothing, "company" finds "Bloomberg.com/company - Careers").
   const words = value.split(/\s+/).filter((w) => w.length >= 4);
-  for (const w of words.length > 1 ? words.slice(0, 2) : []) if (!hit) hit = await search(w);
+  for (const w of words.length > 1 && !append ? words.slice(0, 2) : []) if (!hit) hit = await search(w);
   if (!hit) {
     console.warn('[workday-filler] no option for', JSON.stringify(value));
     if (input) { rawSet(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); }
