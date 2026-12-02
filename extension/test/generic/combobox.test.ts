@@ -297,3 +297,13 @@ describe('fillCombobox', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 });
+
+describe('fillCombobox: no match', () => {
+  it('leaves the box empty when Escape puts the last search back (live BrassRing\'s jQuery UI autocomplete)', async () => {
+    document.body.innerHTML = `<div id="c"><input id="i" role="combobox" aria-owns="l"><ul id="l"><li role="option">Internet Ad: Indeed.com</li></ul></div>`;
+    const input = document.getElementById('i') as HTMLInputElement;
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') input.value = 'Career'; });
+    expect(await fillCombobox(document.getElementById('c')!, 'Company Career Website', 100)).toBe('no_match');
+    expect(input.value).toBe('');
+  });
+});

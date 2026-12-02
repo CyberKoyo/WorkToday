@@ -127,8 +127,10 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
   for (const w of words.length > 1 && !append ? words.slice(0, 2) : []) if (!hit) hit = await search(w);
   if (!hit) {
     console.warn('[workday-filler] no option for', JSON.stringify(value));
-    if (input) { rawSet(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); }
+    const clear = () => { if (input?.value) { rawSet(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); } };
+    clear();
     pressKey(target, 'Escape', 27);
+    clear(); // jQuery UI's autocomplete puts the last search back on Escape, which read as an answer (live BrassRing)
     return 'no_match';
   }
   // select2 takes the pick on mouseup (live Avature).
