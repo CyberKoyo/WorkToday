@@ -16,6 +16,7 @@ describe('adaptForLabel', () => {
 describe('formatForPlaceholder', () => {
   it('follows the placeholder', () => {
     expect(formatForPlaceholder('MM/YYYY', '2019-09')).toBe('09/2019');
+    expect(formatForPlaceholder('MMM-YYYY', '2025-06')).toBe('Jun-2025');
     expect(formatForPlaceholder('mm/dd/yyyy', '2019-09')).toBe('09/01/2019');
     expect(formatForPlaceholder('DD/MM/YYYY', '2019-09')).toBe('01/09/2019');
     expect(formatForPlaceholder('YYYY-MM-DD', '2019-09')).toBe('2019-09-01');

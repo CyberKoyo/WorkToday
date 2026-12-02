@@ -1,10 +1,12 @@
 import type { AtsAdapter } from '../ats/types';
 import { asksIdentity, genericWith } from '../generic/adapter';
 import type { Reach } from '../generic/extract';
-import { safeClick, setNativeValue, waitFor } from '../fill/dom';
+import { safeClick, setFilesViaDataTransfer, setNativeValue, waitFor } from '../fill/dom';
 import { fillFileGeneric } from '../generic/fill';
 import { clean, type ExtractedField } from '../ats/field';
 import { nextButton } from '../autofill/advance';
+import { growGroups } from '../generic/growGroups';
+import type { Profile } from '../profile/profile';
 
 // Hosted application pages the generic reader handles as they are (live captures in test/fixtures, 2026-11-22). Listing
 // them makes the banner show by itself, once the form asks who you are (not on job lists or newsletter boxes).
@@ -99,6 +101,53 @@ async function taleoAttach(f: ExtractedField, file: File) {
   return r;
 }
 
+// Cornerstone reads the resume it is sent and writes what it finds over the form (City, State, Phone, work and school
+// rows): the rest is filled once its parse is done. The box gives way to the file's name, and a spinner shows until
+// the parse comes back (live 2026-12-01, ~3 s).
+async function cornerstoneResume(f: ExtractedField, file: File) {
+  const input = f.container.querySelector<HTMLInputElement>('input[type="file"]');
+  const r = await fillFileGeneric(f, file);
+  if (r !== 'filled' || !input) return r;
+  const doc = f.container.ownerDocument;
+  const busy = () => [...doc.querySelectorAll<HTMLElement>('.p-preloader, .p-loading')].some((e) => e.checkVisibility?.() ?? true);
+  return (await waitFor(() => !input.isConnected && !busy(), 30000)) ? r : 'error';
+}
+
+// BrassRing's resume has no box on the form: "Add résumé/CV" opens a same-site pop-up frame (#profileBuilder) whose
+// file box takes it, then closes; the form then shows the file's name (live 2026-12-01).
+const brassring = genericWith({});
+const brassringAdd = (doc: Document) => doc.getElementById('AddResumeLink');
+function withBrassringResume(fields: ExtractedField[], doc: Document): ExtractedField[] {
+  const container = doc.getElementById('resumewidget');
+  if (!container || !brassringAdd(doc)) return fields; // attached already, or no resume on this step
+  container.dataset.wfId = 'wf-resume';
+  return [{ id: 'wf-resume', label: 'Resume', kind: 'file', required: true, groupIndex: 0, container, profileKey: 'resumeFile' }, ...fields];
+}
+async function brassringResume(f: ExtractedField, file: File) {
+  const doc = f.container.ownerDocument;
+  const attached = () => doc.querySelector('#resumewidget .fileHolder');
+  const add = brassringAdd(doc);
+  if (attached() || !add) return 'skipped_nonempty' as const;
+  safeClick(add);
+  const input = await waitFor(() => (doc.getElementById('profileBuilder') as HTMLIFrameElement | null)?.contentDocument
+    ?.querySelector<HTMLInputElement>('input[type="file"]') ?? null, 15000);
+  if (!input) return 'error' as const;
+  setFilesViaDataTransfer(input, file);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return (await waitFor(attached, 30000)) ? 'filled' as const : 'error' as const;
+}
+
+// BrassRing: each press of a section's Add opens one empty work or school row. Entries the candidate's BrassRing
+// account already holds show as read-only cards; a section with any is left as it is (live 2026-12-01).
+async function brassringRows(doc: Document, p: Profile) {
+  for (const [sel, add, wanted] of [['.experiencesection', 'addExp', p.work.length], ['.educationsection', 'addEdu', p.education.length]] as const) {
+    const section = doc.querySelector(sel);
+    if (!section || section.querySelector('.widgetinner.readOnly')) continue;
+    await growGroups(() => section.querySelectorAll('.widgetinner').length, () => doc.getElementById(add), wanted);
+  }
+}
+
 export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
   hosted('jazzhr', /\.applytojob\.com$/, /^/, {}, { prepare: jazzAttach }),
@@ -128,11 +177,13 @@ export const HOSTED: AtsAdapter[] = [
   { ...taleo, id: 'taleo', gate: taleoAccept, isFormPage: (doc) => !!taleoAccept(doc) || taleo.isFormPage(doc),
     prepare: taleoTickResume, fillFile: taleoAttach, resumeReloadsPage: true,
     detect: (u) => /\.taleo\.net$/.test(u.hostname) && /^\/careersection\/(.+\/)?(candidateacquisition\/flow\.jsf|application\.jss)/.test(u.pathname) },
-  { ...genericWith({}), id: 'cornerstone',
+  { ...genericWith({}), id: 'cornerstone', fillFile: cornerstoneResume,
     detect: (u) => /\.csod\.com$/.test(u.hostname) && /^\/ux\/ats\/careersite\/\d+\/requisition\/\d+\/application/.test(u.pathname) },
-  // shortcut: one URL from search to the last step (#Applypage) and Avature's wizard; both need the identity questions
-  // on screen for the banner. Give them their own step check if a later step is seen without it.
-  hosted('brassring', /(^|\.)brassring\.com$/),
+  // One URL from search to the last step (#Applypage). Its later steps (Additional Questions) ask no name or email:
+  // a step of its apply form is the form all the same (live 2026-12-01).
+  { ...brassring, id: 'brassring', detect: (u) => /(^|\.)brassring\.com$/.test(u.hostname),
+    isFormPage: (doc) => asksIdentity(doc) || (!!doc.querySelector('#applyForm #ApplyPageHead') && brassring.isFormPage(doc)),
+    extract: (doc) => withBrassringResume(brassring.extract(doc), doc), fillFile: brassringResume, ensureGroups: brassringRows },
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
     // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form.
     isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),

@@ -96,3 +96,14 @@ describe('remembered answers', () => {
     vi.useRealTimers();
   });
 });
+
+describe('readAnswer: a combobox over an undrawn <select>', () => {
+  it('reads the box, not the search results the select holds (live BrassRing)', () => {
+    document.body.innerHTML = `<div id="c"><select id="s" style="display: none;"><option>Internet Ad: Indeed.com</option><option>Internet Ad: LinkedIn.com</option></select>
+      <input id="i" role="combobox" aria-owns="s_listbox" value=""></div>`;
+    const c = document.getElementById('c')!;
+    expect(readAnswer(field({ kind: 'select', container: c }))).toBeNull();
+    (document.getElementById('i') as HTMLInputElement).value = 'Internet Ad: Indeed.com';
+    expect(readAnswer(field({ kind: 'select', container: c }))).toBe('Internet Ad: Indeed.com');
+  });
+});

@@ -4,6 +4,7 @@ import { TEXT_INPUT, placeholderOption, safeClick, setNativeValue, setFilesViaDa
 import { matchOption } from '../fill/matchOption';
 import { adaptForLabel, formatForPlaceholder } from '../fill/dateParts';
 import { comboboxOptions, comboboxValue, fillCombobox } from './combobox';
+import { selectMenu } from './extract';
 
 const own = <T extends Element>(c: HTMLElement, sel: string) => (c.matches(sel) ? c : c.querySelector(sel)) as T | null;
 const all = <T extends Element>(c: HTMLElement, sel: string) => [...(c.matches(sel) ? [c as unknown as T] : []), ...c.querySelectorAll<T>(sel)];
@@ -12,9 +13,11 @@ const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
 
 // select2 hides the real <select> and lists its choices from a search as you type (live Avature: School, Language): the
 // visible combobox beside it is the one to use.
-const nativeSelect = (c: HTMLElement) => {
+export const nativeSelect = (c: HTMLElement) => {
   const sel = own<HTMLSelectElement>(c, 'select');
-  return sel && !(sel.matches('.select2-hidden-accessible') && c.querySelector('[role="combobox"]')) ? sel : null;
+  // A select behind a combobox (select2; BrassRing's, not drawn at all and holding only a placeholder until a search
+  // fills it, live 2026-12-01) is the combobox's store: the combobox is what takes the answer.
+  return sel && !((sel.matches('.select2-hidden-accessible') || !(sel.checkVisibility?.() ?? sel.getClientRects().length)) && c.querySelector('[role="combobox"]')) ? sel : null;
 };
 
 const inGroup = (o: HTMLOptionElement) => `${o.closest('optgroup')?.getAttribute('label') ?? ''} ${o.text}`.trim();
@@ -28,6 +31,9 @@ function fillNativeSelect(sel: HTMLSelectElement, text: string): FillResult {
   if (i === -1 && sel.querySelector('optgroup')) i = matchOption(text, real.map(inGroup));
   if (i === -1) return 'no_match';
   setNativeValue(sel, real[i]!.value);
+  // The form reads the <select>; the button jQuery UI shows for it keeps its old text until told (live BrassRing).
+  const shown = selectMenu(sel)?.querySelector('.ui-selectmenu-text');
+  if (shown) shown.textContent = real[i]!.text;
   return 'filled';
 }
 

@@ -49,8 +49,13 @@ export function parseDegree(text: string): Degree | null {
   return { level, kind: KINDS.find((k) => new RegExp(`\\b${k}\\b`).test(head)) ?? null };
 }
 
+const WORD: Record<Level, string> = { hs: 'High school', associate: 'Associate', bachelor: 'Bachelor', master: 'Master', mba: 'Master',
+  doctorate: 'Doctor', jd: 'Juris', md: 'Doctor' };
+/** What to type into a list that searches as you type: an option names the level in full ("BS" → "Bachelor"). */
+export const degreeWord = (text: string): string => { const d = parseDegree(text); return d ? WORD[d.level] : ''; };
+
 /**
- * The option holding the same degree as `value`: same level, then the same kind or else the generic one
+ *The option holding the same degree as `value`: same level, then the same kind or else the generic one
  * ("Bachelor's Degree"). -1 when that is unclear; null when `value` or the options are not degrees.
  */
 export function matchDegree(value: string, options: string[]): number | null {

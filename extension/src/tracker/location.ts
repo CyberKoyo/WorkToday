@@ -151,6 +151,9 @@ export function postingUrl(u: URL): string {
   // iCIMS: /jobs/<id>/<slug>/candidate… → the posting, which sits in the ?in_iframe=1 frame.
   const ic = /(^|\.)icims\.com$/.test(u.hostname) && /^\/jobs\/\d+\/[^/]+\//.exec(u.pathname);
   if (ic) return /\/job$/.test(u.pathname) ? '' : `${u.origin}${ic[0]}job?in_iframe=1`;
+  // Cornerstone: fetching its job page ends a guest application's session (a new ASP.NET_SessionId), and the resume
+  // upload after it fails; the page is a script shell with no posting data anyway (live 2026-12-01).
+  if (/\.csod\.com$/.test(u.hostname)) return '';
   // Lever and the like: /<company>/<id>/apply → /<company>/<id>
   const path = u.pathname.replace(/\/(apply|application)(\/.*)?$/, '');
   return path !== u.pathname && path.split('/').filter(Boolean).length >= 2 ? `${u.origin}${path}` : '';
