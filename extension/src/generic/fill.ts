@@ -13,7 +13,7 @@ const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
 
 // select2 hides the real <select> and lists its choices from a search as you type (live Avature: School, Language): the
 // visible combobox beside it is the one to use.
-const nativeSelect = (c: HTMLElement) => {
+export const nativeSelect = (c: HTMLElement) => {
   const sel = own<HTMLSelectElement>(c, 'select');
   // A select behind a combobox (select2; BrassRing's, not drawn at all and holding only a placeholder until a search
   // fills it, live 2026-12-01) is the combobox's store: the combobox is what takes the answer.

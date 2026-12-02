@@ -2,6 +2,7 @@ import { clean, type ExtractedField } from '../ats/field';
 import { TEXT_INPUT, placeholderOption } from '../fill/dom';
 import { norm } from '../fill/matchOption';
 import { comboboxValue } from '../generic/combobox';
+import { nativeSelect } from '../generic/fill';
 import type { ProfileValue } from '../profile/profile';
 import { SEL } from '../workday/selectors';
 
@@ -54,7 +55,9 @@ export function readAnswer(f: ExtractedField): ProfileValue | null {
       return el?.value.trim() || null;
     }
     case 'select': {
-      const sel = (c.matches('select') ? c : c.querySelector('select')) as HTMLSelectElement | null;
+      // The select the fill uses: one behind a combobox holds the combobox's search results, the first of them
+      // selected, while the box shows nothing (live BrassRing).
+      const sel = c.matches('select') ? c as HTMLSelectElement : nativeSelect(c);
       if (sel) { const o = sel.options[sel.selectedIndex]; return !o || placeholderOption(o) ? null : clean(o.text) || null; }
       return comboboxValue(c) || null;
     }
