@@ -4,6 +4,7 @@ import { TEXT_INPUT, placeholderOption, safeClick, setNativeValue, setFilesViaDa
 import { matchOption } from '../fill/matchOption';
 import { adaptForLabel, formatForPlaceholder } from '../fill/dateParts';
 import { comboboxOptions, comboboxValue, fillCombobox } from './combobox';
+import { selectMenu } from './extract';
 
 const own = <T extends Element>(c: HTMLElement, sel: string) => (c.matches(sel) ? c : c.querySelector(sel)) as T | null;
 const all = <T extends Element>(c: HTMLElement, sel: string) => [...(c.matches(sel) ? [c as unknown as T] : []), ...c.querySelectorAll<T>(sel)];
@@ -30,6 +31,9 @@ function fillNativeSelect(sel: HTMLSelectElement, text: string): FillResult {
   if (i === -1 && sel.querySelector('optgroup')) i = matchOption(text, real.map(inGroup));
   if (i === -1) return 'no_match';
   setNativeValue(sel, real[i]!.value);
+  // The form reads the <select>; the button jQuery UI shows for it keeps its old text until told (live BrassRing).
+  const shown = selectMenu(sel)?.querySelector('.ui-selectmenu-text');
+  if (shown) shown.textContent = real[i]!.text;
   return 'filled';
 }
 

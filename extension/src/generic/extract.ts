@@ -13,6 +13,10 @@ export type Skip = (el: HTMLElement) => boolean;
 
 export interface Discovered { container: HTMLElement; label: string; kind: FieldKind; required: boolean; options?: string[]; members?: HTMLElement[] }
 
+/** The button jQuery UI's selectmenu shows for a <select> it hides. */
+export const selectMenu = (el: Element) => (el instanceof HTMLSelectElement
+  ? el.parentElement?.querySelector<HTMLElement>(':scope > .ui-selectmenu-button') ?? null : null);
+
 function isControl(el: HTMLElement, skip?: Skip, hiddenFileOk = false, ariaHidden = false): boolean {
   // A file input may carry aria-hidden itself, its styled <label> being the button (live Cornerstone); only a hidden box
   // around it hides it.
@@ -21,7 +25,8 @@ function isControl(el: HTMLElement, skip?: Skip, hiddenFileOk = false, ariaHidde
   if (own?.closest(hiddenSel) || skip?.(el)) return false;
   // Sites keep a helper input in the markup and toggle it with an inline display:none. A drop zone's file input is hidden
   // that way too (live Gem, Breezy): taken when it is the form's only way to attach a file.
-  if (el.style.display === 'none' && !(hiddenFileOk && el.matches('input[type="file"]'))) return false;
+  // jQuery UI's selectmenu hides its <select> so, and shows a button in its place (live BrassRing: "Choose...").
+  if (el.style.display === 'none' && !(hiddenFileOk && el.matches('input[type="file"]')) && !selectMenu(el)) return false;
   if ((el as HTMLInputElement).disabled) return false;
   // A read-only box that only shows the chosen file's name stands in for the file input beside it (live Manatal).
   if (el instanceof HTMLInputElement && el.readOnly && FILE_PROXY.test(`${el.placeholder} ${el.getAttribute('aria-label') ?? ''}`)) return false;

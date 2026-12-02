@@ -143,3 +143,21 @@ describe('fillFileGeneric', () => {
     expect(await fillFileGeneric(f, new File(['x'], 'cv.pdf'), set)).toBe('skipped_nonempty');
   });
 });
+
+describe('jQuery UI selectmenu', () => {
+  it('reads the <select> it hides and fills it, the button showing the answer (live BrassRing)', async () => {
+    document.body.innerHTML = `<form><div class="fieldcontain"><span class="requiredFieldIndicator">*</span>
+      <label id="q-label">Are you legally authorized to work in the United States?</label>
+      <select id="q" class="required ui-select" style="display: none;"><option value="">Choose...</option><option value="1">Yes</option><option value="2">No</option></select>
+      <span id="q-button" role="button" class="ui-selectmenu-button ui-select"><span class="ui-selectmenu-icon"></span><span class="ui-selectmenu-text">Choose...</span></span>
+      </div><div><label for="h">Helper</label><input id="h" style="display: none;"></div></form>`;
+    const fields = extractGeneric(document.body);
+    expect(fields.map((f) => f.label)).toEqual(['Are you legally authorized to work in the United States?']); // an inline-hidden input still does not count
+    const change = vi.fn();
+    document.getElementById('q')!.addEventListener('change', change);
+    expect(await fillGeneric(fields[0]!, true)).toBe('filled');
+    expect((document.getElementById('q') as HTMLSelectElement).value).toBe('1');
+    expect(change).toHaveBeenCalled();
+    expect(document.querySelector('.ui-selectmenu-text')!.textContent).toBe('Yes');
+  });
+});
