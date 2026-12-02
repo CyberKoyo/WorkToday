@@ -8,17 +8,22 @@ import { SEL } from '../workday/selectors';
 // Legal, consent and self-identification answers stay the applicant's: never remembered across forms, never asked of Gemini.
 const PERSONAL = /authori[sz]|sponsor|\bvisa\b|citizen|immigra|gender|\bsex\b|\brac(e|es|ial)\b|ethnic|hispanic|latin[oa]|veteran|military|armed forces|disab|transgender|lgbt|sexual|orientation|pronoun|religio|criminal|convict|felony|background check|acknowledg|consent|\bagree|certify|attest|signature|terms|privacy|salary|compensation|\bage\b|birth/i;
 
+// A follow-up box that names nothing of its own ("Please specify", "Other"): its question is the one before it, so
+// another form's answer, or Gemini's, is about something else (live Greenhouse: race's "Please specify" got a referral answer).
+const BARE_FOLLOW_UP = /^\W*(if (other|yes|so)\W*)?(other\W*)?(\(?(please\s+)?(specify|explain|describe|elaborate)\)?|other)\W*$/i;
+const ownQuestion = (f: ExtractedField) => !PERSONAL.test(f.label) && !BARE_FOLLOW_UP.test(f.label);
+
 /** A question someone can answer once for every form: a short answer or a choice, about nothing personal or legal. */
 export const answerable = (f: ExtractedField) =>
-  f.kind !== 'file' && f.kind !== 'textarea' && !(f.kind === 'checkbox' && !f.options) && !PERSONAL.test(f.label);
+  f.kind !== 'file' && f.kind !== 'textarea' && !(f.kind === 'checkbox' && !f.options) && ownQuestion(f);
 
 /** Also kept: what the applicant writes in a text box (never asked of Gemini). A "why…" answer is about one employer. */
 export const rememberable = (f: ExtractedField) =>
-  answerable(f) || (f.kind === 'textarea' && !PERSONAL.test(f.label) && !/\bwhy\b/i.test(f.label));
+  answerable(f) || (f.kind === 'textarea' && ownQuestion(f) && !/\bwhy\b/i.test(f.label));
 
 /** An empty free-text box Gemini may draft: prose, about nothing personal or legal. Drafts are never remembered. */
 export function essay(f: ExtractedField): boolean {
-  if (f.kind !== 'textarea' || PERSONAL.test(f.label)) return false;
+  if (f.kind !== 'textarea' || !ownQuestion(f)) return false;
   const el = (f.container.matches('textarea') ? f.container : f.container.querySelector('textarea')) as HTMLTextAreaElement | null;
   return !el?.value.trim(); // what the applicant already wrote stays theirs
 }

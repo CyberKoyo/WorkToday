@@ -142,10 +142,14 @@ const YES_NO_TOPIC: Partial<Record<ScalarKey, RegExp>> = {
   backgroundCheckConsent: /background|screen|check/i,
   usCitizen: /citizen/i,
   governmentEmployee: /\b(federal|government|military)\b/i,
+  // Not yes/no, but a cached mapping can be as wrong (live Greenhouse: "Do you identify as part of the LGBTQ+ community?").
+  gender: /\b(gender|sex|male|female)\b/i,
 };
 /** The mapper's key, unless it is a yes/no key the question is not about. */
 export const plausibleKey = (key: ProfileKey | null, label: string): ProfileKey | null =>
-  key && YES_NO_TOPIC[key as ScalarKey] && !YES_NO_TOPIC[key as ScalarKey]!.test(label) ? null : key;
+  (key && YES_NO_TOPIC[key as ScalarKey] && !YES_NO_TOPIC[key as ScalarKey]!.test(label))
+  // A school's date box is never its field of study (live Greenhouse: a cached "End date month" mapping).
+  || (key === 'edu.fieldOfStudy' && /\b(date|month|year)\b/i.test(label)) ? null : key;
 
 // A yes/no "are you Hispanic or Latino?" question (not a race/ethnicity list that includes it), answered from the ethnicity.
 export const asksHispanicYesNo = (label: string) => /hispanic|latin[oa]/i.test(label) && !/\b(race|ethnic\w*)\b/i.test(label);

@@ -36,6 +36,13 @@ describe('remembered answers', () => {
       expect(answerable(field({ label, kind: 'radio', options: ['Yes', 'No'] })), label).toBe(false);
     }
   });
+  it('never a follow-up box that names no topic of its own (live Greenhouse: race\'s "Please specify" got a referral answer)', () => {
+    for (const label of ['Please specify', 'If other, please specify', 'Other (please specify)', 'Please explain', 'Other']) {
+      expect(rememberable(field({ label })), label).toBe(false);
+      expect(answerable(field({ label })), label).toBe(false); // nor asked of Gemini, which has no question to go on
+    }
+    expect(rememberable(field({ label: 'Please specify your current employer' }))).toBe(true);
+  });
   it('also keeps written answers, but never personal ones or a "why" about one employer', () => {
     expect(rememberable(field({ label: 'Please list three other departments you would be interested in:', kind: 'textarea' }))).toBe(true);
     expect(answerable(field({ label: 'Please list three other departments you would be interested in:', kind: 'textarea' }))).toBe(false); // never Gemini
