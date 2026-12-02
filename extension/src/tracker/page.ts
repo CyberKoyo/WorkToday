@@ -1,4 +1,4 @@
-import { addApplication, addApplications, getApplications, removeApplication, saveApplications, today, updateApplication, type Application } from '@/src/tracker/store';
+import { addApplication, addApplications, getApplications, saveApplications, today, updateApplication, type Application } from '@/src/tracker/store';
 import { readImport } from '@/src/tracker/importFile';
 import { daysAgo, FOLLOW_UP_DAYS, followUpDue, followUpOn, rates, STATUSES } from '@/src/popup/stats';
 
@@ -17,6 +17,16 @@ const button = (label: string, aria: string, onclick: () => void) => {
 
 let editing: string | null = null; // id of the row loaded into the form
 let editHook: (() => void) | undefined;
+let selected = new Set<string>(); // ids ticked for Delete selected; only rows on screen, so a search never deletes hidden ones
+
+function syncSelection(shown: Application[]) {
+  const del = $<HTMLButtonElement>('deleteSelected');
+  del.disabled = !selected.size;
+  del.textContent = selected.size ? `Delete selected (${selected.size})` : 'Delete selected';
+  const all = input('selectAll');
+  all.checked = shown.length > 0 && selected.size === shown.length;
+  all.indeterminate = selected.size > 0 && selected.size < shown.length;
+}
 
 async function render() {
   const all = (await getApplications()).sort((a, b) => b.date.localeCompare(a.date));
@@ -31,21 +41,23 @@ async function render() {
   const due = new Set(followUpDue(all, new Date()));
   $('count').textContent = terms.length ? `${apps.length} of ${all.length} match.`
     : all.length ? `${all.length} applications. Heard back from ${r.response}%, interviewed at ${r.interview}%, offers from ${r.offer}%.${due.size ? ` ${due.size} to follow up on.` : ''}` : '';
+  selected = new Set(apps.filter((a) => selected.has(a.id)).map((a) => a.id));
+  input('selectAll').onchange = () => {
+    selected = new Set(input('selectAll').checked ? apps.map((a) => a.id) : []);
+    for (const box of document.querySelectorAll<HTMLInputElement>('#rows input[type="checkbox"]')) box.checked = input('selectAll').checked;
+    syncSelection(apps);
+  };
+  syncSelection(apps);
   $('rows').replaceChildren(...apps.map((a) => {
     const tr = document.createElement('tr');
+    const name = `${a.title} at ${a.company}`;
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: selected.has(a.id), ariaLabel: `Select ${name}` });
+    box.onchange = () => { if (box.checked) selected.add(a.id); else selected.delete(a.id); syncSelection(apps); };
+    tr.insertCell().append(box);
     for (const f of FIELDS) tr.insertCell().textContent = a[f] ?? ''; // rows saved before Status have none
     tr.insertCell().textContent = due.has(a) ? `${followUpOn(a)} (due)` : followUpOn(a);
-    if (a.url) tr.cells[0]!.replaceChildren(Object.assign(document.createElement('a'), { href: a.url, textContent: a.title, target: '_blank', rel: 'noopener' }));
-    const name = `${a.title} at ${a.company}`;
-    tr.insertCell().append(button('Edit', `Edit ${name}`, () => edit(a)),
-      ' ',
-      button('Delete', `Delete ${name}`, async () => {
-        if (!confirm(`Delete ${name}?`)) return;
-        await removeApplication(a.id);
-        if (editing === a.id) reset();
-        await render();
-      }),
-    );
+    if (a.url) tr.cells[1]!.replaceChildren(Object.assign(document.createElement('a'), { href: a.url, textContent: a.title, target: '_blank', rel: 'noopener' }));
+    tr.insertCell().append(button('Edit', `Edit ${name}`, () => edit(a)));
     return tr;
   }));
 }
@@ -91,6 +103,16 @@ $<HTMLFormElement>('add').onsubmit = async (e) => {
   await render();
 };
 $('cancel').onclick = () => reset();
+$('deleteSelected').onclick = async () => {
+  const n = selected.size;
+  if (!n || !confirm(`Delete ${n} application${n > 1 ? 's' : ''}?`)) return;
+  const gone = selected;
+  await saveApplications((await getApplications()).filter((a) => !gone.has(a.id)));
+  if (editing && gone.has(editing)) reset();
+  selected = new Set();
+  status(`Deleted ${n}.`);
+  await render();
+};
 input('search').oninput = () => { void render(); };
 
 input('import').onchange = async () => {
