@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { emptyProfile, normalizeProfile, normalizeMonth, normalizeDate, resolveProfileValue, SCALAR_KEYS } from '../../src/profile/profile';
+import { emptyProfile, normalizeProfile, normalizeMonth, normalizeDate, resolveProfileValue, SCALAR_KEYS, plausibleKey } from '../../src/profile/profile';
 
 describe('normalizeMonth', () => {
   it.each([
@@ -66,5 +66,16 @@ describe('resolveProfileValue', () => {
   it('skills list; resumeFile -> null', () => {
     expect(resolveProfileValue(p, 'skills', 0)).toEqual(['TS', 'Go']);
     expect(resolveProfileValue(p, 'resumeFile', 0)).toBeNull();
+  });
+});
+
+describe('plausibleKey', () => {
+  // Live Greenhouse (Robinhood): cached mappings from an older server answer.
+  it('drops a gender key on a question not about gender, and a field of study on a date', () => {
+    expect(plausibleKey('gender', 'Do you identify as part of the LGBTQ+ community?')).toBeNull();
+    expect(plausibleKey('gender', 'What is your gender identity?')).toBe('gender');
+    expect(plausibleKey('gender', 'Sex')).toBe('gender');
+    expect(plausibleKey('edu.fieldOfStudy', 'End date month')).toBeNull();
+    expect(plausibleKey('edu.fieldOfStudy', 'Major / Field of Study')).toBe('edu.fieldOfStudy');
   });
 });

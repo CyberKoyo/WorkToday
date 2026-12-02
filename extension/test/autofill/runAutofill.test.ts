@@ -575,6 +575,17 @@ describe('runAutofill', () => {
     expect(r.answered!.map((f) => f.id)).toEqual(['wf-1']);
     expect(r.attention).toEqual([]);
   });
+  it('a conflict-of-interest disclosure is No, to check (live Greenhouse Robinhood: no Gemini)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="c">Do you have: a) any Personal/Familial Relationships (current Robinhood employees or employees of Robinhood's vendors); b) any Outside Business Activities that you wish to continue?</label>
+      <select id="c"><option value="">Select</option><option>Yes</option><option>No</option></select></form>`;
+    const answer = vi.fn();
+    const r = await runAutofill({ ...base, answer, extract: () => extractGeneric(document.forms[0]!), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', null]])) } as never);
+    expect((document.getElementById('c') as HTMLSelectElement).selectedOptions[0]!.text).toBe('No');
+    expect(r.answered!.map((f) => f.id)).toEqual(['wf-0']);
+    expect(answer).not.toHaveBeenCalled();
+  });
   it('a resume upload that reloads the page goes first and alone (live iCIMS: the reload wiped the filled form)', async () => {
     const d = deps({ resumeFirst: true });
     const r = await runAutofill(d as never);

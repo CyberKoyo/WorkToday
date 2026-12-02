@@ -65,8 +65,10 @@ const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a
 interface Leftover { flag: boolean; keyed: boolean }
 
 // Amber: needs an answer. Blue: answered for the applicant (Gemini, or a default); check before submitting.
-// "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?"
-const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)/i;
+// "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?", and a
+// conflict-of-interest disclosure (live Greenhouse Robinhood: "any Personal/Familial Relationships …; any Outside
+// Business Activities …").
+const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)|\bfamilial relationships?\b|\boutside business activit/i;
 
 function entryDate(label: string, section: string): ProfileKey | null {
   const group = /\b(work|employment|experience)\b/i.test(section) ? 'work' : /\b(education|school)\b/i.test(section) ? 'edu' : null;
