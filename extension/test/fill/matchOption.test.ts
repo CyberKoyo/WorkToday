@@ -28,6 +28,12 @@ describe('matchOption', () => {
     // Live Ashby "What brought you to this job posting": no career site, so the catch-all.
     ['Company Career Website', ['Agency', 'Glassdoor', 'Indeed', 'LinkedIn Jobs', 'Other', 'Previously worked at 1Password', 'Word of mouth'], -1],
     ['not listed', ['Agency', 'Glassdoor', 'Indeed', 'LinkedIn Jobs', 'Other', 'Previously worked at 1Password', 'Word of mouth'], 4],
+    // Live Greenhouse (Robinhood): "No" is the one statement that says never; a decline is not a no.
+    ['no', ['I currently work at Robinhood as a full-time employee or intern', 'I have previously worked at Robinhood as a full-time employee or intern (Hoodie Alumni)',
+      'I currently work at Robinhood in a contractor role', 'I have previously worked at Robinhood in a contractor role', 'I have never worked at Robinhood'], 4],
+    ['no', ['Yes, I have worked here', 'I have never worked here', 'I do not wish to answer'], 1],
+    ['not a veteran', ['I am on active duty', 'I am part of the national guard or on reserve', 'I have never served in the military',
+      'I identify as a protected veteran', 'I identify as a non-protected veteran', 'I identify in multiple military status categories', "I don't wish to answer"], 2],
   ])('%s in %j -> %i', (v, opts, i) => expect(matchOption(v, opts)).toBe(i));
 
   const DEGREES = ['Select One', 'Degree in Progress (no degree awarded)', 'High School Diploma/GED', 'Attendance (No Degree Awarded)', 'Other',

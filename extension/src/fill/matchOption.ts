@@ -8,7 +8,7 @@ const ALIASES: Record<string, string[]> = {
   decline: ["i don't wish to answer", 'i do not wish to answer', 'decline to self identify', 'i decline to self identify',
     'prefer not to say', 'i choose not to disclose', 'decline to answer', 'i prefer not to answer', 'i do not wish to self identify',
     'not declared', 'choose not to specify'],
-  'not a veteran': ['i am not a protected veteran', 'i am not a veteran', 'not a protected veteran'],
+  'not a veteran': ['i am not a protected veteran', 'i am not a veteran', 'not a protected veteran', 'i have never served in the military'],
   // Plural first: "protected veteran" alone also ends "a veteran, just not a protected veteran" (live).
   veteran: ['i identify as one or more of the classifications of protected veterans',
     'i identify as one or more of the classifications of protected veteran', 'protected veteran'],
@@ -94,6 +94,12 @@ export function matchOption(value: string, options: string[], { ties = 'none', e
   if (degree !== null) return degree;
   const strict = matchWith(value, options, onlyOne, employer);
   if (strict !== -1) return strict;
+  // "No" in a list of statements is the one that says never or not (live Greenhouse: "I have never worked at
+  // Robinhood"); a decline ("I do not wish to answer") is not a no.
+  if (norm(value) === 'no') {
+    const i = onlyOne(options.flatMap((o, k) => (/^no\b|\b(never|not)\b/.test(norm(o)) && !/\b(wish|prefer|decline|disclose)\b/.test(norm(o)) ? [k] : [])));
+    if (i !== -1) return i;
+  }
   const ranged = inRange(value, options);
   if (ranged !== -1 || ties === 'none') return ranged;
   const len = options.map((o) => norm(o.replace(/\([^)]*\)/g, ' ')).length);
