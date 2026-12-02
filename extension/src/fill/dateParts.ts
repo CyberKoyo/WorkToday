@@ -28,6 +28,7 @@ export function formatForPlaceholder(placeholder: string, value: string): string
     case 'MM/DD/YYYY': return `${mo}/${d}/${y}`;
     case 'DD/MM/YYYY': return `${d}/${mo}/${y}`;
     case 'YYYY-MM-DD': return `${y}-${mo}-${d}`;
+    case 'MMM-YYYY': return `${MONTH_NAMES[Number(mo) - 1]!.slice(0, 3)}-${y}`; // BrassRing: "Jun-2025"
     default: return value;
   }
 }

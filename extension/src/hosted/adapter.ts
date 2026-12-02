@@ -5,6 +5,8 @@ import { safeClick, setFilesViaDataTransfer, setNativeValue, waitFor } from '../
 import { fillFileGeneric } from '../generic/fill';
 import { clean, type ExtractedField } from '../ats/field';
 import { nextButton } from '../autofill/advance';
+import { growGroups } from '../generic/growGroups';
+import type { Profile } from '../profile/profile';
 
 // Hosted application pages the generic reader handles as they are (live captures in test/fixtures, 2026-11-22). Listing
 // them makes the banner show by itself, once the form asks who you are (not on job lists or newsletter boxes).
@@ -136,6 +138,16 @@ async function brassringResume(f: ExtractedField, file: File) {
   return (await waitFor(attached, 30000)) ? 'filled' as const : 'error' as const;
 }
 
+// BrassRing: each press of a section's Add opens one empty work or school row. Entries the candidate's BrassRing
+// account already holds show as read-only cards; a section with any is left as it is (live 2026-12-01).
+async function brassringRows(doc: Document, p: Profile) {
+  for (const [sel, add, wanted] of [['.experiencesection', 'addExp', p.work.length], ['.educationsection', 'addEdu', p.education.length]] as const) {
+    const section = doc.querySelector(sel);
+    if (!section || section.querySelector('.widgetinner.readOnly')) continue;
+    await growGroups(() => section.querySelectorAll('.widgetinner').length, () => doc.getElementById(add), wanted);
+  }
+}
+
 export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
   hosted('jazzhr', /\.applytojob\.com$/, /^/, {}, { prepare: jazzAttach }),
@@ -167,11 +179,11 @@ export const HOSTED: AtsAdapter[] = [
     detect: (u) => /\.taleo\.net$/.test(u.hostname) && /^\/careersection\/(.+\/)?(candidateacquisition\/flow\.jsf|application\.jss)/.test(u.pathname) },
   { ...genericWith({}), id: 'cornerstone', fillFile: cornerstoneResume,
     detect: (u) => /\.csod\.com$/.test(u.hostname) && /^\/ux\/ats\/careersite\/\d+\/requisition\/\d+\/application/.test(u.pathname) },
-  // shortcut: one URL from search to the last step (#Applypage) and Avature's wizard; both need the identity questions
-  // on screen for the banner. Give them their own step check if a later step is seen without it.
-  hosted('brassring', /(^|\.)brassring\.com$/, /^/, {}, {
-    extract: (doc) => withBrassringResume(brassring.extract(doc), doc), fillFile: brassringResume,
-  }),
+  // One URL from search to the last step (#Applypage). Its later steps (Additional Questions) ask no name or email:
+  // a step of its apply form is the form all the same (live 2026-12-01).
+  { ...brassring, id: 'brassring', detect: (u) => /(^|\.)brassring\.com$/.test(u.hostname),
+    isFormPage: (doc) => asksIdentity(doc) || (!!doc.querySelector('#applyForm #ApplyPageHead') && brassring.isFormPage(doc)),
+    extract: (doc) => withBrassringResume(brassring.extract(doc), doc), fillFile: brassringResume, ensureGroups: brassringRows },
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
     // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form.
     isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),

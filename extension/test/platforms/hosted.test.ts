@@ -8,6 +8,7 @@ import { pickAdapter } from '../../src/ats/registry';
 import { CONTENT_MATCHES } from '../../src/ats/matches';
 import { notApplication } from '../../src/generic/adapter';
 import type { ExtractedField } from '../../src/ats/field';
+import { emptyProfile, type Profile } from '../../src/profile/profile';
 
 import { PLATFORMS } from './platforms';
 
@@ -245,6 +246,31 @@ describe('hosted listing', () => {
     // Attached: the step no longer asks for it.
     document.getElementById('AddResumeLink')!.remove();
     expect(a.extract(document).some((x) => x.profileKey === 'resumeFile')).toBe(false);
+  });
+  it('brassring: a work or school row per profile entry, none where its account holds some; later steps are the form', async () => {
+    load('brassring');
+    const a = pickAdapter(new URL('https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539&siteid=5313'))!;
+    const rows = (sec: string) => document.querySelectorAll(`${sec} .widgetinner`).length;
+    // Each press of Add opens one empty row (live 2026-12-01).
+    for (const [add, sec] of [['addExp', '.experiencesection'], ['addEdu', '.educationsection']] as const) {
+      document.getElementById(add)!.addEventListener('click', () =>
+        document.querySelector(sec)!.insertAdjacentHTML('beforeend', '<div class="widgetinner"><input type="text"></div>'));
+    }
+    const p = { ...emptyProfile(), work: [{}, {}], education: [{}] } as unknown as Profile;
+    await a.ensureGroups(document, p);
+    expect([rows('.experiencesection'), rows('.educationsection')]).toEqual([2, 1]);
+    // A saved entry shows as a read-only card: that section is left as it is.
+    load('brassring');
+    document.querySelector('.educationsection')!.insertAdjacentHTML('beforeend', '<div class="widgetinner readOnly">Saved school</div>');
+    document.getElementById('addEdu')!.addEventListener('click', () => { throw new Error('pressed Add'); });
+    await a.ensureGroups(document, { ...p, work: [] });
+    expect(rows('.educationsection')).toBe(1);
+    // Additional Questions asks no name or email; it is a step of the apply form all the same. The job list is not.
+    document.body.innerHTML = '<form id="applyForm"><h1 id="ApplyPageHead">Additional Questions</h1>'
+      + '<label for="q">Are you a U.S. Citizen?</label><select id="q"><option>Choose...</option><option>Yes</option></select></form>';
+    expect(a.isFormPage(document)).toBe(true);
+    document.querySelector('#ApplyPageHead')!.remove();
+    expect(a.isFormPage(document)).toBe(false);
   });
   it('cornerstone: the resume upload ends once its own parse is done (the parse writes over the form)', async () => {
     load('cornerstone-questions');
