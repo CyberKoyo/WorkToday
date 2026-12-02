@@ -324,6 +324,20 @@ describe('runAutofill', () => {
     expect(r.attention).toEqual([]);
     expect(formatReport(r)).toBe('Filled 3 fields. Ticked 2 required consent boxes (blue): read what you are agreeing to. 0 already had values. 0 need your attention (highlighted). Review, then continue.');
   });
+  it('ticks a required one-choice radio (live BrassRing: "I confirm…" / "I agree"); an optional one stays the applicant\'s', async () => {
+    const base = deps();
+    const box = () => document.body.appendChild(document.createElement('div'));
+    const fields = [
+      { id: 'wf-0', label: 'I confirm that the information contained in my resume and the online responses I provided are accurate', kind: 'radio', required: true, options: ['I agree'], groupIndex: 0, container: box() },
+      { id: 'wf-1', label: 'Sign me up for job alerts', kind: 'radio', required: false, options: ['Yes'], groupIndex: 0, container: box() },
+    ];
+    const fill = vi.fn().mockResolvedValue('filled');
+    const answer = vi.fn().mockResolvedValue(new Map());
+    const r = await runAutofill({ ...base, extract: () => fields, fill, answer,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'workAuthorized']])), profile: { ...emptyProfile(), workAuthorized: 'yes', reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => [c[0].id, c[1]])).toEqual([['wf-0', 'I agree']]);
+    expect(r.accepted).toBe(1);
+  });
   it('reuses a written answer the applicant typed before instead of asking Gemini for a draft', async () => {
     const base = deps();
     document.body.innerHTML = '<div id="a"></div><div id="b"></div>';

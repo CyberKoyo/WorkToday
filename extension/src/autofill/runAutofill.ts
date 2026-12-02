@@ -193,11 +193,14 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     afterSponsor = key === 'requiresSponsorship';
     // A lone box the form will not go on without ("I agree to…", live Adobe: "…may keep me informed…") can only be
     // ticked. An optional one is a choice and stays the applicant's.
-    const mustAccept = !key && loneBox && f.required;
+    // BrassRing's "I confirm that the information… is accurate" is a required radio with one choice, "I agree" (live).
+    const loneChoice = f.kind === 'radio' && f.options?.length === 1 && !f.profileKey && !standardKey(f.label);
+    if (loneChoice) key = null;
+    const mustAccept = !key && (loneBox || loneChoice) && f.required;
     if (f.answer !== undefined) {
       result = await d.fill(f, f.answer, undefined, missed);
     } else if (mustAccept) {
-      result = await d.fill(f, true, undefined, missed);
+      result = await d.fill(f, loneChoice ? f.options![0]! : true, undefined, missed);
       if (result === 'filled') { report.accepted!++; flag(f, '#3b82f6'); }
     } else if (followUp) {
       result = await d.fill(f, otherAnswer!, undefined, missed);
