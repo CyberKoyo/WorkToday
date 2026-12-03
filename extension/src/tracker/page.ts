@@ -1,3 +1,4 @@
+import { browser } from 'wxt/browser';
 import { addApplication, addApplications, getApplications, saveApplications, today, updateApplication, type Application } from '@/src/tracker/store';
 import { readImport } from '@/src/tracker/importFile';
 import { daysAgo, FOLLOW_UP_DAYS, followUpDue, followUpOn, rates, STATUSES } from '@/src/popup/stats';
@@ -17,6 +18,9 @@ const button = (label: string, aria: string, onclick: () => void) => {
 
 let editing: string | null = null; // id of the row loaded into the form
 let editHook: (() => void) | undefined;
+// The log's status filters, kept between visits: show only one status, and/or hide one ('' for off).
+const FILTER = 'logFilter';
+type Filter = { only?: string; hide?: string };
 let selected = new Set<string>(); // ids ticked for Delete selected; only rows on screen, so a search never deletes hidden ones
 
 function syncSelection(shown: Application[]) {
@@ -32,14 +36,22 @@ async function render() {
   const all = (await getApplications()).sort((a, b) => b.date.localeCompare(a.date));
   // Every word typed must start a word of the row: "cme rejected" finds CME Group's rejections, not Acme's.
   const terms = input('search').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const kinds = [...new Set([...STATUSES, ...all.map((a) => a.status).filter(Boolean)])];
+  const f: Filter = (await browser.storage.local.get(FILTER))[FILTER] ?? {};
+  const only = kinds.includes(f.only ?? '') ? f.only : '', hide = kinds.includes(f.hide ?? '') ? f.hide : '';
+  for (const [id, off, v] of [['onlyStatus', 'All statuses', only], ['hideStatus', 'Hide none', hide]] as const) {
+    $(id).replaceChildren(...[[off, ''], ...kinds.map((k) => [k, k])].map(([t, value]) => Object.assign(document.createElement('option'), { textContent: t, value })));
+    $<HTMLSelectElement>(id).value = v ?? '';
+  }
   const apps = all.filter((a) => {
+    if ((only && a.status !== only) || (hide && a.status === hide)) return false;
     const words = FIELDS.map((f) => a[f] ?? '').join(' ').toLowerCase().split(/[^\p{L}\p{N}]+/u);
     return terms.every((t) => words.some((w) => w.startsWith(t)));
   });
   $('empty').hidden = all.length > 0;
   const r = rates(all);
   const due = new Set(followUpDue(all, new Date()));
-  $('count').textContent = terms.length ? `${apps.length} of ${all.length} match.`
+  $('count').textContent = terms.length || only || hide ? `${apps.length} of ${all.length} match.`
     : all.length ? `${all.length} applications. Heard back from ${r.response}%, interviewed at ${r.interview}%, offers from ${r.offer}%.${due.size ? ` ${due.size} to follow up on.` : ''}` : '';
   selected = new Set(apps.filter((a) => selected.has(a.id)).map((a) => a.id));
   input('selectAll').onchange = () => {
@@ -114,6 +126,11 @@ $('deleteSelected').onclick = async () => {
   await render();
 };
 input('search').oninput = () => { void render(); };
+for (const id of ['onlyStatus', 'hideStatus']) $(id).onchange = async () => {
+  const v = (s: string) => $<HTMLSelectElement>(s).value;
+  await browser.storage.local.set({ [FILTER]: { only: v('onlyStatus'), hide: v('hideStatus') } satisfies Filter });
+  await render();
+};
 
 input('import').onchange = async () => {
   const file = input('import').files?.[0];
