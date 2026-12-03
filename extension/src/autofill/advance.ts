@@ -24,10 +24,15 @@ export function nextButton(doc: Document): HTMLElement | null {
   return [...doc.querySelectorAll<HTMLElement>(BUTTON)].find((b) => shown(b) && !(b as HTMLButtonElement).disabled && isNext(b)) ?? null;
 }
 
+// Auto-fill has run on this page: only then is the applicant's Next a step of an application being filled. Before it, a
+// page's own "Continue" (a cookie notice, an interstitial) would start Auto-fill with no press of the banner.
+let filledHere = false;
+export const noteFilled = () => { filledHere = true; };
+
 /** The applicant's own press of Next: the step it lands on fills itself, as after Auto-fill's (never Submit: NEXT cannot match it). */
 export function watchManualNext(doc: Document): void {
   doc.addEventListener('click', (e) => {
-    if (!e.isTrusted) return; // a page script's click() is not the applicant
+    if (!e.isTrusted || !filledHere) return; // a page script's click() is not the applicant; nor is a press before any fill
     const b = (e.target as Element | null)?.closest?.<HTMLElement>(BUTTON);
     if (b && isNext(b)) void markAdvance();
   }, true);

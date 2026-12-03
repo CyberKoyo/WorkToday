@@ -10,7 +10,7 @@ import { clean } from '../ats/field';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
 import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
-import { advancePending, clearAdvance, complete, markAdvance, markAccountTried, nextButton, shown } from './advance';
+import { advancePending, clearAdvance, complete, markAdvance, markAccountTried, nextButton, noteFilled, shown } from './advance';
 import { setNativeValue, waitFor } from '../fill/dom';
 import { setDetails } from './banner';
 import { companyFromPage } from '../tracker/company';
@@ -125,6 +125,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     return n > 0 && held >= 8 ? true : null; // 8 polls of 50ms
   }, 4000);
   let report = await runAutofill(deps);
+  if (report.filled || report.skipped) noteFilled(); // the applicant's own Next now continues it (watchManualNext)
   // An answer can reveal a follow-up ("What is your Current Degree Program?" after "Yes", live RTX; State once Country
   // is picked, live Dayforce and Eightfold; ADP's next screening question): fill again for it, without another press.
   // Workday shows the follow-up a moment after the answer lands; Dayforce unlocks State after a lookup.
