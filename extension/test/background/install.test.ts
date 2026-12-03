@@ -33,9 +33,9 @@ describe('background', () => {
     expect(exec).not.toHaveBeenCalled();
     onCommand('autofill', { id: 7 });
     await vi.waitFor(() => expect(exec).toHaveBeenCalledTimes(2));
-    const calls = exec.mock.calls as unknown as Array<[{ target: unknown; func?: () => void; files?: string[] }]>;
+    const calls = exec.mock.calls as unknown as Array<[{ target: unknown; func?: (...a: unknown[]) => void; args?: unknown[]; files?: string[] }]>;
     expect(calls[0]![0].target).toEqual({ tabId: 7, allFrames: true });
-    calls[0]![0].func!();
+    calls[0]![0].func!(...(calls[0]![0].args ?? []));
     expect((globalThis as { __wfAutoFill?: boolean }).__wfAutoFill).toBe(true);
     delete (globalThis as { __wfAutoFill?: boolean }).__wfAutoFill;
     expect(calls[1]![0].files).toEqual(['/manual.js']);

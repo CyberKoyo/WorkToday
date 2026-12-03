@@ -2,7 +2,7 @@ import { clearResumeChoice } from '@/src/background/resumeChoice';
 import { handleMessage } from '@/src/background/handleMessage';
 import { ALL_SITES, type BgMessage } from '@/src/messages';
 import { CONTENT_MATCHES } from '@/src/ats/matches';
-import { injectManual } from '@/src/background/injectManual';
+import { flagged, injectManual } from '@/src/background/injectManual';
 import { getApplications } from '@/src/tracker/store';
 import { followUpDue } from '@/src/popup/stats';
 
@@ -33,10 +33,7 @@ export default defineBackground(() => {
   // The Auto-fill shortcut (activeTab, as the popup's button): the flag makes manual.js run the fill, not only offer it.
   browser.commands.onCommand.addListener((cmd, tab) => {
     if (cmd !== 'autofill' || tab?.id === undefined) return;
-    void injectManual(tab.id, async (target) => {
-      await browser.scripting.executeScript({ target, func: () => { (globalThis as { __wfAutoFill?: boolean }).__wfAutoFill = true; } });
-      return browser.scripting.executeScript({ target, files: ['/manual.js'] });
-    });
+    void injectManual(tab.id, flagged('__wfAutoFill'));
   });
   browser.tabs.onRemoved.addListener((tabId) => { void clearResumeChoice(tabId).catch(() => {}); });
   browser.runtime.onMessage.addListener((msg: BgMessage, sender, sendResponse) => {

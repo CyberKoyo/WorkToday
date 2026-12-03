@@ -4,7 +4,9 @@ export interface BannerOptions { needsSetup: boolean; onFill: () => Promise<stri
   /** Several stored resumes: their names, for the applicant to pick the one to upload; `resume`, the pick so far. */
   resumes?: string[]; resume?: string | null; onResume?: (name: string) => void
   /** Job boards: run the loop, reporting progress through `say` until `stopped()`; resolves to the closing line. */
-  onLoop?: (say: (s: string) => void, stopped: () => boolean) => Promise<string> }
+  onLoop?: (say: (s: string) => void, stopped: () => boolean) => Promise<string>
+  /** Start the loop now: pressed in the toolbar popup, outside the page. */
+  autoLoop?: boolean }
 
 // What the last Auto-fill saw and did on this page, for a bug report. Set by fillCurrentPage.
 let details = '';
@@ -31,6 +33,8 @@ const CSS = `
 // Loop jobs count a press only once the box has sat unchanged and visible for ARM_MS.
 export const ARM_MS = 500;
 const WAIT = 'Press again: this box only works once it has been on screen, uncovered, for a moment.';
+// Firefox cannot say whether the page draws over this box, so a decoy laid on top could take the applicant's click here.
+const OUTSIDE = 'This browser cannot tell whether the page is covering this box. Use the toolbar button (Auto-fill or Loop jobs) or Alt+Shift+J.';
 const HIDES = /opacity\(|blur\(|(brightness|contrast)\(0(\.\d+)?\)/; // invert() (dark-mode add-ons) still shows the box
 
 function faded(host: HTMLElement): boolean {
@@ -45,24 +49,28 @@ function faded(host: HTMLElement): boolean {
 }
 
 function pressGuard(host: HTMLElement, box: Element) {
-  let armed = false, onScreen = true, timer: ReturnType<typeof setTimeout> | undefined;
+  let armed = false, onScreen = true, reports = false, timer: ReturnType<typeof setTimeout> | undefined;
   const arm = () => { armed = false; clearTimeout(timer); timer = setTimeout(() => { armed = onScreen; }, ARM_MS); };
   const watch = new MutationObserver(arm);
   watch.observe(host, { attributes: true });
-  // Chrome only (IntersectionObserver v2): whether the box is really seen, uncovered and unfaded. Firefox reports nothing.
+  // Chrome only (IntersectionObserver v2): whether the box is really seen, uncovered and unfaded. Firefox reports nothing,
+  // and then no press in the page counts.
   let seen: IntersectionObserver | undefined;
   try {
     seen = new IntersectionObserver((entries) => {
       const v = (entries.at(-1) as IntersectionObserverEntry & { isVisible?: boolean }).isVisible;
-      if (v === undefined || v === onScreen) return;
+      if (v === undefined) return;
+      reports = true;
+      if (v === onScreen) return;
       onScreen = v;
       if (v) arm(); else armed = false;
     }, { threshold: [1], trackVisibility: true, delay: 100 } as IntersectionObserverInit);
     seen.observe(box);
-  } catch { /* no IntersectionObserver: the delay and the fade check still apply */ }
+  } catch { /* no IntersectionObserver: nothing reports, so no press counts */ }
   arm();
   return {
     ok(say: (s: string) => void): boolean {
+      if (armed && !reports) { say(OUTSIDE); return false; }
       if (armed && !faded(host)) return true;
       say(WAIT);
       arm();
@@ -139,15 +147,18 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
   const loop = shadow.querySelector<HTMLButtonElement>('.loop')!;
   let looping = false;
   loop.hidden = opts.needsSetup || !opts.onLoop;
-  loop.onclick = async () => {
-    if (looping) { looping = false; msg.textContent = 'Stopping after this job…'; return; }
-    if (!guard.ok(say)) return;
+  const startLoop = async () => {
     looping = true;
     loop.textContent = 'Stop';
     try { msg.textContent = await opts.onLoop!((s) => { msg.textContent = s; }, () => !looping); }
     catch (e) { msg.textContent = e instanceof Error ? e.message : 'Loop failed.'; }
     finally { looping = false; loop.textContent = 'Loop jobs'; }
   };
+  loop.onclick = async () => {
+    if (looping) { looping = false; msg.textContent = 'Stopping after this job…'; return; }
+    if (guard.ok(say)) await startLoop();
+  };
+  if (opts.autoLoop && !loop.hidden) void startLoop(); // pressed in the toolbar popup: no press in the page to guard
   const remove = () => { looping = false; guard.stop(); host.remove(); }; // a banner that is gone cannot be told to stop, so it stops
   shadow.querySelector<HTMLButtonElement>('.close')!.onclick = () => { remove(); opts.onDismiss(); };
   // An iframe sized to its content has no visible bottom edge; put the banner where the form starts.

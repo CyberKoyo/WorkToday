@@ -47,7 +47,9 @@ You need Node.js and a Gemini API key. No server setup is required.
    are read off the resume too, and you can add ones it does not list; Gemini uses them for answers and essay drafts) (work authorization, sponsorship and EEO answers are never inferred — enter them
    yourself), and save. Optional, under Settings: an **Account password** for the accounts Workday asks you to create.
 5. On a supported application, press **Auto-fill** in the banner. On any other site, click the extension's toolbar button
-   and press **Auto-fill this page** to bring up the banner first. When it fills every field on a step with nothing left for you, it presses Next and fills the
+   and press **Auto-fill this page**, which fills the page at once. In Firefox, use the toolbar button (or **Alt+Shift+J**)
+   rather than the banner's button: Firefox cannot tell the extension whether the page is drawing something over the
+   banner, so a press inside the page does not count there. When it fills every field on a step with nothing left for you, it presses Next and fills the
    following step too. It stops at any step with a highlighted field, and before the final submit. Gemini's answers (blue)
    count as filled, so check them on the site's review page before you submit. **Alt+Shift+J** runs Auto-fill on the
    page you are on, any site, with no clicks (change it at `chrome://extensions/shortcuts`, or in Firefox under
@@ -69,7 +71,8 @@ Work down a whole list of jobs from a job board (jobright.ai, or any board whose
    presses the board's Apply buttons for you, and browsers block tabs opened without a real click.
 3. Optional, dashboard → Settings → **Job loop**: a sign-in email and password for applications that want an account first,
    and **Submit applications for me**.
-4. On the board, click the toolbar button, press **Auto-fill this page**, then **Loop jobs**. Each job opens in its own tab and is stepped there: sign in
+4. On the board, click the toolbar button and press **Loop jobs from this board** (in Chrome, the banner's **Loop jobs**
+   works too). Each job opens in its own tab and is stepped there: sign in
    if asked, press the posting's Apply button if the form is one click away, Auto-fill each step. When a board shows the
    application inside its own page instead of a new tab, it is filled there. Then the loop returns to the board for the next
    job, scrolling the list for more when it runs out. **Stop** ends it after the job it is on; so does closing the banner or

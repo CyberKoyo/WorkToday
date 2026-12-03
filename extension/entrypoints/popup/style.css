@@ -90,3 +90,6 @@ summary { cursor: pointer; font-size: 12px; font-weight: 500; }
 form .row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
 .inline { display: flex; gap: 8px; margin: 10px 0 0; }
 .primary.small { width: auto; padding: 6px 16px; }
+.secondary { width: 100%; margin-top: 6px; padding: 7px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.secondary:hover { background: var(--muted); }
+.secondary:disabled { opacity: .6; cursor: default; }
