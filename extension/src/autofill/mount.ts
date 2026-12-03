@@ -3,6 +3,7 @@ import { getAccountRefused, getApplications, getLoopSettings, getProfile, getRes
 import { resumeChoice, setResumeChoice } from './resumeChoice';
 import { askSecret } from './secret';
 import type { AtsAdapter } from '../ats/types';
+import { atsAt } from '../ats/matches';
 import { showBanner } from './banner';
 import { startWatcher } from './watcher';
 import { fillCurrentPage } from './fillCurrentPage';
@@ -97,7 +98,10 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   const loopStep = async (clickApply: boolean) =>
     // The loop's password comes from the background, and only when a supported site shows a password box to type it in.
     step({ adapter, settings: { ...(await getLoopSettings()), password: adapter.id !== 'generic' && document.querySelector('input[type="password"]') ? await askSecret('loop') : '' }, fill: loopFill, top, clickApply, inPage: looping, asksIdentity: () => asksIdentity(document),
-      signInHere: adapter.id !== 'generic', foreign: adapter.id === 'generic' && !top && crossOrigin() });
+      signInHere: adapter.id !== 'generic',
+      // Where the frame comes from, not which reader it got: Oracle's is picked by path on any host, so an ad framed at
+      // an Oracle-looking path is still not the application. A cross-origin frame is the loop's only at a supported ATS.
+      foreign: !top && crossOrigin() && !atsAt(location.href) });
   return { show: (auto?: boolean) => show(auto), loopStep };
 }
 

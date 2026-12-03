@@ -85,6 +85,15 @@ describe('toolbar button', () => {
       for (const id of ['__wfAutoFill', '__wfMounted']) delete (proto as Record<string, unknown>)[id];
     }
   });
+  it('the job loop leaves a third-party frame at an Oracle-looking path alone (audit run-2 #9)', async () => {
+    (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL('https://ads.attacker.example/hcmUI/CandidateExperience/en/sites/x/job/1/apply/section/1');
+    vi.spyOn(window, 'top', 'get').mockReturnValue({ get location(): Location { throw new DOMException('cross-origin'); } } as unknown as Window);
+    document.body.innerHTML = FORM;
+    const { oracle } = await import('../../src/oracle/adapter');
+    const m = mountBanner(oracle);
+    await expect(m.loopStep(false)).resolves.toBeNull();
+    expect(document.querySelector<HTMLInputElement>('#fn')!.value).toBe('');
+  });
   it('brings back a dismissed banner on a supported site instead of adding a generic one', async () => {
     document.body.innerHTML = FORM;
     const site: AtsAdapter = {
