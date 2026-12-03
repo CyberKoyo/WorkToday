@@ -37,7 +37,8 @@ const KEY = '__wfMounted';
 // Reading another origin's location throws, from a content script too.
 const crossOrigin = () => { try { return window.top!.location.origin !== location.origin; } catch { return true; } };
 const holder = globalThis as { [KEY]?: Mounted };
-export const mounted = (): Mounted | undefined => holder[KEY];
+// Own property only: in Chrome a page element with this id shows up here too (see manual.ts).
+export const mounted = (): Mounted | undefined => (Object.hasOwn(holder, KEY) ? holder[KEY] : undefined);
 
 function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   let banner: { remove(): void } | null = null;

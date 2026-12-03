@@ -65,6 +65,26 @@ describe('toolbar button', () => {
     await vi.waitFor(() => expect(msg()).toBe('Found nothing to fill on this page.'), 6000);
   }, 10000);
 
+  it('a page element named __wfAutoFill or __wfMounted is not our flag (Chrome named properties; audit run-2 #7)', async () => {
+    document.body.innerHTML = `${FORM}<div id="__wfAutoFill" hidden></div><div id="__wfMounted" hidden></div>`;
+    // Chrome's isolated world: element ids show on the global through its prototype, and delete cannot remove them.
+    const proto = Object.getPrototypeOf(globalThis) as object;
+    // Assigning one, as mount.ts does, makes an own property in front of it, as in Chrome.
+    for (const id of ['__wfAutoFill', '__wfMounted']) {
+      Object.defineProperty(proto, id, { get: () => document.getElementById(id), configurable: true,
+        set(v) { Object.defineProperty(globalThis, id, { value: v, writable: true, configurable: true }); } });
+    }
+    try {
+      expect(mounted()).toBeUndefined();
+      startManual();
+      await vi.waitFor(() => expect(banners()).toHaveLength(1));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(msg()).toBe('Fill this page from your profile?');
+      expect(document.querySelector<HTMLInputElement>('#fn')!.value).toBe('');
+    } finally {
+      for (const id of ['__wfAutoFill', '__wfMounted']) delete (proto as Record<string, unknown>)[id];
+    }
+  });
   it('brings back a dismissed banner on a supported site instead of adding a generic one', async () => {
     document.body.innerHTML = FORM;
     const site: AtsAdapter = {

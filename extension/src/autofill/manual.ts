@@ -8,7 +8,9 @@ const AUTO = '__wfAutoFill';
 /** Toolbar button: offer Auto-fill on this page, whatever the site. The shortcut also runs it. */
 export function startManual(): void {
   const holder = globalThis as { [AUTO]?: boolean };
-  const auto = !!holder[AUTO];
+  // Chrome shows page elements on the isolated world's global (id="__wfAutoFill" is a named property, on the prototype):
+  // only our own `true` counts.
+  const auto = Object.hasOwn(holder, AUTO) && holder[AUTO] === true;
   delete holder[AUTO]; // one press, one fill: a later toolbar click only offers it
   const known = mounted(); // a supported site, or the button pressed before
   const adapter = known?.adapter ?? unlistedAdapter();
