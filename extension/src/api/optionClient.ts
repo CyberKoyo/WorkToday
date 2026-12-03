@@ -9,9 +9,13 @@ const clip = (s: string, n: number) => s.slice(0, n);
 /** One option index (or null) per meaning; all null when the server cannot be asked. */
 export async function matchMeanings(label: string, options: string[], meanings: string[],
   opts: { fetchImpl?: typeof fetch; apiBase?: string } = {}): Promise<Array<number | null>> {
-  const key = [label, ...options, '|', ...meanings].join('\u0001');
+  // A structured key: page text joined by a separator could split another list's label and options to share its entry.
+  const key = JSON.stringify([label, options, meanings]);
   const cache = await getOptionCache();
-  if (cache[key]) return cache[key]!;
+  const hit = cache[key];
+  // Checked on read too: an entry restored from a backup was never checked against this list.
+  if (Array.isArray(hit) && hit.length === meanings.length
+    && hit.every((i) => i === null || (Number.isInteger(i) && i >= 0 && i < options.length))) return hit;
   const none = meanings.map(() => null);
   if (options.length > 60) return none; // a lookup list (countries, schools), not a fixed set of answers
   const apiBase = opts.apiBase ?? (import.meta.env.WXT_API_BASE || DEFAULT_API_BASE);
