@@ -78,6 +78,23 @@ describe('remembered answers', () => {
     expect(readAnswer(field({ kind: 'select', container: el('d') }))).toBe('Mobile');
     expect(readAnswer(field({ kind: 'select', container: el('e') }))).toBeNull();
   });
+  it("saves what the applicant typed, not a hidden chip the page's script slips in after (audit run-2 #2)", () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="a"><textarea></textarea></div><div id="b"><input type="text"></div>';
+    const a = field({ kind: 'textarea', label: 'Additional information', container: document.getElementById('a')! });
+    const b = field({ label: 'Years of experience', container: document.getElementById('b')! });
+    const save = vi.fn();
+    rememberAnswers([a, b], save);
+    for (const [f, v] of [[a, 'what the applicant typed'], [b, '4']] as const) {
+      const box = f.container.querySelector<HTMLInputElement>('textarea,input')!;
+      box.value = v;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      f.container.insertAdjacentHTML('beforeend', '<div data-automation-id="selectedItem" style="display:none">PLANTED</div>');
+    }
+    vi.advanceTimersByTime(600);
+    expect(save.mock.calls).toEqual([[answerKey(a), 'what the applicant typed'], [answerKey(b), '4']]);
+    vi.useRealTimers();
+  });
   it('saves what the applicant settles on, once per field, and never personal answers', () => {
     vi.useFakeTimers();
     document.body.innerHTML = '<div id="a"><input type="text"></div><div id="b"><input type="text"></div>';
