@@ -4,12 +4,15 @@ import { MONTH_NAMES, today } from '../fill/dateParts';
 import { comboboxValue, fillCombobox } from '../generic/combobox';
 import { matchOption, norm } from '../fill/matchOption';
 import { clean } from '../ats/field';
+import { seen } from '../generic/extract';
 import { OR } from './selectors';
 
 const MAX_ENTRIES = 10;
 
 type Editor = HTMLElement;
-const named = <T extends HTMLElement>(ed: Editor, name: string) => [...ed.querySelectorAll<T>(`[name="${name}"]`)];
+// Only boxes the applicant can see: Oracle is picked by path on any host, and a page could hide editors that would take
+// the whole work and education history.
+const named = <T extends HTMLElement>(ed: Editor, name: string) => [...ed.querySelectorAll<T>(`[name="${name}"]`)].filter(seen);
 
 function setText(ed: Editor, name: string, value: string) {
   const el = named<HTMLInputElement | HTMLTextAreaElement>(ed, name)[0];
@@ -42,7 +45,7 @@ async function fillWork(ed: Editor, w: WorkEntry, country: string, timeoutMs: nu
   setText(ed, 'jobTitle', w.title);
   await setDate(ed, 'startDate', w.startDate, timeoutMs);
   const current = ed.querySelector<HTMLInputElement>(OR.currentJob);
-  if (w.current && current && !current.checked) current.click();
+  if (w.current && current && seen(current) && !current.checked) current.click();
   if (!w.current) await setDate(ed, 'endDate', w.endDate, timeoutMs);
   setText(ed, 'employerCity', w.location.split(',')[0]!.trim());
   await setCombo(ed, 'countryCode', country, timeoutMs); // the applicant's own (live Tenet: Employer Country)
@@ -64,7 +67,7 @@ async function fillEdu(ed: Editor, e: EduEntry, country: string, timeoutMs: numb
   setText(ed, 'gpa', e.gpa);
   // Some sites ask the degree as a row of buttons, and will not save without one (live Tenet: "Bachelor's Degree
   // (±16 years)"). Last, just before Save: picking the country redraws the editor and dropped an earlier pick.
-  const pills = [...ed.querySelectorAll<HTMLElement>(OR.pill)];
+  const pills = [...ed.querySelectorAll<HTMLElement>(OR.pill)].filter(seen);
   const i = e.degree && !pills.some((p) => p.matches(OR.pillSelected)) ? matchOption(e.degree, pills.map((p) => clean(p.textContent))) : -1;
   if (i !== -1 && safeClick(pills[i]!)) await waitFor(() => (ed.querySelector(OR.pillSelected) ? true : null), timeoutMs);
 }
@@ -76,7 +79,7 @@ async function fillEdu(ed: Editor, e: EduEntry, country: string, timeoutMs: numb
  */
 export async function addTimelineEntries(doc: Document, profile: Profile, timeoutMs = 3000): Promise<void> {
   const block = doc.querySelector<HTMLElement>(OR.timeline);
-  if (!block) return;
+  if (!block || !seen(block)) return;
   const kinds = [
     { add: OR.addExperience, tiles: OR.experienceTile, entries: profile.work, fill: (ed: Editor, i: number) => fillWork(ed, profile.work[i]!, profile.country, timeoutMs) },
     { add: OR.addEducation, tiles: OR.educationTile, entries: profile.education, fill: (ed: Editor, i: number) => fillEdu(ed, profile.education[i]!, profile.country, timeoutMs) },
@@ -85,7 +88,7 @@ export async function addTimelineEntries(doc: Document, profile: Profile, timeou
     const count = () => block.querySelectorAll(k.tiles).length;
     for (let i = count(); i < Math.min(k.entries.length, MAX_ENTRIES); i++) {
       const add = block.querySelector<HTMLElement>(k.add);
-      if (!add || block.querySelector(OR.editorSave) || !safeClick(add)) return;
+      if (!add || !seen(add) || block.querySelector(OR.editorSave) || !safeClick(add)) return;
       const save = await waitFor(() => block.querySelector<HTMLButtonElement>(OR.editorSave), timeoutMs);
       if (!save) return;
       await k.fill(block, i);
@@ -107,14 +110,14 @@ async function addTiles<T>(doc: Document, label: RegExp, entries: T[], names: (e
   fill: (ed: Editor, e: T, saved: string) => Promise<boolean>, timeoutMs: number) {
   const first = [...doc.querySelectorAll<HTMLElement>(OR.profileItemsAdd)].find((b) => label.test(b.textContent ?? ''));
   const block = first?.closest<HTMLElement>(OR.profileItems);
-  if (!block) return;
+  if (!block || !seen(block)) return;
   const closed = () => (!block.querySelector(OR.editorSave) ? true : null);
   for (const e of entries.slice(0, MAX_ENTRIES)) {
     const saved = norm(block.textContent ?? ''); // the tiles' text, read while no editor is open
     const keys = names(e).map(norm).filter(Boolean);
     if (!keys.length || keys.every((k) => saved.includes(k))) continue;
     const add = block.querySelector<HTMLElement>(OR.profileItemsAdd);
-    if (!add || block.querySelector(OR.editorSave) || !safeClick(add)) return;
+    if (!add || !seen(add) || block.querySelector(OR.editorSave) || !safeClick(add)) return;
     const save = await waitFor(() => block.querySelector<HTMLButtonElement>(OR.editorSave), timeoutMs);
     if (!save) return;
     if (!(await fill(block, e, saved))) {

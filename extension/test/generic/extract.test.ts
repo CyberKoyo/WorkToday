@@ -46,6 +46,13 @@ describe('extractGeneric', () => {
       <div style="overflow:hidden;height:40px"><label for=v2>Email*</label><input id=v2></div></form>`;
     expect(discoverFields(document.getElementById('apply')!).map((d) => d.label)).toEqual(['First Name', 'Email']);
   });
+  it('leaves out near-transparent fields, and a box cut away beside its own visible label (audit run-2 #1)', () => {
+    document.body.innerHTML = `<form id=apply><div><label for=v1>First name</label><input id=v1></div>
+      <div style="opacity:0.01"><label for=h1>Phone</label><input id=h1></div>
+      <div><label for=v2>Email</label><input id=v2><label for=h2>Street Address</label><input id=h2 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
+        <label for=h3>City</label><input id=h3 style="transform:scale(0)"></div></form>`;
+    expect(discoverFields(document.getElementById('apply')!).map((d) => d.label)).toEqual(['First name', 'Email']);
+  });
   it('finds labelled controls, kinds, sections, groups', () => {
     document.body.innerHTML = FORM;
     const f = extractGeneric(document.getElementById('f')!);
