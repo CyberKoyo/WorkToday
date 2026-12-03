@@ -29,6 +29,23 @@ describe('Applications log page', () => {
     search.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(titles()).toEqual(['Data Analyst', 'Cyber Defense Intern', 'SOC Analyst Intern']));
   });
+  it('shows only one status or hides one, and keeps the choice for the next visit', async () => {
+    const pick = (id: string, value: string) => {
+      const sel = document.querySelector<HTMLSelectElement>(`#${id}`)!;
+      sel.value = value;
+      sel.dispatchEvent(new Event('change'));
+    };
+    pick('onlyStatus', 'Rejected');
+    await vi.waitFor(() => expect(titles()).toEqual(['Data Analyst', 'SOC Analyst Intern']));
+    expect(document.querySelector('#count')!.textContent).toBe('2 of 3 match.');
+    pick('onlyStatus', '');
+    pick('hideStatus', 'Rejected');
+    await vi.waitFor(() => expect(titles()).toEqual(['Cyber Defense Intern']));
+    vi.resetModules();
+    await import('../../entrypoints/tracker/main');
+    await vi.waitFor(() => expect(document.querySelector<HTMLSelectElement>('#hideStatus')!.value).toBe('Rejected'));
+    expect(titles()).toEqual(['Cyber Defense Intern']);
+  });
   it('deletes the ticked rows on screen, never one a search hides', async () => {
     vi.stubGlobal('confirm', () => true);
     const del = document.querySelector<HTMLButtonElement>('#deleteSelected')!;
