@@ -7,13 +7,12 @@ import { setNativeValue, TEXT_INPUT } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
 import { today } from '../fill/dateParts';
 import { answerKey, answerable, essay, readAnswer, rememberable } from '../answers/remembered';
+// Every adapter's fields pass the same gate as generic discovery: clipped, squashed, faded or disabled boxes get nothing.
+import { seen } from '../generic/extract';
 
 /** `reloading`: the resume went up first and the page is about to reload with the ATS's parse of it.
  * `recalled`: filled from answers the applicant gave before. `answered`: answered for the applicant by Gemini or a built-in default, highlighted for checking. */
 
-// The container, not the control: sites hide styled radios and file inputs behind a visible label or drop zone.
-// shortcut: style-hidden only, not off-screen (generic discovery checks that too); add a box check once tried on live ATS pages.
-const seen = (c: HTMLElement) => !c.closest('[inert]') && (!c.checkVisibility || c.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
 
 /** The fields a pass can fill, by kind, section, label and row: one that appears after an answer (State after Country),
  * unlocks (disabled until then), turns from a text box into a list, or is shown (ADP's follow-ups) is a new entry. */

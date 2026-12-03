@@ -3,6 +3,7 @@ import { TEXT_INPUT, placeholderOption } from '../fill/dom';
 import { norm } from '../fill/matchOption';
 import { comboboxValue } from '../generic/combobox';
 import { nativeSelect } from '../generic/fill';
+import { rendered } from '../generic/extract';
 import type { ProfileValue } from '../profile/profile';
 import { SEL } from '../workday/selectors';
 
@@ -38,11 +39,16 @@ const checked = (el: HTMLElement) => (el instanceof HTMLInputElement ? el.checke
 export function readAnswer(f: ExtractedField): ProfileValue | null {
   const c = f.container;
   // Workday shows a prompt's choice as a chip (its text box stays empty) and a dropdown's as the button text (live RTX).
-  const chip = c.querySelector(SEL.multiSelectChip);
-  if (chip) return clean(chip.textContent) || null;
-  // Only a button that shows text: another site's empty dropdown toggle says nothing about the answer.
-  const shown = clean(c.querySelector(SEL.dropdownButton)?.textContent);
-  if (shown) return shown === SEL.dropdownPlaceholder ? null : shown;
+  // Only for those kinds, and only one the applicant can see: a page's script could slip a hidden chip into the
+  // question after the applicant types, and it would be saved and replayed on other employers' forms.
+  if (f.kind === 'select' || f.kind === 'text') {
+    const chip = c.querySelector<HTMLElement>(SEL.multiSelectChip);
+    if (chip && rendered(chip)) return clean(chip.textContent) || null;
+    // Only a button that shows text: another site's empty dropdown toggle says nothing about the answer.
+    const btn = c.querySelector<HTMLElement>(SEL.dropdownButton);
+    const shown = btn && rendered(btn) ? clean(btn.textContent) : '';
+    if (shown) return shown === SEL.dropdownPlaceholder ? null : shown;
+  }
   switch (f.kind) {
     case 'text':
     case 'date': {

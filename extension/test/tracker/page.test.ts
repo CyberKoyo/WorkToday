@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 
 const html = readFileSync('entrypoints/tracker/index.html', 'utf8');
-const titles = () => [...document.querySelectorAll('#rows tr')].map((tr) => tr.firstElementChild!.textContent);
+const titles = () => [...document.querySelectorAll('#rows tr')].map((tr) => (tr as HTMLTableRowElement).cells[1]!.textContent);
 
 beforeEach(async () => {
   fakeBrowser.reset();
@@ -28,6 +28,26 @@ describe('Applications log page', () => {
     search.value = '';
     search.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(titles()).toEqual(['Data Analyst', 'Cyber Defense Intern', 'SOC Analyst Intern']));
+  });
+  it('deletes the ticked rows on screen, never one a search hides', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const del = document.querySelector<HTMLButtonElement>('#deleteSelected')!;
+    expect(del.disabled).toBe(true);
+    const all = document.querySelector<HTMLInputElement>('#selectAll')!;
+    all.click(); // ticks all three
+    const search = document.querySelector<HTMLInputElement>('#search')!;
+    search.value = 'cme';
+    search.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(del.textContent).toBe('Delete selected (2)'));
+    document.querySelector<HTMLInputElement>('#rows input[type="checkbox"]')!.click(); // untick Cyber Defense Intern
+    expect(del.textContent).toBe('Delete selected (1)');
+    expect(all.indeterminate).toBe(true);
+    del.click();
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(titles()).toEqual(['Data Analyst', 'Cyber Defense Intern']));
+    expect(del.disabled).toBe(true);
+    vi.unstubAllGlobals();
   });
   it("opens the row the dashboard's Edit names in the form", async () => {
     vi.stubGlobal('location', { search: '?edit=3' });

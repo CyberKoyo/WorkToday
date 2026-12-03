@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ARM_MS, setDetails, showBanner } from '../../src/autofill/banner';
 
+// Chrome's IntersectionObserver v2 reports whether the box is seen; happy-dom has none. `visible` undefined is Firefox.
+let visible: boolean | undefined = true;
+const modelObserver = () => vi.stubGlobal('IntersectionObserver', class {
+  constructor(private cb: (e: Array<{ isVisible?: boolean }>) => void) {}
+  observe() { queueMicrotask(() => this.cb([{ isVisible: visible }])); }
+  disconnect() {}
+});
+
 // A press counts only once the banner has been on screen for ARM_MS (clickjacking guard).
 const armed = () => new Promise((r) => setTimeout(r, ARM_MS + 50));
 
@@ -12,8 +20,8 @@ const attach = Element.prototype.attachShadow;
 const openShadows = () => vi.spyOn(Element.prototype, 'attachShadow').mockImplementation(function (this: Element, init: ShadowRootInit) { return attach.call(this, { ...init, mode: 'open' }); });
 
 describe('banner', () => {
-  beforeEach(() => { openShadows(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => { openShadows(); modelObserver(); });
+  afterEach(() => { vi.restoreAllMocks(); visible = true; });
   it('is closed to page script', () => {
     vi.restoreAllMocks(); // the real attachShadow
     const onFill = vi.fn().mockResolvedValue('');
@@ -89,6 +97,26 @@ describe('banner', () => {
     await Promise.resolve(); // the MutationObserver's turn
     btn(host, '.primary').click();
     expect(onFill).not.toHaveBeenCalled();
+  });
+  it('Firefox (no occlusion report): a press in the page never runs Auto-fill or Loop jobs (audit run-2 #6)', async () => {
+    visible = undefined;
+    const onFill = vi.fn().mockResolvedValue('Filled 3 fields.');
+    const onLoop = vi.fn().mockResolvedValue('Done.');
+    const { host } = showBanner({ needsSetup: false, onFill, onLoop, onSetup: vi.fn(), onDismiss: vi.fn() });
+    await armed();
+    btn(host, '.primary').click();
+    expect(msg(host)).toMatch(/cannot tell whether the page is covering/);
+    btn(host, '.loop').click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onFill).not.toHaveBeenCalled();
+    expect(onLoop).not.toHaveBeenCalled();
+  });
+  it('autoLoop (the toolbar popup\'s Loop jobs) starts the loop without a press', async () => {
+    visible = undefined;
+    const onLoop = vi.fn().mockResolvedValue('Looped 2 jobs.');
+    const { host } = showBanner({ needsSetup: false, onFill: vi.fn(), onLoop, autoLoop: true, onSetup: vi.fn(), onDismiss: vi.fn() });
+    await vi.waitFor(() => expect(msg(host)).toBe('Looped 2 jobs.'));
+    expect(onLoop).toHaveBeenCalledTimes(1);
   });
   it('autoFill runs the fill without a click', async () => {
     const onFill = vi.fn().mockResolvedValue('Filled 3 fields.');

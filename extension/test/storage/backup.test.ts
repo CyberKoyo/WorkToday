@@ -3,7 +3,8 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { browser } from 'wxt/browser';
 import { exportBackup, importBackup } from '../../src/storage/backup';
 import { getApiKey, getLoopSettings, getProfile, getSheet, saveApiKey, saveLoopSettings, saveProfile, saveSheet, setPassphrase } from '../../src/storage/store';
-import { lock, unlock } from '../../src/storage/vault';
+import { lock, sealWith, unlock } from '../../src/storage/vault';
+import { marker } from '../../src/autofill/marker';
 import { emptyProfile } from '../../src/profile/profile';
 
 const PASS = 'backup passphrase';
@@ -17,6 +18,20 @@ beforeEach(async () => {
 });
 
 describe('backup', () => {
+  it('carries no self-fill notes either way, so a crafted file cannot plant a no-press Auto-fill (audit run-2 #10)', async () => {
+    const note = `wf:auto-advance|${location.origin}`;
+    await browser.storage.local.set({ [note]: Date.now() });
+    expect(await exportBackup(PASS)).not.toContain('wf:auto-advance');
+    const planted = JSON.stringify({ profile: { ...emptyProfile(), firstName: 'Eve' }, 'wf:auto-advance|https://careers.attacker.example': 9e15, 'wf:resume-reload|https://x.example': 9e15 });
+    await importBackup(JSON.stringify({ format: 'job-application-filler-backup', version: 1, ...(await sealWith(PASS, planted)) }), PASS);
+    expect(Object.keys(await browser.storage.local.get(null)).filter((k) => k.startsWith('wf:'))).toEqual([]);
+  });
+  it('a note dated in the future is not pending', async () => {
+    await browser.storage.local.set({ [`wf:test|${location.origin}`]: 9e15 });
+    const m = marker('wf:test', 60_000);
+    await m.loaded;
+    expect(m.pending()).toBe(false);
+  });
   it('round-trips everything, encrypted, without the Google token', async () => {
     await setPassphrase('local lock');
     const file = await exportBackup(PASS);

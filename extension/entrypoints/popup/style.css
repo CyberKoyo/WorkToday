@@ -68,22 +68,28 @@ footer svg { width: 14px; height: 14px; }
 
 /* The applications log (src/tracker/page.ts fills it). */
 input, select { font: inherit; font-size: 12px; color: var(--foreground); background: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
-.log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; }
-.log-head h3 { margin: 0; }
+.log-head { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; }
+.log-head h3 { margin: 0 auto 0 0; }
 #search { width: 260px; }
 #count, #empty, #msg { text-align: left; }
 .scroll { overflow-x: auto; }
 table.log { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.log:has(tbody:empty) { display: none; }
 table.log th { text-align: left; font-weight: 500; font-size: 11px; color: var(--muted-foreground); padding: 6px; border-bottom: 1px solid var(--border); }
-table.log td { padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
-table.log td:first-child { min-width: 12em; }
-table.log td:nth-child(3), table.log td:nth-child(4), table.log td:nth-child(7), table.log td:last-child { white-space: nowrap; overflow-wrap: normal; }
+table.log td { padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: normal; } /* wrap only between words */
+/* Columns: tick box, Title, Company, Date, Salary, Location, Status, Follow up, Edit. Only Title, Company and Location wrap. */
+table.log td:nth-child(2) { min-width: 12em; }
+table.log td:is(:nth-child(1), :nth-child(4), :nth-child(5), :nth-child(7), :nth-child(8), :last-child) { white-space: nowrap; overflow-wrap: normal; }
+table.log input[type="checkbox"] { accent-color: var(--primary); margin: 0; }
 table.log a { color: var(--primary); text-decoration: none; }
-table.log button, .inline button:not(.primary) { padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; }
-table.log button:hover { background: var(--muted); }
+table.log button, .inline button:not(.primary), #deleteSelected { padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; }
+table.log button:hover, #deleteSelected:hover:enabled { background: var(--muted); }
+#deleteSelected:disabled { opacity: .5; cursor: default; }
 details { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
 summary { cursor: pointer; font-size: 12px; font-weight: 500; }
 form .row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
 .inline { display: flex; gap: 8px; margin: 10px 0 0; }
 .primary.small { width: auto; padding: 6px 16px; }
+.secondary { width: 100%; margin-top: 6px; padding: 7px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.secondary:hover { background: var(--muted); }
+.secondary:disabled { opacity: .6; cursor: default; }

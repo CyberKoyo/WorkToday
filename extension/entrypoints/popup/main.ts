@@ -3,7 +3,7 @@ import { getApplications, updateApplication } from '@/src/tracker/store';
 import { mountTracker } from '@/src/tracker/page';
 import { getProfile, profileNames, switchProfile } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
-import { injectManual } from '@/src/background/injectManual';
+import { flagged, injectManual } from '@/src/background/injectManual';
 import { countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, rates, statusCounts } from '@/src/popup/stats';
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -48,10 +48,19 @@ async function init() {
 
   const fill = $('fill') as HTMLButtonElement;
   fill.disabled = tab?.id === undefined;
+  // Pressed here, outside the page, so the fill (or the loop) starts at once: a press inside the page could be a decoy's,
+  // and Firefox cannot tell (autofill/banner.ts).
   fill.onclick = async () => {
     fill.disabled = true;
-    $('fill-text').textContent = 'Opening Auto-fill…';
-    await injectManual(tab!.id!); // the banner it shows on the page runs Auto-fill and Loop jobs, as the toolbar button did
+    $('fill-text').textContent = 'Filling…';
+    await injectManual(tab!.id!, flagged('__wfAutoFill'));
+    window.close();
+  };
+  const loop = $('loop') as HTMLButtonElement;
+  loop.disabled = tab?.id === undefined;
+  loop.onclick = async () => {
+    loop.disabled = true;
+    await injectManual(tab!.id!, flagged('__wfLoop')); // the board's banner shows the loop's progress and its Stop
     window.close();
   };
 

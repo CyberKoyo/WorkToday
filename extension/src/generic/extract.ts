@@ -197,7 +197,7 @@ export function wrapperField(w: HTMLElement, rawLabel: string, optionText: (el: 
 
 // The applicant must be able to see a field for it to be filled: hidden fields would take profile data, EEO answers
 // and the resume unseen. The container is tested, not the control: sites hide styled radios and file inputs behind a label.
-const rendered = (c: HTMLElement): boolean => {
+export const rendered = (c: HTMLElement): boolean => {
   if (c.checkVisibility && !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   if (clippedAway(c)) return false;
   const r = c.getBoundingClientRect(); // page coordinates, so a field scrolled past still counts
@@ -205,14 +205,33 @@ const rendered = (c: HTMLElement): boolean => {
     || (r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left + scrollX < innerWidth); // not pushed off either side
 };
 
+const CTL = 'input,select,textarea';
+const TYPED = 'textarea,input:not([type="radio"]):not([type="checkbox"]):not([type="file"])';
+/** Whether a field may be written, whichever adapter found it: shown, not cut or faded away, and not locked.
+ *  A control that is its own container (an sr-only radio, a file input) is judged by its label or parent, as discovery
+ *  does; one typed into must also show itself. */
+export function seen(c: HTMLElement): boolean {
+  if (c.closest('[inert]')) return false;
+  if (c.checkVisibility && !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  const own = c.matches(CTL);
+  if (!rendered(own ? ((c as HTMLInputElement).labels?.[0] ?? c.parentElement ?? c) : c)) return false;
+  if (own && c.matches(TYPED) && !rendered(c)) return false;
+  const controls = own ? [c] : [...c.querySelectorAll<HTMLElement>('input:not([type="hidden"]),select,textarea')];
+  return !(controls.length && controls.every((e) => (e as HTMLInputElement).disabled));
+}
+
 // What checkVisibility misses: the field or a box around it that clips its overflow at 0-1px (height: 0, max-height: 0,
-// the sr-only 1px box), or cuts it away with clip, clip-path or scale(0). A page can hide EEO questions that way.
-// shortcut: a field pushed far below the form, or faded to near-zero opacity, still counts; ask before filling
-// self-identification answers on unlisted sites if that is ever seen.
+// the sr-only 1px box), or cuts it away with clip, clip-path or scale(0), or fades it to near nothing (checkVisibility
+// counts only opacity 0; 0.01 is as unseen). A page can hide EEO questions that way.
+// shortcut: a field pushed far below the form still counts; ask before filling self-identification answers on unlisted
+// sites if that is ever seen.
 const TINY = /^[01](\.\d+)?px$/;
 function clippedAway(el: Element): boolean {
+  let opacity = 1;
   for (let a: Element | null = el; a; a = a.parentElement ?? ((a.getRootNode() as Partial<ShadowRoot>).host ?? null)) {
     const s = getComputedStyle(a);
+    const o = parseFloat(s.opacity);
+    if (!Number.isNaN(o) && (opacity *= o) < 0.1) return true;
     if (s.overflowY !== 'visible' && (TINY.test(s.height) || TINY.test(s.maxHeight))) return true;
     if (s.overflowX !== 'visible' && (TINY.test(s.width) || TINY.test(s.maxWidth))) return true;
     if (/^rect\((\s*0(px)?\s*,?){4}\)$/.test(s.clip) || /inset\(\s*(50|[5-9]\d|100)(\.\d+)?%|circle\(\s*0(px|%)?\s*[)a]/.test(s.clipPath)) return true;
@@ -261,8 +280,11 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
       }
       container = c === root ? first : c;
     }
-    if (!keepHidden && !rendered(container === first ? (lab ?? first.parentElement ?? first) : container)) continue;
     const kind = kindOf(first);
+    // The box typed into must show too: a clipped or scale(0) input beside a visible label is the label's alone. Lists are
+    // not (a styled dropdown hides its <select>), nor radios, ticks and file inputs (hidden behind a label or drop zone).
+    const typed = kind === 'text' || kind === 'textarea' || kind === 'date';
+    if (!keepHidden && (!rendered(container === first ? (lab ?? first.parentElement ?? first) : container) || (typed && !rendered(first)))) continue;
     const isGroup = members.length > 1 || kind === 'radio';
     // Last resort before the placeholder: the nearest text beside the control, in a wrapper that holds only this field
     // (live Gem: a <span> above the box, tied to it by nothing).

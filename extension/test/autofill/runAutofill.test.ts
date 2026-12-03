@@ -123,6 +123,18 @@ describe('runAutofill', () => {
     expect(d.fill).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'wf-0' }), expect.anything(), undefined, expect.anything());
     expect(d.fillFile).not.toHaveBeenCalled();
   });
+  it('every adapter\'s fields get nothing when clipped, squashed, faded or disabled (audit run-2 #4)', async () => {
+    const d = deps();
+    const box = (id: string) => document.querySelector(`[data-automation-id="formField-${id}"]`) as HTMLElement;
+    box('a').style.cssText = 'height:0;overflow:hidden';
+    box('c').style.cssText = 'position:absolute;clip:rect(0 0 0 0)';
+    box('d').style.cssText = 'opacity:0.05';
+    box('b').querySelector('input')!.value = '';
+    box('b').querySelector('input')!.disabled = true;
+    await runAutofill(d as never);
+    expect(d.fill).not.toHaveBeenCalled();
+    expect(d.fillFile).not.toHaveBeenCalled();
+  });
   it('fills mapped, skips non-empty, flags unmatched required, uploads resume', async () => {
     const d = deps();
     const r = await runAutofill(d as never);

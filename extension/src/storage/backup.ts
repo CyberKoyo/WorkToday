@@ -13,6 +13,11 @@ const withoutToken = (v: unknown) => {
   return rest;
 };
 
+// This browser's own notes that a page should fill itself (autofill/marker.ts: `wf:auto-advance|<origin>`): never carried
+// in a backup, since one planted by a crafted file would start Auto-fill on that site with no press.
+const TRANSIENT = /^wf:[^|]+\|/;
+const dropTransient = (data: Data) => { for (const k of Object.keys(data)) if (TRANSIENT.test(k)) delete data[k]; };
+
 async function unlocked() {
   if ((await vaultState()) === 'locked') throw new Error('Unlock your saved secrets first (Settings).');
 }
@@ -23,6 +28,7 @@ export async function exportBackup(passphrase: string): Promise<string> {
   await unlocked();
   const data: Data = await browser.storage.local.get(null);
   delete data.vault;
+  dropTransient(data);
   for (const k of SECRETS) if (k in data) data[k] = await open(data[k]);
   if (data.loop) data.loop = { ...(data.loop as Data), password: await open((data.loop as Data).password) };
   data.sheet = withoutToken(data.sheet);
@@ -42,6 +48,7 @@ export async function importBackup(text: string, passphrase: string): Promise<vo
   for (const k of SECRETS) if (typeof data[k] === 'string') data[k] = await seal(data[k] as string);
   if (data.loop) data.loop = { ...(data.loop as Data), password: await seal(String((data.loop as Data).password ?? '')) };
   delete data.vault;
+  dropTransient(data);
   await browser.storage.local.clear();
   await browser.storage.local.set(vault ? { ...data, vault } : data);
 }

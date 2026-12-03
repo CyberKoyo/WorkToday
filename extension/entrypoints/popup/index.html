@@ -21,6 +21,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
         <span id="fill-text">Auto-fill this page</span>
       </button>
+      <button id="loop" class="secondary" type="button">Loop jobs from this board</button>
       <p id="site" class="hint"></p>
       <select id="persona" aria-label="Profile to fill with" hidden></select>
     </div>
@@ -36,10 +37,11 @@
       <header class="log-head">
         <h3>Applications</h3>
         <input id="search" type="search" placeholder="Search title, company, status…" aria-label="Search applications" />
+        <button id="deleteSelected" type="button" disabled>Delete selected</button>
       </header>
       <p class="hint" id="count"></p>
       <div class="scroll"><table class="log">
-        <thead><tr><th scope="col">Title</th><th scope="col">Company</th><th scope="col">Date</th><th scope="col">Salary</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Follow up</th><th scope="col"><span class="hint">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col"><input id="selectAll" type="checkbox" aria-label="Select all shown" /></th><th scope="col">Title</th><th scope="col">Company</th><th scope="col">Date</th><th scope="col">Salary</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Follow up</th><th scope="col"><span class="hint">Actions</span></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
       <p class="hint" id="empty">No applications logged yet.</p>

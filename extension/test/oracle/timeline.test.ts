@@ -171,6 +171,20 @@ describe('Oracle work and education timeline', () => {
     expect(document.querySelector<HTMLInputElement>('[name="jobTitle"]')!.value).toBe('SOC Analyst Intern');
   });
 
+  it('types nothing into editors the applicant cannot see (audit run-2 #8)', async () => {
+    const { savedEntries } = page();
+    const typed: string[] = [];
+    document.addEventListener('input', (e) => typed.push((e.target as HTMLInputElement).value), true);
+    (document.querySelector('.apply-flow-block') as HTMLElement).style.display = 'none';
+    await addTimelineEntries(document, profile(), 100);
+    expect(savedEntries).toEqual([]);
+    expect(typed).toEqual([]);
+    // The block shows, the editor it opens does not: nothing goes into it.
+    (document.querySelector('.apply-flow-block') as HTMLElement).style.display = '';
+    document.getElementById('editor-slot')!.style.display = 'none';
+    await addTimelineEntries(document, profile(), 100);
+    expect(typed).toEqual([]);
+  });
   it('does nothing without the timeline block', async () => {
     document.body.innerHTML = '<form><input name="x"></form>';
     await expect(addTimelineEntries(document, profile(), 100)).resolves.toBeUndefined();

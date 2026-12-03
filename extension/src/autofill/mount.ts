@@ -3,6 +3,7 @@ import { getAccountRefused, getApplications, getLoopSettings, getProfile, getRes
 import { resumeChoice, setResumeChoice } from './resumeChoice';
 import { askSecret } from './secret';
 import type { AtsAdapter } from '../ats/types';
+import { atsAt } from '../ats/matches';
 import { showBanner } from './banner';
 import { startWatcher } from './watcher';
 import { fillCurrentPage } from './fillCurrentPage';
@@ -26,7 +27,8 @@ async function seenNotice(): Promise<string> {
 
 export interface Mounted {
   adapter: AtsAdapter;
-  show: (auto?: boolean) => Promise<void>;
+  /** `loop`: start Loop jobs now (the toolbar popup's button). */
+  show: (auto?: boolean, loop?: boolean) => Promise<void>;
   /** The job loop's poll of this frame (background/loop.ts, or the board itself for an application in its own page). */
   loopStep: (clickApply: boolean) => Promise<Step>;
 }
@@ -37,7 +39,8 @@ const KEY = '__wfMounted';
 // Reading another origin's location throws, from a content script too.
 const crossOrigin = () => { try { return window.top!.location.origin !== location.origin; } catch { return true; } };
 const holder = globalThis as { [KEY]?: Mounted };
-export const mounted = (): Mounted | undefined => holder[KEY];
+// Own property only: in Chrome a page element with this id shows up here too (see manual.ts).
+export const mounted = (): Mounted | undefined => (Object.hasOwn(holder, KEY) ? holder[KEY] : undefined);
 
 function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   let banner: { remove(): void } | null = null;
@@ -47,7 +50,7 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   const top = window === window.top;
   let notice: Promise<string> | null = null;
   const fill = () => (filling = fillCurrentPage(adapter, (r) => { report = r; }).finally(() => { filling = null; }));
-  const show = async (auto = false) => {
+  const show = async (auto = false, loop = false) => {
     if (looping) return; // an application opening inside the board must not replace the banner that runs the loop
     const profile = await getProfile();
     await Promise.all([advanceLoaded, resumeReloadLoaded]); // the self-fill notes this page was left
@@ -73,6 +76,7 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
       onSetup: () => { browser.runtime.sendMessage({ type: 'open-options' }); },
       onLog: () => { browser.runtime.sendMessage({ type: 'open-tracker', title: document.title }); },
       onDismiss: () => { banner = null; },
+      autoLoop: loop,
       // A page of jobs, not an application.
       onLoop: top && !adapter.isFormPage(document) ? async (say, stopped) => {
         looping = true;
@@ -96,8 +100,11 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   const loopStep = async (clickApply: boolean) =>
     // The loop's password comes from the background, and only when a supported site shows a password box to type it in.
     step({ adapter, settings: { ...(await getLoopSettings()), password: adapter.id !== 'generic' && document.querySelector('input[type="password"]') ? await askSecret('loop') : '' }, fill: loopFill, top, clickApply, inPage: looping, asksIdentity: () => asksIdentity(document),
-      signInHere: adapter.id !== 'generic', foreign: adapter.id === 'generic' && !top && crossOrigin() });
-  return { show: (auto?: boolean) => show(auto), loopStep };
+      signInHere: adapter.id !== 'generic',
+      // Where the frame comes from, not which reader it got: Oracle's is picked by path on any host, so an ad framed at
+      // an Oracle-looking path is still not the application. A cross-origin frame is the loop's only at a supported ATS.
+      foreign: !top && crossOrigin() && !atsAt(location.href) });
+  return { show: (auto?: boolean, loop?: boolean) => show(auto, loop), loopStep };
 }
 
 /** Show the banner now (if a form is on screen) and on each later step of the application. */
