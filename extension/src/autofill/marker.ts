@@ -14,5 +14,6 @@ export function marker(name: string, freshMs: number) {
     touched = true;
     return (t ? browser.storage.local.set({ [key]: t }) : browser.storage.local.remove(key)).catch(() => {});
   };
-  return { loaded, mark: () => put(Date.now()), pending: () => Date.now() - at < freshMs, clear: () => put(0) };
+  // A time in the future is no note of ours (a restored or planted one would never expire).
+  return { loaded, mark: () => put(Date.now()), pending: () => { const age = Date.now() - at; return age >= 0 && age < freshMs; }, clear: () => put(0) };
 }
