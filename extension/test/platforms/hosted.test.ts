@@ -2,7 +2,7 @@
 // One harness for every hosted platform the generic reader handles (src/hosted): a live capture of its application form
 // (test/fixtures/real-<id>-apply.html, 2026-11-22; iframes and image sources stripped), the URL that picks it, the
 // fields it must read, and one fill of each widget kind the form uses.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { pickAdapter } from '../../src/ats/registry';
 import { CONTENT_MATCHES } from '../../src/ats/matches';
@@ -230,6 +230,10 @@ describe('hosted listing', () => {
     expect(f.container.id).toBe('resumewidget');
     // "Add résumé/CV" opens the frame; its file box takes the file, and the form then shows the file's name.
     let sent: File | undefined;
+    // happy-dom 21 loads no frame page, about:blank included, unless asked; only this test needs one.
+    const settings = (window as unknown as { happyDOM: { settings: { enableIframePageLoading: boolean } } }).happyDOM.settings;
+    settings.enableIframePageLoading = true;
+    onTestFinished(() => { settings.enableIframePageLoading = false; });
     document.getElementById('AddResumeLink')!.addEventListener('click', () => {
       const frame = Object.assign(document.createElement('iframe'), { id: 'profileBuilder' });
       document.body.append(frame);
