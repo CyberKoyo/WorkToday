@@ -113,7 +113,8 @@ function textOf(el: Element | null | undefined): string {
 }
 
 // Words a widget uses for itself, not the question it asks (live Rippling: aria-label="Select"; Paylocity: "--").
-const PROMPT = /^(select|search|choose|please select|select an option|--+)\.*$/i;
+// …and a developer's name for the box (live BambooHR: aria-label="file-input" on the resume upload).
+const PROMPT = /^(select|search|choose|please select|select an option|--+|file[-_ ]?input|input|file|no files? (selected|chosen))\.*$/i;
 const meaningful = (s: string | null | undefined) => (s && clean(s) && !PROMPT.test(clean(s)) ? s : '');
 
 const choiceLabel = (el: HTMLElement) => clean(textOf(labelFor(el))) || clean(el.getAttribute('aria-label')) || clean(el.textContent);

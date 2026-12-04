@@ -150,6 +150,51 @@ describe('hosted listing', () => {
     expect([section('Start Date'), section('Graduation Month/Year'), section('Legal First Name')])
       .toEqual(['Work Experience', 'Education History', 'Personal Information']);
   });
+  it('jobvite: reads the resume behind "Select" > File, sends it to that menu\'s file input, and waits for it to be listed', async () => {
+    document.body.innerHTML = `<form><label for="fn">First Name</label><input id="fn"><label for="em">Email</label><input id="em" type="email">
+      <h3>Add Resume*</h3><div id="attachResume"><button type="button" aria-required="true">Select</button><ul class="jv-file-list"></ul></div></form>
+      <div class="jv-add-attachment" id="attachmentDropdown"><div class="jv-add-attachment-item">Dropbox</div><div class="jv-add-attachment-item">File<input type="file" id="c" style="position:absolute;width:1px"></div><div class="jv-add-attachment-item">Type or Paste Cover Letter</div></div>
+      <div class="jv-add-attachment" id="attachmentDropdown"><div class="jv-add-attachment-item">Dropbox</div><div class="jv-add-attachment-item">File<input type="file" id="r" style="position:absolute;width:1px"></div><div class="jv-add-attachment-item">Type or Paste Resume</div></div>`;
+    const a = pickAdapter(new URL('https://jobs.jobvite.com/nlight/job/oYw3AfwR/apply'))!;
+    const resume = a.extract(document).find((f) => f.profileKey === 'resumeFile')!;
+    expect([resume.label, resume.required]).toEqual(['Resume', true]);
+    document.getElementById('r')!.addEventListener('change', () => { document.querySelector('.jv-file-list')!.innerHTML = '<li>cv.pdf</li>'; });
+    expect(await a.fillFile(resume, new File(['x'], 'cv.pdf'))).toBe('filled');
+    expect(await a.fillFile(resume, new File(['x'], 'cv.pdf'))).toBe('skipped_nonempty');
+  });
+  it('bamboohr: reads its resume by the text above it and picks State in the list its button opens (live 2026-12-04)', async () => {
+    document.body.innerHTML = `<form><div><label for="fn">First Name</label><input id="fn"></div><div><label for="em">Email</label><input id="em" type="email"></div>
+      <div data-fabric-component="SelectField InputWrapper"><div><label for="fab-select80">State<span aria-hidden="true"> *</span></label></div><div><div data-fabric-component="Select"><div><div>
+        <button data-menu-id="fab-menu59" aria-expanded="false" aria-haspopup="listbox" aria-label="State Select" type="button"><div></div><div>Select</div></button></div></div>
+        <select aria-hidden="true" id="fab-select80" readonly="" required="" tabindex="-1"></select></div></div></div>
+      <div data-fabric-component="Flex"><p>Resume*</p><div data-fabric-component="FileUpload"><div><button type="button"><span>Choose File*</span></button><p>No file selected</p></div>
+        <input aria-label="file-input" required="" tabindex="-1" type="file"></div></div></form>`;
+    const btn = document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
+    btn.addEventListener('keydown', (e) => { // it opens on ArrowDown only
+      if (e.key !== 'ArrowDown' || document.getElementById('fab-menu59')) return;
+      const m = Object.assign(document.createElement('div'), { id: 'fab-menu59' });
+      m.setAttribute('role', 'listbox');
+      for (const n of ['New Jersey', 'New York']) {
+        const o = Object.assign(document.createElement('div'), { textContent: n, onclick: () => { btn.lastElementChild!.textContent = n; m.remove(); } });
+        o.setAttribute('role', 'option');
+        m.append(o);
+      }
+      document.body.append(m);
+    });
+    const a = pickAdapter(new URL('https://semble.bamboohr.com/careers/216'))!;
+    const fields = a.extract(document);
+    expect(fields.map((f) => [f.label, f.kind, f.required])).toEqual([['First Name', 'text', false], ['Email', 'text', false], ['State', 'select', true], ['Resume', 'file', true]]);
+    expect(await a.fill(fields[2]!, 'NY', 300, [])).toBe('filled');
+    expect(btn.textContent).toBe('New York');
+  });
+  it('jobscore: its "Add Resume or CV" link, which opens an import page, is the resume field, left to the applicant', async () => {
+    document.body.innerHTML = `<form><label for="fn">First Name</label><input id="fn"><label for="em">Email</label><input id="em" type="email">
+      <div><a id="resume" class="js-btn" href="/apply_flow/resume_import/new">Add Resume or CV</a></div></form>`;
+    const a = pickAdapter(new URL('https://careers.jobscore.com/apply_flow/standard_applications/apply?job_id=1'))!;
+    const resume = a.extract(document).find((f) => f.profileKey === 'resumeFile')!;
+    expect(resume.required).toBe(true);
+    expect(await a.fillFile(resume, new File(['x'], 'cv.pdf'))).toBe('no_match');
+  });
   it('avature: its Questions step, with no name or email, still shows the banner', () => {
     document.body.innerHTML = '<form class="form form--step2 tpt_wizard"><label for="q">Tell us how you first discovered this job</label>'
       + '<select id="q"><option></option><option>LinkedIn</option></select></form>';

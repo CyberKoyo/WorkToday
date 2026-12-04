@@ -25,7 +25,8 @@ export const nativeSelect = (c: HTMLElement) => {
   const sel = own<HTMLSelectElement>(c, 'select');
   // A select behind a combobox (select2; BrassRing's, not drawn at all and holding only a placeholder until a search
   // fills it, live 2026-12-01) is the combobox's store: the combobox is what takes the answer.
-  return sel && !((sel.matches('.select2-hidden-accessible') || !(sel.checkVisibility?.() ?? sel.getClientRects().length)) && c.querySelector('[role="combobox"]')) ? sel : null;
+  // BambooHR's is aria-hidden and empty (live 2026-12-04).
+  return sel && !((sel.matches('.select2-hidden-accessible,[aria-hidden="true"]') || !(sel.checkVisibility?.() ?? sel.getClientRects().length)) && c.querySelector('[role="combobox"]')) ? sel : null;
 };
 
 const inGroup = (o: HTMLOptionElement) => `${o.closest('optgroup')?.getAttribute('label') ?? ''} ${o.text}`.trim();
