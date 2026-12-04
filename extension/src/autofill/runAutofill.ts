@@ -67,6 +67,7 @@ interface Leftover { flag: boolean; keyed: boolean }
 // "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?", and a
 // conflict-of-interest disclosure (live Greenhouse Robinhood: "any Personal/Familial Relationships …; any Outside
 // Business Activities …").
+const AGREEMENT = /\bi (agree|accept|acknowledge|consent)\b|\bnon-?disclosure\b|\bagreement\b|\bterms (and|&) conditions\b|\bprivacy (policy|statement|notice)\b/i;
 const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)|\bfamilial relationships?\b|\boutside business activit/i;
 
 function entryDate(label: string, section: string): ProfileKey | null {
@@ -134,6 +135,10 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // (Workday lists no options, so a question with several boxes looks the same; it is not one to tick blindly.)
     const loneBox = f.kind === 'checkbox' && !f.options && f.container.querySelectorAll('input[type="checkbox"]').length <= 1;
     if (loneBox && key !== 'work.current' && !f.profileKey && !standardKey(f.label)) key = null;
+    // An agreement is ticked only as a consent, announced on the banner; never as some yes/no profile fact the mapper
+    // read into it (live Cornerstone: a Nondisclosure Agreement's required "I agree" ticked with no word of it).
+    const agreement = f.kind === 'checkbox' && (f.options ?? []).every((o) => !o.trim() || AGREEMENT.test(o)) && !f.profileKey && !standardKey(f.label) && AGREEMENT.test(`${f.label} ${f.section ?? ''}`);
+    if (agreement) key = null;
     // A box that asks a question in words ("Why are you interested in this role?") is an essay, never a profile field:
     // a key the mapper once guessed for it would keep the draft from ever being written (its answers are cached).
     if (f.kind === 'textarea' && !f.profileKey && (/\?\s*$/.test(f.label) || /^(why|describe|explain|tell (us|me))\b/i.test(f.label))) key = null;
@@ -147,6 +152,16 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'edu.fieldOfStudy' && /\bdegree\b/i.test(f.label) && !/\b(major|field|stud(y|ies)|concentration|discipline)\b/i.test(f.label)) key = 'edu.degree';
     // The mapper reads "Pronouns" as the preferred name (live Ashby).
     if (key === 'preferredName' && /\bpronouns?\b/i.test(f.label)) key = null;
+    // The profile has no middle name; the mapper says first or preferred name (live Paylocity, Taleo, Oracle, Dayforce).
+    if (/\bmiddle\b/i.test(f.label) && (key === 'firstName' || key === 'lastName' || key === 'preferredName')) key = null;
+    // A link box takes the site its label names (live Ashby: "Github Link" got the LinkedIn URL).
+    if (key === 'linkedinUrl' || key === 'githubUrl' || key === 'websiteUrl') {
+      if (/github/i.test(f.label)) key = 'githubUrl'; else if (/linked\s*in/i.test(f.label)) key = 'linkedinUrl';
+    }
+    // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary).
+    if (key === 'desiredSalary' && /\b(current|present|last|previous|existing)\b/i.test(f.label)) key = null;
+    // "Were you referred by someone at Tanso? If so, who?" asks for a name, not how they heard (live Personio).
+    if (key === 'referralSource' && /\breferr(ed|al)\b/i.test(f.label) && /\b(who|name|someone|employee|person)\b/i.test(f.label)) key = null;
     // The mapper (and its cache) can put line 2 here.
     if (key === 'addressLine2' && /\bline\s*[3-9]\b/i.test(f.label)) key = null;
     // The birth date goes only where an adapter asks for it (ADP's tax credit opt-out), never where the mapper guesses.
@@ -195,7 +210,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // BrassRing's "I confirm that the information… is accurate" is a required radio with one choice, "I agree" (live).
     const loneChoice = f.kind === 'radio' && f.options?.length === 1 && !f.profileKey && !standardKey(f.label);
     if (loneChoice) key = null;
-    const mustAccept = !key && (loneBox || loneChoice) && f.required;
+    const mustAccept = !key && (loneBox || loneChoice || agreement) && f.required;
     if (f.answer !== undefined) {
       result = await d.fill(f, f.answer, undefined, missed);
     } else if (mustAccept) {

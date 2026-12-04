@@ -181,6 +181,35 @@ describe('runAutofill', () => {
     await runAutofill({ ...d, again: true } as never);
     expect(answered.style.outline).toContain('#3b82f6');
   });
+  it('a middle name box stays empty, whatever name the mapper says (live Paylocity, Taleo, Oracle, Dayforce)', async () => {
+    for (const key of ['firstName', 'preferredName']) {
+      const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', key]])) });
+      document.body.innerHTML = `<div data-automation-id="formField-a"><label>First Name</label><input type="text"></div>
+        <div data-automation-id="formField-b"><label>Middle Name</label><input type="text"></div>`;
+      const r = await runAutofill(d as never);
+      expect(d.fill).toHaveBeenCalledTimes(1);
+      expect(r.attention).toEqual([]); // optional and nothing in the profile: quiet
+    }
+  });
+  it('the mapper key gives way to what the label says: GitHub link, current salary, who referred (live Ashby, Teamtailor, Personio)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'linkedinUrl'], ['wf-1', 'desiredSalary'], ['wf-2', 'referralSource']])) });
+    d.profile = { ...d.profile, linkedinUrl: 'https://linkedin.com/in/ada', githubUrl: 'https://github.com/ada', desiredSalary: '90000', referralSource: 'LinkedIn' };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Github Link</label><input type="text"></div>
+      <div data-automation-id="formField-b"><label>Current Salary</label><input type="text"></div>
+      <div data-automation-id="formField-c"><label>Were you referred by someone at Tanso? If so, who?</label><input type="text"></div>`;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => c[1])).toEqual(['https://github.com/ada']);
+  });
+  it('a required agreement box is ticked only as an announced consent, whatever the mapper says (live Cornerstone NDA)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'backgroundCheckConsent']])), fill: vi.fn().mockResolvedValue('filled') });
+    d.profile = { ...d.profile, backgroundCheckConsent: 'yes' };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Nondisclosure Agreement I agree*</label>
+      <input type="checkbox"><input type="checkbox"></div>`;
+    const r = await runAutofill(d as never);
+    expect(d.fill).toHaveBeenCalledWith(expect.objectContaining({ id: 'wf-0' }), true, undefined, []);
+    expect(r.accepted).toBe(1);
+    expect(formatReport(r)).toContain('Ticked 1 required consent box');
+  });
   it('no resume stored -> resume field needs attention', async () => {
     const r = await runAutofill(deps({ resume: null }) as never);
     expect(r.attention.map((f) => f.label)).toContain('Resume');

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { complete, nextButton, markAdvance, advancePending, clearAdvance, watchManualNext, noteFilled } from '../../src/autofill/advance';
+import { blankRequired, complete, nextButton, markAdvance, advancePending, clearAdvance, watchManualNext, noteFilled } from '../../src/autofill/advance';
 import type { AutofillReport } from '../../src/autofill/runAutofill';
 
 // jsdom lays nothing out; a control is on screen unless an ancestor hides it.
@@ -21,6 +21,23 @@ describe('complete', () => {
     expect(complete(report({ answerError: 'limit' }))).toBe(false);
     expect(complete(report({ reloading: true }))).toBe(false);
     expect(complete(report({ filled: 0 }))).toBe(false); // no fields: not a step we filled
+  });
+});
+
+describe('blankRequired', () => {
+  it('finds an empty required box, also one inside a shadow root (live ADP tax opt-out)', () => {
+    document.body.innerHTML = '<input required value="x"><select aria-required="true"><option value="a" selected>a</option></select><input type="radio" required>';
+    expect(blankRequired(document)).toBe(false);
+    const host = document.createElement('div');
+    document.body.append(host);
+    host.attachShadow({ mode: 'open' }).innerHTML = '<input aria-required="true">';
+    expect(blankRequired(document)).toBe(true);
+    host.shadowRoot!.querySelector('input')!.value = 'Ada';
+    expect(blankRequired(document)).toBe(false);
+  });
+  it('an optional, disabled or hidden empty box does not count', () => {
+    document.body.innerHTML = '<input><input required disabled><input required style="display:none">';
+    expect(blankRequired(document)).toBe(false);
   });
 });
 

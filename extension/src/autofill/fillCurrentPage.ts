@@ -10,7 +10,7 @@ import { clean } from '../ats/field';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
 import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
-import { advancePending, clearAdvance, complete, markAdvance, markAccountTried, nextButton, noteFilled, shown } from './advance';
+import { advancePending, blankRequired, clearAdvance, complete, markAdvance, markAccountTried, nextButton, noteFilled, shown } from './advance';
 import { setNativeValue, waitFor } from '../fill/dom';
 import { setDetails } from './banner';
 import { companyFromPage } from '../tracker/company';
@@ -161,7 +161,9 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   // again would loop; the applicant reads the site's message, and their own press of Auto-fill sends it.
   const step = `${location.pathname}|${adapter.extract(document).map((f) => f.label).join('|')}`;
   const refused = auto && sentStep() === step;
-  const next = complete(report) && !noPassword && !refused ? (adapter.nextButton ?? nextButton)(document) : null;
+  const blank = complete(report) && blankRequired(document);
+  if (blank) report.log?.push('not advancing: a required box on the page is still empty');
+  const next = complete(report) && !blank && !noPassword && !refused ? (adapter.nextButton ?? nextButton)(document) : null;
   if (next) {
     await new Promise((r) => setTimeout(r, 500)); // let the site's own checks of the last field settle
     // Pressed once only: Workday turns this same button into Submit on the last step, so a retry could submit.
@@ -174,7 +176,8 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   const choose = mustChoose && report.attention.some((f) => f.kind === 'file') ? 'Pick the resume to upload above, then press Auto-fill again.' : '';
   const account = noPassword ? 'This form creates your account: type a password, or save an account password in setup to have it done for you.' : '';
   const sentBack = refused && complete(report) ? 'The site sent this step back: fix what it shows, then press Auto-fill.' : '';
-  return [mapProblem, formatReport(report), choose, account, sentBack].filter(Boolean).join(' ');
+  const stillBlank = blank ? 'A required box this page has is still empty: fill it in, then continue.' : '';
+  return [mapProblem, formatReport(report), stillBlank, choose, account, sentBack].filter(Boolean).join(' ');
 }
 
 // Per tab. Page script can change it, but that only lets Next be pressed once more, as before this check.
