@@ -173,8 +173,10 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'referralSource' && f.options?.length && f.options.every((o) => /^(yes|no)$/i.test(o.trim()))) key = null;
     // A work or school entry's dates: the mapper can leave one out (live Avature: "End Date" in "Work Experience").
     if (!key && f.kind === 'date') key = entryDate(f.label, f.section ?? '');
-    // A resume-import box re-parses the resume and resets the form (live Oracle); it is never the resume upload.
-    if (key === 'resumeFile' && /\b(import|auto-?fill|parse|populate)\b/i.test(f.label)) key = null;
+    // A resume-import box re-parses the resume and resets the form (live Oracle); it is never the resume upload. A
+    // required one is the form's resume, whatever the site then reads from it (live Rippling: "Résumé The résumé will
+    // be parsed to fill in the application details").
+    if (key === 'resumeFile' && !f.required && /\b(import|auto-?fill|parse[ds]?|populate)\b/i.test(f.label)) key = null;
     // A certification's upload wants its proof, never the resume (the mapper or its cache can say resume).
     if (key === 'resumeFile' && /\b(certifi|licen[sc]e)/i.test(`${f.label} ${f.section ?? ''}`)) key = 'cert.proof';
     // One resume per run, and never as the cover letter or an extra document (live Oracle: the resume was attached

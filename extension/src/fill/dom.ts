@@ -4,8 +4,8 @@ export const TEXT_INPUT = 'input:not([type]),input[type="text"],input[type="emai
 
 /** A dropdown's "nothing chosen" entry. Not always blank: JazzHR's is "-- No answer --" (value resumator_no_selection),
  *  Taleo's "Not Specified" (live 2026-11-30). */
-export const placeholderOption = (o: HTMLOptionElement) => o.value === ''
-  || /^\W*(?:no answer|no selection|not specified|(?:please\s+)?(?:select|choose|pick)(?:\s+(?:one|an?\s+(?:option|answer)))?)\W*$/i.test(o.text);
+export const PLACEHOLDER = /^\W*(?:no answer|no selection|not specified|(?:please\s+)?(?:select|choose|pick)(?:\s+(?:one|an?\s+(?:option|answer)))?)\W*$/i;
+export const placeholderOption = (o: HTMLOptionElement) => o.value === '' || PLACEHOLDER.test(o.text);
 
 export type ValueEl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 

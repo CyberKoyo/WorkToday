@@ -293,7 +293,7 @@ describe('fillCombobox', () => {
     const [empty, shown] = f.querySelectorAll<HTMLElement>('button');
     expect(await fillCombobox(empty!, 'BSc', 60)).toBe('no_match');
     expect(submit).not.toHaveBeenCalled();
-    expect(await fillCombobox(shown!, 'MIT', 60)).toBe('skipped_nonempty'); // placeholder text counts as a value: the safe direction
+    expect(await fillCombobox(shown!, 'MIT', 60)).toBe('no_match'); // its placeholder is no answer (live Rippling)
     expect(submit).not.toHaveBeenCalled();
   });
 });
@@ -305,5 +305,14 @@ describe('fillCombobox: no match', () => {
     input.addEventListener('keydown', (e) => { if (e.key === 'Escape') input.value = 'Career'; });
     expect(await fillCombobox(document.getElementById('c')!, 'Company Career Website', 100)).toBe('no_match');
     expect(input.value).toBe('');
+  });
+});
+
+describe('comboboxValue: a select-only combobox', () => {
+  it('showing its placeholder holds no answer (live Rippling "Select...", Zoho "-None-")', () => {
+    for (const [shown, value] of [['Select...', ''], ['-None-', ''], ['Please select', ''], ['Female', 'Female']]) {
+      document.body.innerHTML = `<div id="c"><div role="combobox" tabindex="0">${shown}</div></div>`;
+      expect(comboboxValue(document.getElementById('c')!)).toBe(value);
+    }
   });
 });

@@ -522,6 +522,14 @@ describe('runAutofill', () => {
     expect(fillFile.mock.calls.map((c) => c[0].label)).toEqual(['Upload Resume']);
     expect(r.attention).toEqual([]);
   });
+  it('a required resume box is the resume even when its help says the site parses it (live Rippling)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Résumé The résumé will be parsed to fill in the application details</label><input type="file" required></div>`;
+    const fillFile = vi.fn().mockResolvedValue('filled');
+    await runAutofill({ ...base, extract: () => extractFields(document).map((f) => ({ ...f, required: true })), fillFile,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'resumeFile']])) } as never);
+    expect(fillFile).toHaveBeenCalledTimes(1);
+  });
   it('a school missing from the list gets its "Not listed / Other" option, and is reported', async () => {
     const base = deps();
     document.body.innerHTML = '<div data-automation-id="formField-a"><label>School</label><input type="text"></div>';

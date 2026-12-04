@@ -1,6 +1,6 @@
 import { clean, type FillResult } from '../ats/field';
 import { matchOption, norm } from '../fill/matchOption';
-import { pressKey, rawSet, safeClick, waitFor } from '../fill/dom';
+import { PLACEHOLDER, pressKey, rawSet, safeClick, waitFor } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
 import { degreeWord } from '../fill/degree';
 
@@ -16,7 +16,8 @@ export function comboboxValue(c: HTMLElement): string {
   const box = findBox(c);
   if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) {
     const t = clean(box.textContent);
-    return /^-*\s*none\s*-*$/i.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
+    // …or "Select..." (live Rippling: Gender, Veteran Status and its screening lists were counted as answered).
+    return /^-*\s*none\s*-*$/i.test(t) || PLACEHOLDER.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
   }
   const el = c.matches('input[role="combobox"]') ? c : c.querySelector('input[role="combobox"],[role="combobox"] input');
   return (el as HTMLInputElement | null)?.value.trim() ?? '';
