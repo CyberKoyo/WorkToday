@@ -3,12 +3,15 @@ import { clean, type ExtractedField, type FillResult } from '../ats/field';
 import { SF } from './selectors';
 import { extractGeneric } from '../generic/extract';
 import { fillGeneric } from '../generic/fill';
+import { generic } from '../generic/adapter';
 import { safeClick, setFilesViaDataTransfer, waitFor } from '../fill/dom';
 
 const form = (doc: Document) => {
   const f = doc.querySelector<HTMLElement>(SF.form);
   return f?.querySelector(SF.applicationField) ? f : null;
 };
+
+const portal = (doc: Document) => /^\/portalcareer/.test(doc.defaultView?.location.pathname ?? '');
 
 const skip = (el: HTMLElement) => el.matches(SF.chrome);
 
@@ -64,16 +67,18 @@ export async function attachResume(
 export const successfactors: AtsAdapter = {
   id: 'successfactors',
   detect: (u) => /^career\d+\.(successfactors|sapsf)\.(com|eu)$/.test(u.hostname),
-  isFormPage: (doc) => !!form(doc),
-  stepKey: (doc) => `${doc.defaultView?.location.pathname ?? ''}${doc.defaultView?.location.search ?? ''}|${clean(form(doc)?.querySelector(SF.heading)?.textContent)}`,
+  // The /portalcareer wizard (Getting Started, Profile, Employment, Education, Job-Specific) has none of the older
+  // UI's markup: the generic reader takes it. shortcut: its resume slot and rows go unread; add selectors from a live step.
+  isFormPage: (doc) => !!form(doc) || (portal(doc) && generic.isFormPage(doc)),
+  stepKey: (doc) => (form(doc) ? `${doc.defaultView?.location.pathname ?? ''}${doc.defaultView?.location.search ?? ''}|${clean(form(doc)?.querySelector(SF.heading)?.textContent)}` : generic.stepKey!(doc)),
   extract: (doc) => {
     const f = form(doc);
-    if (!f) return [];
+    if (!f) return portal(doc) ? generic.extract(doc) : [];
     const fields = extractGeneric(f, { skip }).map((x) => ({ ...x, label: askedAbove(x.container, rowLabel(x.container) || x.label) }));
     const resume = resumeSlot(f, `wf-${fields.length}`);
     return resume ? [...fields, resume] : fields;
   },
   fill: fillGeneric,
-  fillFile: (f, file) => attachResume(f, file),
+  fillFile: (f, file) => (f.container.matches(SF.attachment) ? attachResume(f, file) : generic.fillFile(f, file)),
   ensureGroups: async () => {}, // the apply page has no work/education groups
 };

@@ -5,7 +5,9 @@ export const MATCHES = {
   greenhouse: ['https://*.greenhouse.io/*'],
   icims: ['https://*.icims.com/*'],
   oracle: ['https://*.oraclecloud.com/hcmUI/CandidateExperience/*'],
-  successfactors: ['https://*.successfactors.com/career*', 'https://*.successfactors.eu/career*', 'https://*.sapsf.com/career*', 'https://*.sapsf.eu/career*'],
+  // /career (the older UI) and /portalcareer (the newer wizard, live Teck 2026-12-02).
+  successfactors: ['https://*.successfactors.com/career*', 'https://*.successfactors.eu/career*', 'https://*.sapsf.com/career*', 'https://*.sapsf.eu/career*',
+    'https://*.successfactors.com/portalcareer*', 'https://*.successfactors.eu/portalcareer*', 'https://*.sapsf.com/portalcareer*', 'https://*.sapsf.eu/portalcareer*'],
   ashby: ['https://jobs.ashbyhq.com/*'],
   adp: ['https://recruiting.adp.com/*', 'https://recruiting2.adp.com/*'],
   adpTax: ['https://tcs.adp.com/*'],
