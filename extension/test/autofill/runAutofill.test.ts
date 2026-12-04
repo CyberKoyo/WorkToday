@@ -200,7 +200,7 @@ describe('runAutofill', () => {
       <div data-automation-id="formField-d"><label>Location</label><input type="text"></div>`;
     d.map = vi.fn().mockResolvedValue(new Map([['wf-0', 'linkedinUrl'], ['wf-1', 'desiredSalary'], ['wf-2', 'referralSource'], ['wf-3', 'addressLine1']]));
     await runAutofill(d as never);
-    expect(d.fill.mock.calls.map((c) => c[1])).toEqual(['https://github.com/ada', 'Boston']);
+    expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['https://github.com/ada', 'Boston']);
   });
   it('a required agreement box is ticked only as an announced consent, whatever the mapper says (live Cornerstone NDA)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'backgroundCheckConsent']])), fill: vi.fn().mockResolvedValue('filled') });

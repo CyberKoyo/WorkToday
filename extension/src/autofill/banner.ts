@@ -94,7 +94,12 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
     <button class="link loop" type="button">Loop jobs</button>
     <button class="link copy" type="button" hidden>Copy details</button>
     <button class="close" type="button" aria-label="Dismiss">×</button></div>`;
-  shadow.prepend(Object.assign(document.createElement('style'), { textContent: CSS }));
+  // A constructed sheet: a page's CSP blocks an inline <style> (live Avature: the banner drew unstyled, under the page).
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+    shadow.adoptedStyleSheets = [sheet];
+  } catch { shadow.prepend(Object.assign(document.createElement('style'), { textContent: CSS })); } // Firefox content scripts may refuse it
   shadow.querySelector('.box')!.classList.toggle('framed', !!opts.framed);
   const msg = shadow.querySelector('.msg')!;
   const seen = shadow.querySelector<HTMLElement>('.seen')!;
