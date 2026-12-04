@@ -1,4 +1,5 @@
 import { norm } from './matchOption';
+import { normalizeDate } from '../profile/profile';
 
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -19,7 +20,8 @@ export function adaptForLabel(label: string, value: string): string {
 
 /** A YYYY-MM profile date in the format a text box's placeholder shows. */
 export function formatForPlaceholder(placeholder: string, value: string): string {
-  const m = value.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+  // The start date is typed freely ("05/31/2027"): a dd/mm/yyyy box got it in US order (live BambooHR).
+  const m = (/^\d{1,2}[-/.]\d{1,2}[-/.]\d{4}$/.test(value.trim()) ? normalizeDate(value) : value).match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
   if (!m) return value;
   const [, y, mo] = m;
   const d = m[3] ?? '01';

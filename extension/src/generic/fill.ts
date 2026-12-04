@@ -1,8 +1,8 @@
 import type { ExtractedField, FillResult } from '../ats/field';
-import type { ProfileValue } from '../profile/profile';
+import { normalizeDate, type ProfileValue } from '../profile/profile';
 import { TEXT_INPUT, placeholderOption, safeClick, setNativeValue, setFilesViaDataTransfer } from '../fill/dom';
 import { matchOption } from '../fill/matchOption';
-import { adaptForLabel, formatForPlaceholder } from '../fill/dateParts';
+import { adaptForLabel, formatForPlaceholder, today } from '../fill/dateParts';
 import { comboboxOptions, comboboxValue, fillCombobox } from './combobox';
 import { selectMenu } from './extract';
 
@@ -117,9 +117,11 @@ export async function fillGeneric(f: ExtractedField, value: ProfileValue, timeou
       case 'date': {
         const el = own<HTMLInputElement>(c, 'input');
         if (!el) return 'error';
-        if (el.value) return 'skipped_nonempty';
-        if (!/^\d{4}-\d{2}(-\d{2})?$/.test(text)) return 'no_match';
-        setNativeValue(el, el.type === 'month' ? text.slice(0, 7) : text.length === 7 ? `${text}-01` : text);
+        // A site's own default (live Tesla: today's date) is no answer; a freely typed start date is read as a date.
+        const iso = /^\d{4}-\d{2}(-\d{2})?$/.test(text) ? text : normalizeDate(text);
+        if (el.value && !(el.value === today() && iso)) return 'skipped_nonempty';
+        if (!iso) return 'no_match';
+        setNativeValue(el, el.type === 'month' ? iso.slice(0, 7) : iso.length === 7 ? `${iso}-01` : iso);
         return 'filled';
       }
       case 'file':
