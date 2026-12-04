@@ -193,12 +193,14 @@ describe('runAutofill', () => {
   });
   it('the mapper key gives way to what the label says: GitHub link, current salary, who referred (live Ashby, Teamtailor, Personio)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'linkedinUrl'], ['wf-1', 'desiredSalary'], ['wf-2', 'referralSource']])) });
-    d.profile = { ...d.profile, linkedinUrl: 'https://linkedin.com/in/ada', githubUrl: 'https://github.com/ada', desiredSalary: '90000', referralSource: 'LinkedIn' };
+    d.profile = { ...d.profile, linkedinUrl: 'https://linkedin.com/in/ada', githubUrl: 'https://github.com/ada', desiredSalary: '90000', referralSource: 'LinkedIn', addressLine1: '1 Main St', city: 'Boston' };
     document.body.innerHTML = `<div data-automation-id="formField-a"><label>Github Link</label><input type="text"></div>
       <div data-automation-id="formField-b"><label>Current Salary</label><input type="text"></div>
-      <div data-automation-id="formField-c"><label>Were you referred by someone at Tanso? If so, who?</label><input type="text"></div>`;
+      <div data-automation-id="formField-c"><label>Were you referred by someone at Tanso? If so, who?</label><input type="text"></div>
+      <div data-automation-id="formField-d"><label>Location</label><input type="text"></div>`;
+    d.map = vi.fn().mockResolvedValue(new Map([['wf-0', 'linkedinUrl'], ['wf-1', 'desiredSalary'], ['wf-2', 'referralSource'], ['wf-3', 'addressLine1']]));
     await runAutofill(d as never);
-    expect(d.fill.mock.calls.map((c) => c[1])).toEqual(['https://github.com/ada']);
+    expect(d.fill.mock.calls.map((c) => c[1])).toEqual(['https://github.com/ada', 'Boston']);
   });
   it('a required agreement box is ticked only as an announced consent, whatever the mapper says (live Cornerstone NDA)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'backgroundCheckConsent']])), fill: vi.fn().mockResolvedValue('filled') });
@@ -209,6 +211,16 @@ describe('runAutofill', () => {
     expect(d.fill).toHaveBeenCalledWith(expect.objectContaining({ id: 'wf-0' }), true, undefined, []);
     expect(r.accepted).toBe(1);
     expect(formatReport(r)).toContain('Ticked 1 required consent box');
+  });
+  it("a site's default country that is not the applicant's is flagged and named (live Oracle: United Kingdom)", async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'country']])), fill: vi.fn().mockResolvedValue('skipped_nonempty') });
+    d.profile = { ...d.profile, country: 'United States' };
+    for (const [shown, flagged] of [['United Kingdom', true], ['United States of America', false]] as const) {
+      document.body.innerHTML = `<div data-automation-id="formField-a"><label>Country</label><input type="text" value="${shown}"></div>`;
+      const r = await runAutofill(d as never);
+      expect(r.attention.length).toBe(flagged ? 1 : 0);
+      if (flagged) expect(r.missed[0]).toContain('United Kingdom');
+    }
   });
   it('no resume stored -> resume field needs attention', async () => {
     const r = await runAutofill(deps({ resume: null }) as never);

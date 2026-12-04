@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { extractGeneric } from '../../src/generic/extract';
-import { fillGeneric, fillFileGeneric, optionsGeneric } from '../../src/generic/fill';
+import { fillGeneric, fillFileGeneric, optionsGeneric, withDial } from '../../src/generic/fill';
 
 const setup = (html: string) => { document.body.innerHTML = `<form id="f">${html}</form>`; return extractGeneric(document.getElementById('f')!)[0]!; };
 
@@ -21,6 +21,15 @@ describe('fillGeneric', () => {
     sel.value = '';
     expect(await fillGeneric(f, 'Company career site')).toBe('filled'); // the profile's default answer
     expect(sel.value).toBe('3');
+  });
+  it('phone: a box holding only the site\'s dial code takes the number (live Recruitee "+1", Teamtailor "+44")', async () => {
+    for (const [start, want] of [['+1', '+1 (917) 530-0223'], ['+44', '+1 (917) 530-0223'], ['+1 917', '+1 917']]) {
+      const f = setup(`<div><label for="p">Phone</label><input id="p" type="tel" value="${start}"></div>`);
+      await fillGeneric(f, '(917) 530-0223');
+      expect(document.querySelector('input')!.value).toBe(want);
+    }
+    expect(withDial('+33', '06 12 34 56 78')).toBe('+33 06 12 34 56 78');
+    expect(withDial('+44', '+44 20 7946 0958')).toBe('+44 20 7946 0958');
   });
   it('text: sets, fires input, never overwrites', async () => {
     let f = setup('<div><label for="a">First</label><input id="a"></div>');

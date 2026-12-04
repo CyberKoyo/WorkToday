@@ -6,6 +6,7 @@ import { CHOICES } from '../options/profileForm';
 import { setNativeValue, TEXT_INPUT } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
 import { today } from '../fill/dateParts';
+import { matchOption } from '../fill/matchOption';
 import { answerKey, answerable, essay, readAnswer, rememberable } from '../answers/remembered';
 // Every adapter's fields pass the same gate as generic discovery: clipped, squashed, faded or disabled boxes get nothing.
 import { seen } from '../generic/extract';
@@ -158,6 +159,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'linkedinUrl' || key === 'githubUrl' || key === 'websiteUrl') {
       if (/github/i.test(f.label)) key = 'githubUrl'; else if (/linked\s*in/i.test(f.label)) key = 'linkedinUrl';
     }
+    // "Location" asks where the applicant is: the city, never the street (live Gem, Rippling).
+    if (key === 'addressLine1' && /\blocation\b/i.test(f.label) && !/\b(address|street)\b/i.test(f.label)) key = 'city';
     // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary).
     if (key === 'desiredSalary' && /\b(current|present|last|previous|existing)\b/i.test(f.label)) key = null;
     // "Were you referred by someone at Tanso? If so, who?" asks for a name, not how they heard (live Personio).
@@ -316,6 +319,12 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     }
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).
     if (result === 'no_match' && readAnswer(f) !== null) result = 'skipped_nonempty';
+    // The site's own default country is not the applicant's (live Oracle: "United Kingdom" kept, so a UK address form
+    // and a +44 phone code): shown for the applicant to change, never counted as already answered.
+    if (key === 'country' && result === 'skipped_nonempty' && d.profile.country) {
+      const now = String(readAnswer(f) ?? '');
+      if (now && matchOption(d.profile.country, [now]) === -1) { result = 'filled'; missed.push(`${d.profile.country} (the page shows "${now}")`); }
+    }
     if (key === 'referralSource' && !sourceFollowUp && (result === 'filled' || result === 'skipped_nonempty')) sourcePick = String(readAnswer(f) ?? '') || null;
     previous = readAnswer(f);
     report.missed.push(...missed);
