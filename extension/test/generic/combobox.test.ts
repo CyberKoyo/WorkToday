@@ -316,3 +316,22 @@ describe('comboboxValue: a select-only combobox', () => {
     }
   });
 });
+
+describe('fillCombobox: react-select 5', () => {
+  it('picks among options that have ids but no role (live Pinpoint)', async () => {
+    document.body.innerHTML = `<div id="c"><div><div id="react-select-2-placeholder">Select...</div>
+      <input id="g" role="combobox" aria-readonly="true" inputmode="none" aria-controls="react-select-2-listbox" value=""></div></div>`;
+    const c = document.getElementById('c')!;
+    const input = document.getElementById('g')!;
+    input.addEventListener('mousedown', () => {
+      if (document.getElementById('react-select-2-listbox')) return;
+      c.insertAdjacentHTML('beforeend', `<div id="react-select-2-listbox"><div id="react-select-2-option-0">Male</div><div id="react-select-2-option-1">Female</div></div>`);
+      for (const o of c.querySelectorAll<HTMLElement>('[id*="-option-"]')) o.onclick = () => {
+        c.querySelector('#react-select-2-placeholder')!.outerHTML = `<div class="react-select__single-value">${o.textContent}</div>`;
+        document.getElementById('react-select-2-listbox')!.remove();
+      };
+    });
+    expect(await fillCombobox(c, 'Female', 300)).toBe('filled');
+    expect(comboboxValue(c)).toBe('Female');
+  });
+});
