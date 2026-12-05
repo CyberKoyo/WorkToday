@@ -57,6 +57,7 @@ export interface AutofillDeps {
 }
 
 // The applicant's own legal, pay and self-identification answers: a blank one is never Gemini's to supply.
+const FOREIGN_MONEY = /\b(PLN|EUR|GBP|INR|CAD|AUD|NZD|CHF|SEK|NOK|DKK|JPY|CNY|RMB|HKD|SGD|BRL|MXN|ZAR|NGN|GHS|KES|AED|ILS|zł|zloty|euros?|pounds?|rupees?)\b|[€£¥₹]/i;
 const NEVER_ASKED = new Set<ProfileKey>(['workAuthorized', 'requiresSponsorship', 'desiredSalary', 'gender', 'ethnicity', 'races',
   'veteranStatus', 'disabilityStatus', 'over18', 'relatedToEmployee', 'backgroundCheckConsent', 'referralSource']);
 const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a question for Gemini
@@ -170,6 +171,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'addressLine1' && /\blocation\b/i.test(f.label) && !/\b(address|street)\b/i.test(f.label)) key = 'city';
     // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary).
     if (key === 'desiredSalary' && /\b(current|present|last|previous|existing)\b/i.test(f.label)) key = null;
+    // The profile's figure is dollars: a box in another currency is the applicant's to work out (live Cornerstone:
+    // "Desired Monthly Salary (Gross PLN)" got 10000).
+    if (key === 'desiredSalary' && FOREIGN_MONEY.test(f.label)) key = null;
     // "Were you referred by someone at Tanso? If so, who?" asks for a name, not how they heard (live Personio).
     if (key === 'referralSource' && /\breferr(ed|al)\b/i.test(f.label) && /\b(who|name|someone|employee|person)\b/i.test(f.label)) key = null;
     // The mapper (and its cache) can put line 2 here.

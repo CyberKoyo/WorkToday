@@ -202,6 +202,14 @@ describe('runAutofill', () => {
     await runAutofill(d as never);
     expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['https://github.com/ada', 'Boston']);
   });
+  it('a salary box in another currency is left to the applicant (live Cornerstone: "Desired Monthly Salary (Gross PLN)")', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'desiredSalary'], ['wf-1', 'desiredSalary']])) });
+    d.profile = { ...d.profile, desiredSalary: '90000' };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Desired Monthly Salary (Gross PLN)</label><input type="text"></div>
+      <div data-automation-id="formField-b"><label>Desired salary (USD)</label><input type="text"></div>`;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Desired salary (USD)']);
+  });
   it('a required agreement box is ticked only as an announced consent, whatever the mapper says (live Cornerstone NDA)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'backgroundCheckConsent']])), fill: vi.fn().mockResolvedValue('filled') });
     d.profile = { ...d.profile, backgroundCheckConsent: 'yes' };
