@@ -35,6 +35,8 @@ export interface AtsAdapter {
   /** A step with no fields, passed by one press the applicant agreed to have made for them (Taleo's "I Accept" on its
    *  privacy agreement): that button, or null. */
   gate?(doc: Document): HTMLElement | null;
+  /** After the fill, before Next: saves what the fill left open (Dayforce's education record and its "Update"). */
+  finish?(doc: Document): Promise<void>;
   /** Click "Add" until there is one work/education group per profile entry. */
   ensureGroups(doc: Document, profile: Profile): Promise<void>;
 }

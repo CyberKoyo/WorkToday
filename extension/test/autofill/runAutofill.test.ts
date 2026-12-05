@@ -222,6 +222,12 @@ describe('runAutofill', () => {
       if (flagged) expect(r.missed[0]).toContain('United Kingdom');
     }
   });
+  it('a Minor box stays empty when the mapper says the field of study (live Dayforce)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'edu.fieldOfStudy']])) });
+    document.body.innerHTML = '<div data-automation-id="formField-a"><label>Minor</label><input type="text"></div>';
+    await runAutofill(d as never);
+    expect(d.fill).not.toHaveBeenCalled();
+  });
   it('no resume stored -> resume field needs attention', async () => {
     const r = await runAutofill(deps({ resume: null }) as never);
     expect(r.attention.map((f) => f.label)).toContain('Resume');

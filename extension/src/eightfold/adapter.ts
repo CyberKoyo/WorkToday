@@ -37,12 +37,19 @@ const fill: AtsAdapter['fill'] = async (f, value, timeoutMs, missed) => {
 };
 
 // Live Lockheed Martin: choosing the file first opens a privacy agreement ("I Agree"), and the resume is taken only
-// once it is agreed to. Not agreed for the applicant: the resume is left for them, flagged.
+// once it is agreed to. Agreed for the applicant (their choice, 2026-12-05) and reported on the banner as a consent.
 const agreement = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('[role="dialog"]')]
-  .some((d) => d.checkVisibility?.() !== false && /\bI agree\b/i.test(d.textContent ?? ''));
+  .find((d) => d.checkVisibility?.() !== false && /\bI agree\b/i.test(d.textContent ?? '')) ?? null;
 async function attachResume(f: ExtractedField, file: File) {
+  const doc = f.container.ownerDocument;
   const r = await fillFileGeneric(f, file);
-  return r === 'filled' && (await waitFor(() => (agreement(f.container.ownerDocument) ? true : null), 1500)) ? 'no_match' as const : r;
+  const dialog = r === 'filled' ? await waitFor(() => agreement(doc), 1500) : null;
+  if (!dialog) return r;
+  const agree = [...dialog.querySelectorAll<HTMLElement>('button')].find((b) => /^\s*I agree\s*$/i.test(b.textContent ?? ''));
+  if (!agree) return 'no_match' as const;
+  agree.click();
+  f.consented = true;
+  return (await waitFor(() => (agreement(doc) ? null : true), 3000)) ? r : 'no_match' as const;
 }
 
 export const eightfold: AtsAdapter = {

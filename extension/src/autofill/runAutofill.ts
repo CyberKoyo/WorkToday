@@ -155,6 +155,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'preferredName' && /\bpronouns?\b/i.test(f.label)) key = null;
     // The profile has no middle name; the mapper says first or preferred name (live Paylocity, Taleo, Oracle, Dayforce).
     if (/\bmiddle\b/i.test(f.label) && (key === 'firstName' || key === 'lastName' || key === 'preferredName')) key = null;
+    // The profile has no minor; the mapper says the field of study (live Dayforce).
+    if (/\bminor\b/i.test(f.label) && key === 'edu.fieldOfStudy') key = null;
     // A link box takes the site its label names (live Ashby: "Github Link" got the LinkedIn URL).
     if (key === 'linkedinUrl' || key === 'githubUrl' || key === 'websiteUrl') {
       if (/github/i.test(f.label)) key = 'githubUrl'; else if (/linked\s*in/i.test(f.label)) key = 'linkedinUrl';
@@ -241,6 +243,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       if (d.resumeDone) result = 'skipped_nonempty';
       else if (d.resume) result = await d.fillFile(f, d.resume);
       if (result === 'filled') resumeUploaded = true;
+      if (result === 'filled' && f.consented) { report.accepted!++; flag(f, '#3b82f6'); }
       else if (result === 'skipped_nonempty') resumeOnPage = true;
       else if (!d.resumeDone) console.warn('[workday-filler] resume not uploaded:', d.resume ? `${d.resume.name} -> ${result}` : 'no resume stored');
     } else if (key === 'cert.proof') {
