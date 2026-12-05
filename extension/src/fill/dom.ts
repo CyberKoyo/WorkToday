@@ -1,6 +1,7 @@
 import type { ProfileValue } from '../profile/profile';
 
-export const TEXT_INPUT = 'input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input[type="url"],input[type="number"]';
+// type="phone" is no input type (the browser makes it a text box), but sites write it (live Manatal).
+export const TEXT_INPUT = 'input:not([type]),input[type="text"],input[type="email"],input[type="tel"],input[type="phone"],input[type="url"],input[type="number"]';
 
 /** A dropdown's "nothing chosen" entry. Not always blank: JazzHR's is "-- No answer --" (value resumator_no_selection),
  *  Taleo's "Not Specified" (live 2026-11-30). */

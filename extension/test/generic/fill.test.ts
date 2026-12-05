@@ -41,6 +41,11 @@ describe('fillGeneric', () => {
     expect(await fillGeneric(f, '05/31/2027')).toBe('filled');
     expect(document.querySelector('input')!.value).toBe('2027-05-31');
   });
+  it('phone: a box written type="phone" is a text box (live Manatal)', async () => {
+    const f = setup('<div><label for="p">What is your phone number?</label><input id="p" type="phone"></div>');
+    expect(await fillGeneric(f, '(917) 530-0223')).toBe('filled');
+    expect(document.querySelector('input')!.value).toBe('(917) 530-0223');
+  });
   it('text: sets, fires input, never overwrites', async () => {
     let f = setup('<div><label for="a">First</label><input id="a"></div>');
     const onInput = vi.fn(); f.container.querySelector('input')!.addEventListener('input', onInput);

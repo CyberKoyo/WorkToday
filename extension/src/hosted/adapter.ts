@@ -66,6 +66,31 @@ function withJobscoreResume(fields: ExtractedField[], doc: Document): ExtractedF
   return [{ id: 'wf-resume', label: 'Resume (press "Add Resume or CV" to attach it)', kind: 'file', required: true, groupIndex: 0, container, profileKey: 'resumeFile' }, ...fields];
 }
 
+// Paylocity can ask for the resume first: "Apply with resume" opens over the form on load, still aria-hidden="true",
+// so its box is never read and the form's own lies under it (live 2026-12-04). The form's box always takes the resume
+// (choosing it closes the panel), with "Fill out application with my resume" unticked: the profile fills the form, not
+// the site's reading of the resume.
+const paylocityPanel = (doc: Document) => doc.getElementById('forceUploadResumeModal');
+const PAYLOCITY_PARSE = 'useAttachedResumeToFillOutApplication';
+function withPaylocityResume(fields: ExtractedField[], doc: Document): ExtractedField[] {
+  const input = doc.getElementById('btn-resume');
+  const panel = paylocityPanel(doc);
+  const shown = panel?.checkVisibility?.() ? panel.querySelector<HTMLElement>('.modal-footer') : null;
+  const container = shown ?? input?.parentElement;
+  if (!input || !container) return fields;
+  container.dataset.wfId = 'wf-resume';
+  return [{ id: 'wf-resume', label: 'Resume', kind: 'file', required: !!shown, groupIndex: 0, container, profileKey: 'resumeFile' },
+    ...fields.filter((f) => !(f.kind === 'file' && f.container.contains(input)) && !f.container.querySelector(`#${PAYLOCITY_PARSE}`))];
+}
+async function paylocityAttach(f: ExtractedField, file: File) {
+  const doc = f.container.ownerDocument;
+  const input = doc.getElementById('btn-resume');
+  if (f.id !== 'wf-resume' || !input?.parentElement) return fillFileGeneric(f, file);
+  const parse = doc.getElementById(PAYLOCITY_PARSE) as HTMLInputElement | null;
+  if (parse?.checked) safeClick(parse);
+  return fillFileGeneric({ ...f, container: input.parentElement }, file);
+}
+
 // JazzHR hides its file box until "Attach resume" is picked over "Paste resume"; pick it unless the applicant chose already.
 async function jazzAttach(doc: Document) {
   const hidden = (id: string) => !!doc.getElementById(id)?.classList.contains('none');
@@ -199,7 +224,8 @@ export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
   hosted('jazzhr', /\.applytojob\.com$/, /^/, {}, { prepare: jazzAttach }),
   hosted('recruitee', /\.recruitee\.com$/),
-  hosted('paylocity', /^recruiting\.paylocity\.com$/),
+  hosted('paylocity', /^recruiting\.paylocity\.com$/, /^/, {}, {
+    extract: (doc) => withPaylocityResume(genericWith({}).extract(doc), doc), fillFile: paylocityAttach }),
   hosted('gem', /^jobs\.gem\.com$/),
   hosted('breezy', /\.breezy\.hr$/),
   hosted('pinpoint', /\.pinpointhq\.com$/),

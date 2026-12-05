@@ -195,6 +195,21 @@ describe('hosted listing', () => {
     expect(resume.required).toBe(true);
     expect(await a.fillFile(resume, new File(['x'], 'cv.pdf'))).toBe('no_match');
   });
+  it('paylocity: the resume goes in the form\'s own box, even under "Apply with resume", and the site does not refill the form from it', async () => {
+    document.body.innerHTML = `<form><label for="fn">First Name</label><input id="fn"><label for="em">Email</label><input id="em" type="email">
+      <div class="rounded-box"><div><div><input id="btn-resume" type="file" style="display: none"><button type="button">Select Resume to Upload</button></div></div>
+      <div><input id="useAttachedResumeToFillOutApplication" type="checkbox" checked><label for="useAttachedResumeToFillOutApplication">Fill out application with my resume</label></div></div></form>
+      <div aria-hidden="true" class="modal" id="forceUploadResumeModal" role="dialog"><div class="modal-footer"><div><input id="btn-forceResume" type="file" style="display: none"><button type="button">Upload Resume</button></div></div></div>`;
+    const a = pickAdapter(new URL('https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4642525'))!;
+    const fields = a.extract(document);
+    expect(fields.map((f) => [f.label, f.kind])).toEqual([['Resume', 'file'], ['First Name', 'text'], ['Email', 'text']]);
+    expect(fields[0]!.container.closest('.modal')).not.toBeNull(); // the panel on screen is where it is seen
+    const sent: string[] = [];
+    document.getElementById('btn-resume')!.addEventListener('change', () => sent.push('btn-resume'));
+    expect(await a.fillFile(fields[0]!, new File(['x'], 'cv.pdf'))).toBe('filled');
+    expect(sent).toEqual(['btn-resume']);
+    expect((document.getElementById('useAttachedResumeToFillOutApplication') as HTMLInputElement).checked).toBe(false);
+  });
   it('avature: its Questions step, with no name or email, still shows the banner', () => {
     document.body.innerHTML = '<form class="form form--step2 tpt_wizard"><label for="q">Tell us how you first discovered this job</label>'
       + '<select id="q"><option></option><option>LinkedIn</option></select></form>';
