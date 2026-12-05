@@ -48,6 +48,10 @@ describe('nextButton', () => {
     document.body.innerHTML = '<input type="submit" value="Next">';
     expect(nextButton(document)).toBe(document.querySelector('input'));
   });
+  it("SmartRecruiters' spl-button, never its Submit (live Western Digital)", () => {
+    document.body.innerHTML = '<spl-button type="primary"><span>Submit</span></spl-button><spl-button type="primary"><span>Next</span></spl-button>';
+    expect(nextButton(document)).toBe(document.querySelectorAll('spl-button')[1]);
+  });
   it('never the final submit, a hidden or a disabled button', () => {
     document.body.innerHTML = `<button>Submit</button><button>Submit Application</button><input type="submit" value="Finish Later">
       <button>Apply</button><div style="display: none;"><button>Continue</button></div><button disabled>Next</button>`;

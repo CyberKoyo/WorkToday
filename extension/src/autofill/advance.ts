@@ -29,7 +29,8 @@ export function blankRequired(root: Document | ShadowRoot): boolean {
 // Only these exact names move to the next step: "Submit", "Apply" or "Finish Later" can never match.
 const NEXT = /^(next( step)?|continue|save (and|&) (continue|next))$/i;
 
-const BUTTON = 'button,input[type="submit"],input[type="button"],[role="button"]';
+// spl-button: SmartRecruiters' button, its real <button> in a shadow root; the host takes the click (live 2026-12-05).
+const BUTTON = 'button,input[type="submit"],input[type="button"],[role="button"],spl-button';
 const isNext = (b: HTMLElement) => NEXT.test(clean(b instanceof HTMLInputElement ? b.value : b.textContent));
 
 /** The step's Next button, never the final submit. */

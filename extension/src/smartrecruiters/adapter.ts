@@ -1,6 +1,10 @@
 import type { AtsAdapter } from '../ats/types';
-import { clean, type ExtractedField } from '../ats/field';
+import { clean, type ExtractedField, type FillResult } from '../ats/field';
+import type { ProfileValue } from '../profile/profile';
 import { fillGeneric, fillFileGeneric } from '../generic/fill';
+import { asText, waitFor } from '../fill/dom';
+import { matchOption } from '../fill/matchOption';
+import { degreeWord } from '../fill/degree';
 import { addEntries, deep } from './entries';
 
 // SmartRecruiters' "oneclick" apply page (live Wellmark, 2026-11-17). Every field is a web component in the page whose
@@ -14,6 +18,82 @@ const SR = {
 
 const form = (doc: Document) => doc.querySelector<HTMLElement>(SR.form);
 
+// The "Preliminary questions" step after Next (live Western Digital, 2026-12-05): its questions sit in one shadow root,
+// each labelled by a slotted span. Lists are autocompletes whose options exist only once something is typed; the
+// privacy-notice box below them (oc-consent) is left to the applicant.
+const SQ = {
+  root: 'sr-screening-questions-form',
+  question: 'sr-question-field-text,sr-question-field-select,sr-question-field-radio',
+  control: 'spl-input,spl-textarea,spl-autocomplete,spl-multiselect-autocomplete,spl-radio-group',
+  label: '[slot="label-content"]',
+  option: 'spl-select-option',
+} as const;
+const screening = (doc: Document) => doc.querySelector(SQ.root)?.shadowRoot ?? null;
+
+function deepAll(root: Element | ShadowRoot, sel: string, out: HTMLElement[] = []): HTMLElement[] {
+  if (root instanceof Element && root.shadowRoot) deepAll(root.shadowRoot, sel, out);
+  out.push(...root.querySelectorAll<HTMLElement>(sel));
+  for (const el of root.querySelectorAll('*')) if (el.shadowRoot) deepAll(el.shadowRoot, sel, out);
+  return out;
+}
+
+function screeningFields(doc: Document): ExtractedField[] {
+  return [...(screening(doc)?.querySelectorAll<HTMLElement>(SQ.question) ?? [])].flatMap((q, i): ExtractedField[] => {
+    const host = q.querySelector<HTMLElement>(SQ.control);
+    const label = clean(q.querySelector(SQ.label)?.textContent);
+    if (!host || !label) return [];
+    const id = `wf-q${i}`;
+    host.dataset.wfId = id;
+    const radios = [...host.querySelectorAll('spl-radio')];
+    const kind = radios.length ? 'radio' : host.matches('spl-textarea') ? 'textarea' : host.matches('spl-input') ? 'text' : 'select';
+    return [{
+      id, label, kind, groupIndex: 0, container: host, required: host.hasAttribute('required'),
+      ...(radios.length ? { options: radios.map((r) => r.getAttribute('label') ?? '') } : {}),
+      ...(host.matches('spl-multiselect-autocomplete') ? { multi: true } : {}),
+    }];
+  });
+}
+
+const NOTHING = /^no (results|matches)/i;
+const type = (input: HTMLInputElement, text: string) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true })); // heard on the host, past the shadow root
+};
+
+// A space lists every option; a long list may show only some, so the answer, its degree word and its words are searched next.
+async function pickOptions(host: HTMLElement, value: ProfileValue, timeoutMs: number, missed?: string[]): Promise<FillResult> {
+  const input = deep<HTMLInputElement>(host, 'input[role="combobox"]');
+  if (!input) return 'error';
+  const multi = host.matches('spl-multiselect-autocomplete');
+  if (!multi && input.value.trim()) return 'skipped_nonempty';
+  let picked = 0;
+  for (const want of Array.isArray(value) ? value : [asText(value)]) {
+    const words = want.split(/\s+/).filter((w) => w.length >= 4);
+    let hit: HTMLElement | null = null;
+    for (const q of new Set([' ', want, degreeWord(want) ?? '', ...(words.length > 1 ? words : [])].filter(Boolean))) {
+      type(input, q);
+      hit = await waitFor(() => {
+        const l = deepAll(host, SQ.option).filter((o) => !NOTHING.test(clean(o.textContent)));
+        const i = l.length ? matchOption(want, l.map((o) => clean(o.textContent))) : -1;
+        return i === -1 ? null : l[i]!;
+      }, Math.min(timeoutMs, 1500));
+      if (hit) break;
+    }
+    if (hit) { hit.click(); picked++; } else missed?.push(want);
+  }
+  if (!picked) type(input, '');
+  return picked ? 'filled' : 'no_match';
+}
+
+function pickRadio(group: HTMLElement, value: ProfileValue): FillResult {
+  const radios = [...group.querySelectorAll<HTMLElement>('spl-radio')];
+  if (radios.some((r) => r.getAttribute('aria-checked') === 'true')) return 'skipped_nonempty';
+  const i = matchOption(asText(value), radios.map((r) => r.getAttribute('label') ?? ''));
+  if (i === -1) return 'no_match';
+  radios[i]!.click();
+  return 'filled';
+}
+
 const control = (host: HTMLElement) => deep<HTMLInputElement | HTMLTextAreaElement>(host, 'input:not([role="combobox"]),textarea');
 // The field stays the host (highlighting and its clean-up work in the page); the fill goes to the input inside.
 const inner = (f: ExtractedField): ExtractedField => ({ ...f, container: control(f.container) ?? f.container });
@@ -21,7 +101,7 @@ const inner = (f: ExtractedField): ExtractedField => ({ ...f, container: control
 export const smartrecruiters: AtsAdapter = {
   id: 'smartrecruiters',
   detect: (u) => u.hostname === 'jobs.smartrecruiters.com',
-  isFormPage: (doc) => !!form(doc)?.querySelector(SR.field),
+  isFormPage: (doc) => !!form(doc)?.querySelector(SR.field) || !!screening(doc)?.querySelector(SQ.question),
   stepKey: (doc) => `${doc.defaultView?.location.pathname ?? ''}|${clean(form(doc)?.querySelector(SR.title)?.textContent)}`,
   extract: (doc) => [...(form(doc)?.querySelectorAll<HTMLElement>(SR.field) ?? [])].flatMap((host, i): ExtractedField[] => {
     if (host.closest('oc-experience,oc-education')) return []; // an Add editor's, filled by addEntries
@@ -38,9 +118,10 @@ export const smartrecruiters: AtsAdapter = {
     };
     if (file) f.profileKey = 'resumeFile';
     return [f];
-  }),
-  fill: (f, value, timeoutMs, missed) => fillGeneric(inner(f), value, timeoutMs, missed),
+  }).concat(screeningFields(doc)),
+  fill: (f, value, timeoutMs = 3000, missed) => (f.container.matches('spl-radio-group') ? Promise.resolve(pickRadio(f.container, value))
+    : f.container.matches('spl-autocomplete,spl-multiselect-autocomplete') ? pickOptions(f.container, value, timeoutMs, missed)
+      : fillGeneric(inner(f), value, timeoutMs, missed)),
   fillFile: (f, file) => fillFileGeneric(inner(f), file),
-  // shortcut: the screening step after Next is not seen live (it needs a real applicant); read it once seen.
   ensureGroups: (doc, p) => addEntries(doc, p),
 };
