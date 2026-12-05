@@ -309,8 +309,8 @@ describe('fillCombobox: no match', () => {
 });
 
 describe('comboboxValue: a select-only combobox', () => {
-  it('showing its placeholder holds no answer (live Rippling "Select...", Zoho "-None-")', () => {
-    for (const [shown, value] of [['Select...', ''], ['-None-', ''], ['Please select', ''], ['Female', 'Female']]) {
+  it('showing its placeholder holds no answer (live Rippling "Select...", Zoho "-None-", Paylocity "--")', () => {
+    for (const [shown, value] of [['Select...', ''], ['-None-', ''], ['Please select', ''], ['--', ''], ['Female', 'Female']]) {
       document.body.innerHTML = `<div id="c"><div role="combobox" tabindex="0">${shown}</div></div>`;
       expect(comboboxValue(document.getElementById('c')!)).toBe(value);
     }
