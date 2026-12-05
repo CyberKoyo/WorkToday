@@ -94,7 +94,10 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
         // The option that is the answer, or ends with it after its category (live BrassRing skills: "Programming
         // Languages - Python", listed after "Python - Errors and Exceptions in Python"). A list of several choices
         // takes nothing looser: a near miss there is a wrong skill added.
-        let i = texts.findIndex((x) => norm(x) === norm(want) || norm(x.split(' - ').at(-1)!) === norm(want));
+        // Among options naming the tie-break, also one led by the answer (live Zoho: "New York, New York, New York,
+        // United States - 10001" for New York, NY). Not without it: "11372, Floral Park" and "11372, Flushing" tie.
+        let i = texts.findIndex((x) => norm(x) === norm(want) || norm(x.split(' - ').at(-1)!) === norm(want)
+          || (set === named && norm(x.split(',')[0]!) === norm(want)));
         if (i === -1 && !append) i = matchOption(want, texts);
         if (i !== -1) return set[i]!;
       }

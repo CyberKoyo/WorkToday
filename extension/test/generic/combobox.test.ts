@@ -83,6 +83,13 @@ describe('fillCombobox: Oracle cx-select grid', () => {
     document.body.innerHTML = '';
     expect(await fillCombobox(fakeCxSelect('postalCode', zips, { searchOnly: true }), '11372', 200, 'Astoria')).toBe('no_match');
   });
+  it('a city is the option led by its name in the applicant\'s state (live Zoho Lyte)', async () => {
+    const live = ['York, York, Maine, United States - 03909', 'New York, New York, New York, United States - 10001',
+      'New York, New York, New York, United States - 10002'];
+    const c = fakeCxSelect('city', live, { searchOnly: true });
+    expect(await fillCombobox(c, 'New York', 200, 'New York')).toBe('filled');
+    expect(comboboxValue(c)).toBe('New York, New York, New York, United States - 10001');
+  });
   it('an address lookup takes the suggestion with the ZIP (live Oracle: the same street in Hawaii came first)', async () => {
     const live = ['74-12 35TH AVE, KEAAU, HAWAII', '74-12 35TH AVE, QUEENS, NEW YORK', '74-12 35TH AVE, KEAAU, HAWAII, 96749',
       '74-12 35TH AVE NE, NAPLES, FLORIDA', '74-12 35TH AVE, QUEENS, NEW YORK, 11372', '74-12 35TH AVE, QUEENS, NEW YORK, 11106'];
