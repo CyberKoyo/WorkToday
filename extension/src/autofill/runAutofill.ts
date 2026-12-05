@@ -249,8 +249,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     } else if (key === 'resumeFile') {
       if (d.resumeDone) result = 'skipped_nonempty';
       else if (d.resume) result = await d.fillFile(f, d.resume);
-      if (result === 'filled') resumeUploaded = true;
-      if (result === 'filled' && f.consented) { report.accepted!++; flag(f, '#3b82f6'); }
+      if (result === 'filled') { resumeUploaded = true; if (f.consented) { report.accepted!++; flag(f, '#3b82f6'); } }
       else if (result === 'skipped_nonempty') resumeOnPage = true;
       else if (!d.resumeDone) console.warn('[workday-filler] resume not uploaded:', d.resume ? `${d.resume.name} -> ${result}` : 'no resume stored');
     } else if (key === 'cert.proof') {
