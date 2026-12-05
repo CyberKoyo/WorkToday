@@ -210,6 +210,15 @@ describe('hosted listing', () => {
     expect(sent).toEqual(['btn-resume']);
     expect((document.getElementById('useAttachedResumeToFillOutApplication') as HTMLInputElement).checked).toBe(false);
   });
+  it('rippling: its resume is named by the label past the upload status, not its help text (live 2026-12-05)', () => {
+    document.body.innerHTML = `<form><div data-testid="field"><div><label for="fn">First name</label><input id="fn" type="text"></div></div>
+      <div data-testid="field"><div><label for="em">Email</label><input id="em" type="email"></div></div>
+      <div data-testid="field"><div><span id="field-4-label">Résumé</span><span>*</span></div><div><div id="file-input-6">Total 0 file selected</div>
+        <label data-testid="resume" aria-labelledby="file-input-6 field-4-label" aria-describedby="field-4-helptext"><input accept=".pdf" type="File"><button type="button"><span>Drop or select (.doc / .docx / .pdf)</span></button></label>
+        <span id="field-4-helptext">The résumé will be parsed to fill in the application details</span></div></div></form>`;
+    const a = pickAdapter(new URL('https://ats.rippling.com/skillable-careers/jobs/84e7de11-6932-40d7-b900-b0f03415d339/apply'))!;
+    expect(a.extract(document).find((f) => f.kind === 'file')?.label).toBe('Résumé');
+  });
   it('avature: its Questions step, with no name or email, still shows the banner', () => {
     document.body.innerHTML = '<form class="form form--step2 tpt_wizard"><label for="q">Tell us how you first discovered this job</label>'
       + '<select id="q"><option></option><option>LinkedIn</option></select></form>';

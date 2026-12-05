@@ -45,7 +45,7 @@ export const PLATFORMS: Platform[] = [
       ['Attach Résumé / CV', 'file', false], ['Gender', 'select'], ['Allow us to process your personal information.', 'checkbox', true]],
     fill: [[/^Email Address$/, 'ada@example.com', value, 'ada@example.com']] },
   { id: 'rippling', url: 'https://ats.rippling.com/skillable-careers/jobs/ac46ccb4-e6a6-4ce0-bf8d-e573c971d173/apply?step=application',
-    fields: [[/résumé/, 'file'], ['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['Phone number', 'text', true],
+    fields: [[/^résumé$/i, 'file'], ['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['Phone number', 'text', true],
       ['LinkedIn Link', 'text', true], ['Cover letter', 'file'], [/^Are you legally authorized to work in the U\.S\.\?$/, 'select', true]],
     fill: [[/^Last name$/, 'Lovelace', value, 'Lovelace']] },
   { id: 'teamtailor', url: 'https://ensek.teamtailor.com/jobs/8657790-principal-data-engineer',

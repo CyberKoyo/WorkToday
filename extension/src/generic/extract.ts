@@ -294,7 +294,10 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     // A drop zone's <label> is often just its prompt ("Drop or select", live Rippling); the question is beside it.
     // Then the <label for> if the zone has one (live Homerun: aria-labelledby names the prompt, the <label> the question).
     const forLabel = () => (first.id ? scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`) : null);
-    const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
+    // Or the other names its aria-labelledby gives, past the upload's status (live Rippling: "Total 0 file selected", "Résumé").
+    const named = () => (lab?.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)
+      .map((id) => clean(scopeOf(lab!).getElementById(id)?.textContent)).filter((t) => t && !DROP_PROMPT.test(t)).join(' ');
+    const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? named() || textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
     // A lone box or dropdown with its own <label for> in a fieldset is named by that label, not the legend: Taleo's
     // "Place of Residence" holds Country alone until it is picked (State then unlocks), live 2026-11-30.
     const ownFor = ownBox && !isGroup && (kind === 'text' || kind === 'select') && first.id

@@ -68,6 +68,11 @@ interface Leftover { flag: boolean; keyed: boolean }
 // "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?", and a
 // conflict-of-interest disclosure (live Greenhouse Robinhood: "any Personal/Familial Relationships …; any Outside
 // Business Activities …").
+const importBox = (label: string) => {
+  const i = label.search(/\b(import|auto-?fill|parse[ds]?|populate)\b/i);
+  const r = label.search(/r[eé]sum[eé]|\bcv\b/i);
+  return i !== -1 && (r === -1 || i < r);
+};
 const AGREEMENT = /\bi (agree|accept|acknowledge|consent)\b|\bnon-?disclosure\b|\bagreement\b|\bterms (and|&) conditions\b|\bprivacy (policy|statement|notice)\b/i;
 const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)|\bfamilial relationships?\b|\boutside business activit/i;
 
@@ -175,10 +180,12 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'referralSource' && f.options?.length && f.options.every((o) => /^(yes|no)$/i.test(o.trim()))) key = null;
     // A work or school entry's dates: the mapper can leave one out (live Avature: "End Date" in "Work Experience").
     if (!key && f.kind === 'date') key = entryDate(f.label, f.section ?? '');
-    // A resume-import box re-parses the resume and resets the form (live Oracle); it is never the resume upload. A
-    // required one is the form's resume, whatever the site then reads from it (live Rippling: "Résumé The résumé will
-    // be parsed to fill in the application details").
-    if (key === 'resumeFile' && !f.required && /\b(import|auto-?fill|parse[ds]?|populate)\b/i.test(f.label)) key = null;
+    // A file box named for the resume is the resume, whatever the mapper made of it (live Rippling).
+    if (!key && f.kind === 'file' && /\b(r[eé]sum[eé]|cv)\b/i.test(f.label)) key = 'resumeFile';
+    // A resume-import box re-parses the resume and resets the form (live Oracle: "Import your profile from resume",
+    // "Autofill with resume"); it is never the resume upload. Help text after the resume's own name is not that (live
+    // Rippling: "Résumé The résumé will be parsed to fill in the application details"), nor is a required box.
+    if (key === 'resumeFile' && !f.required && importBox(f.label)) key = null;
     // A certification's upload wants its proof, never the resume (the mapper or its cache can say resume).
     if (key === 'resumeFile' && /\b(certifi|licen[sc]e)/i.test(`${f.label} ${f.section ?? ''}`)) key = 'cert.proof';
     // One resume per run, and never as the cover letter or an extra document (live Oracle: the resume was attached
