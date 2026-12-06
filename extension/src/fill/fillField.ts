@@ -1,7 +1,7 @@
 import { SEL } from '../workday/selectors';
 import { clean, type ExtractedField, type FillResult } from '../ats/field';
 import { matchOption, norm } from './matchOption';
-import { asText, rawSet, setNativeValue, typeChars, waitFor, pressKey, setFilesViaDataTransfer } from './dom';
+import { asText, rawSet, setNativeValue, waitFor, pressKey, setFilesViaDataTransfer } from './dom';
 import type { ProfileValue } from '../profile/profile';
 import { today } from './dateParts';
 import { companyFromUrl } from '../tracker/company';
@@ -198,9 +198,12 @@ export async function fillField(f: ExtractedField, value: ProfileValue, timeoutM
           todayCell.click();
           return 'filled';
         }
-        if (month) typeChars(month, m[2]!);
-        if (day) typeChars(day, m[3] ?? '01'); // most profile dates stop at the month
-        typeChars(year, m[1]!);
+        // Each part whole, in one change: typed a digit at a time, the year's "2", "20", "202" left Workday's date
+        // as "07/" though the box showed 2026, and Save refused it ("Invalid Date", live NVIDIA 2026-12-06).
+        const enter = (el: HTMLInputElement, v: string) => { el.focus(); rawSet(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+        if (month) enter(month, m[2]!);
+        if (day) enter(day, m[3] ?? '01'); // most profile dates stop at the month
+        enter(year, m[1]!);
         // Workday keeps the date only once focus really leaves it; without this Save reports "From is required" (live RTX).
         year.blur();
         return 'filled';

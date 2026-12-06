@@ -109,11 +109,14 @@ describe('fillField', () => {
     const f = setup(wrap('<label>State</label><button aria-haspopup="listbox" type="button">Select One</button>'));
     expect(await fillField(f, 'CA', 100)).toBe('error');
   });
-  it('date: types month and year', async () => {
+  it('date: enters month and year, each whole in one change (live NVIDIA: digit by digit left "Invalid Date: 07/")', async () => {
     const f = setup(wrap('<label>From</label><input data-automation-id="dateSectionMonth-input"><input data-automation-id="dateSectionYear-input">'));
+    const seen: string[] = [];
+    f.container.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => seen.push(i.value)));
     expect(await fillField(f, '2020-03')).toBe('filled');
     const [m, y] = f.container.querySelectorAll('input');
     expect([m!.value, y!.value]).toEqual(['03', '2020']);
+    expect(seen).toEqual(['03', '2020']);
   });
   it('date: a day box takes the first of the month', async () => {
     const f = setup(wrap('<label>Date Issued</label><input data-automation-id="dateSectionMonth-input"><input data-automation-id="dateSectionDay-input"><input data-automation-id="dateSectionYear-input">'));
