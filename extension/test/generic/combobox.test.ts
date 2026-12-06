@@ -224,6 +224,14 @@ describe('fillCombobox', () => {
     expect(await fillGeneric(f!, 'New York City', 200)).toBe('filled');
     expect(input.value).toBe('New York City, NY, USA');
   });
+  it('a dropdown holding its hidden list inside reads only what it shows (live Paylocity)', () => {
+    document.body.innerHTML = `<div role="combobox" tabindex="0" class="rw-dropdownlist"><div class="rw-input">--</div>
+      <div class="rw-popup-container" style="display:none"><ul role="listbox"><li role="option">--</li><li role="option">Yes</li><li role="option">No</li></ul></div></div>`;
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    expect(comboboxValue(box)).toBe('');
+    box.querySelector('.rw-input')!.textContent = 'Yes';
+    expect(comboboxValue(box)).toBe('Yes');
+  });
   it('finds a list opened outside the popup it names (live Zoho Lyte)', async () => {
     document.body.innerHTML = '<lyte-dropdown id="d1"><div role="combobox" tabindex="0" aria-controls="d1"><span>None</span></div></lyte-dropdown>';
     const box = document.querySelector<HTMLElement>('[role="combobox"]')!;

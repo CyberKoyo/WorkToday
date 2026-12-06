@@ -18,7 +18,10 @@ export function comboboxValue(c: HTMLElement): string {
   // chosen, a placeholder (Zoho Recruit's Lyte: "-None-", "None", live 2026-11-30).
   const box = findBox(c);
   if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) {
-    const t = clean(box.textContent);
+    // Without the list it may hold, hidden, inside (live Paylocity's react-widgets: "--" then "--YesNo").
+    const shown = box.cloneNode(true) as HTMLElement;
+    shown.querySelectorAll('[role="listbox"]').forEach((l) => l.remove());
+    const t = clean(shown.textContent);
     // …or "Select..." (live Rippling: Gender, Veteran Status and its screening lists were counted as answered).
     return /^-*\s*none\s*-*$/i.test(t) || PLACEHOLDER.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
   }
