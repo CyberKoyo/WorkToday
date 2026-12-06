@@ -27,6 +27,8 @@ export interface AutofillReport {
   advanced?: boolean;
   /** Required consent boxes ticked for the applicant, highlighted for reading. */
   accepted?: number;
+  /** An e-signature step signed with the applicant's name (and initials): agreed for them (their choice, 2026-12-06). */
+  signed?: boolean;
   /** One line per field: what it was taken for and what happened. Labels only, for "Copy details" on the banner. */
   log?: string[];
 }
@@ -75,6 +77,8 @@ const importBox = (label: string) => {
   return i !== -1 && (r === -1 || i < r);
 };
 const AGREEMENT = /\bi (agree|accept|acknowledge|consent)\b|\bnon-?disclosure\b|\bagreement\b|\bterms (and|&) conditions\b|\bprivacy (policy|statement|notice)\b/i;
+// An e-signature step (live Taleo: "eSignature", "By my eSignature below, I certify…", full name and Initials boxes).
+const SIGNING = /\be-?sign(ature|ed)?\b|\belectronic(ally)?\s+sign/i;
 const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)|\bfamilial relationships?\b|\boutside business activit/i;
 
 function entryDate(label: string, section: string): ProfileKey | null {
@@ -160,7 +164,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // The mapper reads "Pronouns" as the preferred name (live Ashby).
     if (key === 'preferredName' && /\bpronouns?\b/i.test(f.label)) key = null;
     // The profile has no middle name; the mapper says first or preferred name (live Paylocity, Taleo, Oracle, Dayforce).
-    if (/\bmiddle\b/i.test(f.label) && (key === 'firstName' || key === 'lastName' || key === 'preferredName')) key = null;
+    const middleName = /\bmiddle\s+(name|initial)\b/i.test(f.label) && !f.profileKey;
+    if (middleName) key = null;
     // The profile has no minor; the mapper says the field of study (live Dayforce).
     if (/\bminor\b/i.test(f.label) && key === 'edu.fieldOfStudy') key = null;
     // A link box takes the site its label names (live Ashby: "Github Link" got the LinkedIn URL).
@@ -213,6 +218,15 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     const bareName = /^(your\s+)?name$/i.test(f.label.trim()) && !f.profileKey && (!key || key === 'firstName' || key === 'lastName');
     const fullName = f.kind === 'text' && (bareName || /\bfull\s+(legal\s+)?name\b|\bsignature\b/i.test(f.label))
       ? [d.profile.firstName, d.profile.lastName].filter(Boolean).join(' ') : '';
+    // Initials are the name's first letters (live Taleo eSignature: Gemini guessed them before).
+    const initials = f.kind === 'text' && /^(your\s+)?initials$/i.test(f.label.trim())
+      ? [d.profile.firstName, d.profile.lastName].map((n) => n?.trim()[0]?.toUpperCase() ?? '').join('') : '';
+    // Typing the name on a signature step signs it: announced on the banner like a consent.
+    const signs = (!!fullName || !!initials) && SIGNING.test(`${f.label} ${f.section ?? ''} ${f.container.ownerDocument.title}`);
+    // "Highest level of education achieved" with no degree finished yet: the list's no-degree choice (live BrassRing:
+    // N/A / Associate's / Bachelor's…, left blank for a BS due 2028). A finished degree stays the mapper's and Gemini's.
+    const noDegreeYet = (f.kind === 'select' || f.kind === 'radio') && !f.profileKey && /\bhighest\b/i.test(f.label)
+      && /\b(education|degree)\b/i.test(f.label) && !d.profile.education.some((e) => e.endDate && e.endDate <= new Date().toISOString().slice(0, 7));
     // A signature's date is today's (live JazzHR: a bare "Date" box with a calendar beside the signing name).
     const signDate = (f.kind === 'text' || f.kind === 'date')
       && /^(today'?s\s+)?date$|\bdate\s+signed\b|\bsignature\s+date\b|\bsigned\s+(on|date)\b/i.test(f.label.trim());
@@ -256,6 +270,22 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       const box = f.container.matches('input') ? f.container as HTMLInputElement : f.container.querySelector<HTMLInputElement>('input');
       if (box && d.profile.lastName && box.value.trim() === d.profile.firstName) setNativeValue(box, '');
       result = await d.fill(f, fullName, undefined, missed);
+      if (result === 'filled' && signs) { report.signed = true; flag(f, '#3b82f6'); }
+    } else if (initials) {
+      result = await d.fill(f, initials, undefined, missed);
+      if (result === 'filled' && signs) { report.signed = true; flag(f, '#3b82f6'); }
+    } else if (noDegreeYet) {
+      const options = f.options ?? (await d.options?.(f).catch(() => []) ?? []);
+      const pick = options.find((o) => /\b(high school|secondary|ged)\b/i.test(o)) ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
+      result = pick ? await d.fill(f, pick, undefined, missed) : 'no_match';
+      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+    } else if (middleName) {
+      // Nothing to put there, nor for Gemini to guess. The first name an earlier run left in it (live Taleo keeps it
+      // in the account: "Koyo Koyo Keiter") is ours to clear.
+      const box = f.container.matches('input') ? f.container as HTMLInputElement : f.container.querySelector<HTMLInputElement>('input');
+      const left = box?.value.trim().toLowerCase();
+      if (box && left && [d.profile.firstName, d.profile.preferredName].some((n) => n?.trim().toLowerCase() === left)) setNativeValue(box, '');
+      result = 'skipped_nonempty';
     } else if (key === 'resumeFile') {
       if (d.resumeDone) result = 'skipped_nonempty';
       else if (d.resume) result = await d.fillFile(f, d.resume);
@@ -418,5 +448,6 @@ export function formatReport(r: AutofillReport): string {
   const answered = r.answered?.length ? ` Answered ${r.answered.length} for you (blue): check them.` : '';
   const failed = r.answerError ? ` Gemini could not answer the rest: ${r.answerError}` : '';
   const accepted = r.accepted ? ` Ticked ${r.accepted} required consent box${r.accepted > 1 ? 'es' : ''} (blue): read what you are agreeing to.` : '';
-  return `Filled ${r.filled} fields.${recalled}${answered}${accepted} ${r.skipped} already had values. ${r.attention.length} need your attention (highlighted).${missed}${failed} ${r.advanced ? 'Moving to the next step.' : 'Review, then continue.'}`;
+  const signed = r.signed ? ' Signed the e-signature with your name (blue): read what you are signing.' : '';
+  return `Filled ${r.filled} fields.${recalled}${answered}${accepted}${signed} ${r.skipped} already had values. ${r.attention.length} need your attention (highlighted).${missed}${failed} ${r.advanced ? 'Moving to the next step.' : 'Review, then continue.'}`;
 }

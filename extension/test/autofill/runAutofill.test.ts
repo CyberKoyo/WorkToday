@@ -634,6 +634,61 @@ describe('runAutofill', () => {
       ['Full Name', 'Koyo Keiter'], ['Electronic Signature', 'Koyo Keiter'], ['First Name', 'Koyo'],
     ]);
   });
+  it('signs an e-signature step with the full name and initials, announced on the banner (live Taleo eSignature)', async () => {
+    const base = deps();
+    document.title = 'eSignature';
+    document.body.innerHTML = `
+      <div data-automation-id="formField-a"><label>Please enter your full name:*</label><input type="text"></div>
+      <div data-automation-id="formField-b"><label>Initials*</label><input type="text"></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    const answer = vi.fn().mockResolvedValue(new Map());
+    const r = await runAutofill({ ...base, extract: () => extractFields(document), fill, answer,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null]])),
+      profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
+    document.title = '';
+    expect(fill.mock.calls.map((c) => [c[0].label, c[1]])).toEqual([['Please enter your full name:', 'Koyo Keiter'], ['Initials', 'KK']]);
+    expect(answer).not.toHaveBeenCalled(); // initials are not Gemini's guess
+    expect(r.signed).toBe(true);
+    expect(formatReport(r)).toMatch(/Signed the e-signature with your name/);
+  });
+  it('a full-name box off any signature step is not reported as signing', async () => {
+    const base = deps();
+    document.body.innerHTML = '<div data-automation-id="formField-a"><label>Full Name*</label><input type="text"></div>';
+    const r = await runAutofill({ ...base, extract: () => extractFields(document), fill: vi.fn().mockResolvedValue('filled'),
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName']])),
+      profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
+    expect(r.signed).toBeFalsy();
+  });
+  it('a middle-name box is never filled or sent to Gemini; the first name an earlier run left there is cleared (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Middle Name</label><input type="text" value="Koyo"></div>
+      <div data-automation-id="formField-b"><label>Middle Initial</label><input type="text" value="Q"></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    const answer = vi.fn().mockResolvedValue(new Map());
+    await runAutofill({ ...base, extract: () => extractFields(document), fill, answer,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null]])),
+      profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
+    expect(fill).not.toHaveBeenCalled();
+    expect(answer).not.toHaveBeenCalled();
+    expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q']); // the applicant's own initial stays
+  });
+  it("highest level of education achieved, no degree finished: the list's no-degree choice, to check (live BrassRing)", async () => {
+    const base = deps();
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>What is your highest level of education achieved?*</label>
+      <select><option>Choose...</option><option>N/A</option><option>Associate's</option><option>Bachelor's</option></select></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    const inSchool = { ...emptyEdu(), school: 'Stony Brook', degree: 'BS', endDate: '2099-05' };
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['Choose...', 'N/A', "Associate's", "Bachelor's"],
+      profile: { ...emptyProfile(), education: [inSchool], reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).toEqual(['N/A']);
+    expect(r.answered).toHaveLength(1);
+    fill.mockClear();
+    await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['N/A', "Bachelor's"],
+      profile: { ...emptyProfile(), education: [{ ...inSchool, endDate: '2020-05' }], reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).not.toContain('N/A'); // a degree held is not "none"
+  });
   it('uploads the resume once per run, never to a cover-letter box (live Oracle: resume attached twice)', async () => {
     const base = deps();
     document.body.innerHTML = `
