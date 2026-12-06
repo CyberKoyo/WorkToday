@@ -49,6 +49,11 @@ Return every question's id with one answer:
   invent one, and never claim more years, seniority or results than they show.
 - About the employer, use what JOB and the question say, plus what is widely known about a well-known company. No
   invented products, news, values or people.
+- A box that asks for a fact rather than an opinion (where the candidate lives or would work, a date, a number, a yes or
+  no) is not an essay: one short plain sentence, the fact from PROFILE. Where they live is PROFILE's city and state;
+  they would move or work elsewhere only when willingToRelocate is "yes", and then say so without naming a place
+  PROFILE does not give. Never name a town, county, date or commitment PROFILE does not state; when it does not say,
+  return an empty answer. A yes/no question starts with "Yes" or "No" and adds nothing PROFILE does not support.
 - Only a box that asks for nothing in particular ("Additional information", "Anything else?") gets an empty answer.`;
 
 // Plain facts the applicant typed that questions turn on ("Can you start in January 2027?"). The legal, pay and
