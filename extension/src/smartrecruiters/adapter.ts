@@ -83,11 +83,15 @@ async function pickOptions(host: HTMLElement, value: ProfileValue, timeoutMs: nu
     let hit: HTMLElement | null = null;
     for (const q of new Set([' ', want, degreeWord(want) ?? '', ...(words.length > 1 ? words : [])].filter(Boolean))) {
       type(input, q);
-      hit = await waitFor(() => {
-        const l = deepAll(host, SQ.option).filter((o) => !NOTHING.test(clean(o.textContent)));
+      const typed = Date.now();
+      const found = await waitFor(() => {
+        const shown = deepAll(host, SQ.option);
+        const l = shown.filter((o) => !NOTHING.test(clean(o.textContent)));
         const i = l.length ? matchOption(want, l.map((o) => clean(o.textContent))) : -1;
-        return i === -1 ? null : l[i]!;
+        // A list that has answered without it: no use waiting out the search (a skills list took minutes, live).
+        return i !== -1 ? l[i]! : shown.length && Date.now() - typed > 500 ? 'none' : null;
       }, Math.min(timeoutMs, 1500));
+      hit = found === 'none' ? null : found;
       if (hit) break;
     }
     if (hit) { choose(hit); picked++; } else missed?.push(want);
