@@ -24,6 +24,16 @@ export default defineBackground(() => {
   // `npm run dev` only: an idle worker drops the dev server's connection and misses its reloads; an extension call
   // every 20s keeps it up. Stripped from store builds.
   if (import.meta.env.DEV) setInterval(() => { void browser.runtime.getPlatformInfo(); }, 20_000);
+  // `npm run dev` only: a reload leaves open application tabs with the old content script, cut off from the extension
+  // (its banner refuses or does nothing). Reload them so the new build takes over. Stripped from store builds.
+  if (import.meta.env.DEV) {
+    browser.runtime.onInstalled.addListener(({ reason }) => {
+      if (reason !== 'update') return;
+      void browser.tabs.query({ url: CONTENT_MATCHES }).then((tabs) => {
+        for (const t of tabs) if (t.id !== undefined) void browser.tabs.reload(t.id);
+      }).catch(() => {});
+    });
+  }
   // A fresh install opens setup: nothing works until a profile is saved, and nothing else says where to start.
   browser.runtime.onInstalled.addListener(({ reason }) => { if (reason === 'install') void browser.runtime.openOptionsPage(); });
   browser.permissions.onAdded.addListener(() => { void registerAuto(); });

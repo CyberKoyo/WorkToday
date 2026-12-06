@@ -128,8 +128,11 @@ const NOT_OWN = /\b(?:job board|boards?|social|media|fairs?|events?|conference|u
 function ownSite(opts: string[], employer: string): number {
   const name = employer.toLowerCase().replace(/[^a-z0-9]/g, '');
   const site = opts.map((o) => SITE_WORD.test(o) && !NOT_OWN.test(o));
+  // The words before "Career Site" name whose site it is; an employer known only by a longer slug still contains them
+  // (live ADP: ncsp=confidentialwwt beside "WWT Career Site" and "Softchoice Career Site").
+  const lead = (o: string) => o.split(/ (?:careers?|web ?site|site|page|com)\b/)[0]!.replace(/ /g, '');
   const tiers: Array<(o: string) => boolean> = [
-    (o) => !!name && o.replace(/ /g, '').includes(name),
+    (o) => !!name && (o.replace(/ /g, '').includes(name) || (lead(o).length >= 3 && !/^(?:our|the|jobs?|web)$/.test(lead(o)) && name.includes(lead(o)))),
     (o) => /\b(?:company|corporate|employer|our)\b/.test(o),
     (o) => /\bcareers?\b/.test(o),
     () => true,
@@ -152,6 +155,9 @@ function matchWith(value: string, rawOptions: string[], pick: Pick, employer = '
   const opts = options.map(norm);
   const cands = candidatesFor(value);
   if (!cands.length || !opts.length) return -1;
+  // A list's catch-all is only an option that is one: "Other Accelerator Program" is a program (live ADP WWT: picked
+  // for "Company Career Website" once that matched two career sites).
+  if (cands[0] === 'not listed') return uniqueIndex(opts, (o) => /^(?:not listed|others?)(?: (?:not listed|others?|please specify|specify|please explain|explain))?$/.test(o));
   for (const c of cands) { const i = opts.indexOf(c); if (i !== -1) return i; }
   // "Python (Programming Language)" is an exact "Python" — unless two options share that base.
   const bases = options.map((o) => norm(o.replace(/\([^)]*\)/g, ' ')));

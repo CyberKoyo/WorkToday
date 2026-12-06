@@ -1,6 +1,6 @@
 import type { AtsAdapter } from '../ats/types';
 import { asksIdentity, genericWith } from '../generic/adapter';
-import type { Reach } from '../generic/extract';
+import { seen, type Reach } from '../generic/extract';
 import { safeClick, setFilesViaDataTransfer, setNativeValue, waitFor } from '../fill/dom';
 import { fillFileGeneric } from '../generic/fill';
 import { clean, type ExtractedField } from '../ats/field';
@@ -149,6 +149,38 @@ function withResume(fields: ExtractedField[], input: HTMLElement | null): Extrac
 // until "From Device" opens the computer's file picker, so it is sent directly and the panel's own Continue goes on
 // (live 2026-11-30).
 const avatureResume = (doc: Document) => doc.getElementById('resumeFile');
+
+// The application form creates the account; with one already on the email it says so and goes no further (live
+// Bloomberg 2026-12-06: "There's an existing record with that email."). Its Login link is pressed for the applicant,
+// then the login page takes the saved account password, as Workday's Sign In does (applicant's choice, 2026-11-17).
+const shownEl = (el: Element) => seen(el as HTMLElement);
+function avatureLoginLink(doc: Document): HTMLElement | null {
+  const said = doc.body && doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  let shownError = false;
+  for (let n = said?.nextNode(); n && !shownError; n = said!.nextNode()) {
+    shownError = /existing record with (that|this) e-?mail/i.test(n.textContent ?? '') && !!n.parentElement && shownEl(n.parentElement);
+  }
+  if (!shownError) return null; // a hidden message template is no refusal
+  return [...doc.querySelectorAll<HTMLAnchorElement>('a[href]')]
+    .find((a) => shownEl(a) && (/\/login\b/i.test(a.getAttribute('href')!) || /^\s*log\s?in\s*$/i.test(a.textContent ?? ''))) ?? null;
+}
+const avatureLogin = (doc: Document) => /\/login\b/i.test(doc.defaultView?.location.pathname ?? '')
+  && [...doc.querySelectorAll('input[type="password"]')].filter(shownEl).length === 1;
+async function avatureSignIn(doc: Document, email: string, password: string, onAttempt: () => void, timeoutMs = 8000): Promise<string | null> {
+  const pass = [...doc.querySelectorAll<HTMLInputElement>('input[type="password"]')].find(shownEl);
+  const form = pass?.form ?? doc;
+  const user = [...form.querySelectorAll<HTMLInputElement>('input[type="email"],input[type="text"]')]
+    .find((i) => shownEl(i) && /e-?mail|user|login/i.test(`${i.type} ${i.name} ${i.id} ${i.getAttribute('autocomplete') ?? ''}`));
+  const submit = [...form.querySelectorAll<HTMLElement>('button,input[type="submit"]')]
+    .find((b) => shownEl(b) && /^\s*(log\s?in|sign\s?in|submit|continue)\s*$/i.test(b instanceof HTMLInputElement ? b.value : b.textContent ?? ''));
+  if (!pass || !user || !submit) return 'Sign in to your account here yourself, then press Auto-fill.';
+  setNativeValue(user, email);
+  setNativeValue(pass, password);
+  onAttempt();
+  submit.click();
+  // One attempt only: a refused password is not tried again on this site.
+  return (await waitFor(() => (!avatureLogin(doc) ? true : null), timeoutMs)) ? null : 'Your saved account password was not accepted here. Sign in yourself.';
+}
 // "Do you meet the above experience requirement?" follows the job's own field ("This role requires a: Bachelor's
 // Degree or Equivalent Experience"): the question is read with it, or nobody can answer it.
 function withRequirement(fields: ExtractedField[]): ExtractedField[] {
@@ -271,6 +303,7 @@ export const HOSTED: AtsAdapter[] = [
     isFormPage: (doc) => asksIdentity(doc) || (!!doc.querySelector('#applyForm #ApplyPageHead') && brassring.isFormPage(doc)),
     extract: (doc) => withBrassringResume(brassring.extract(doc), doc), fillFile: brassringResume, ensureGroups: brassringRows },
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
+    gate: avatureLoginLink, accountPage: (doc) => (avatureLogin(doc) ? 'signin' : null), account: avatureSignIn,
     // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form.
     isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),
     nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)),

@@ -346,6 +346,21 @@ describe('fillCombobox: no match', () => {
   });
 });
 
+describe('fillCombobox: no match, list reopened', () => {
+  it('closes the whole list that emptying the box opens a moment later (live BrassRing "How did you hear")', async () => {
+    document.body.innerHTML = `<div id="c"><input id="i" role="combobox" aria-owns="l"><ul id="l" style="display:none"><li role="option">Agency: Direct Placement</li></ul></div>`;
+    const input = document.getElementById('i') as HTMLInputElement;
+    const list = document.getElementById('l')!;
+    // jQuery UI: every input searches after a delay; an empty search (no minimum length) shows every option.
+    input.addEventListener('input', () => { setTimeout(() => { list.style.display = 'block'; }, 30); });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') list.style.display = 'none'; });
+    expect(await fillCombobox(document.getElementById('c')!, 'Company Career Website', 100)).toBe('no_match');
+    await new Promise((r) => setTimeout(r, 60));
+    expect(list.style.display).toBe('none');
+    expect(input.value).toBe('');
+  });
+});
+
 describe('comboboxValue: a select-only combobox', () => {
   it('showing its placeholder holds no answer (live Rippling "Select...", Zoho "-None-", Paylocity "--")', () => {
     for (const [shown, value] of [['Select...', ''], ['-None-', ''], ['Please select', ''], ['--', ''], ['Female', 'Female']]) {

@@ -79,6 +79,8 @@ describe('answerQuestions', () => {
     expect(draft!.parts[0]).toEqual({ inline_data: { mime_type: 'application/pdf', data: 'UERG' } });
     expect(draft!.parts[1]).toEqual({ inline_data: { mime_type: 'application/pdf', data: 'REFUQQ==' } }); // every version the applicant keeps
     expect(draft!.text).toContain('Always write one');
+    // A fact asked in a text box is PROFILE's, never a made-up town (live Taleo: "Glenwood Springs, Garfield County").
+    expect(draft!.text).toContain('Never name a town, county, date or commitment PROFILE does not state');
     expect(draft!.text).toContain('"fieldOfStudy":"Computer Science"');
     expect(draft!.text).toContain('"question":"Why are you interested in this role at MongoDB?"');
     expect(draft!.text).not.toContain('Are you currently enrolled?');

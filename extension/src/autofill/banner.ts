@@ -67,16 +67,22 @@ function pressGuard(host: HTMLElement, box: Element) {
     }, { threshold: [1], trackVisibility: true, delay: 100 } as IntersectionObserverInit);
     seen.observe(box);
   } catch { /* no IntersectionObserver: nothing reports, so no press counts */ }
+  // A fresh observation reports the box as it is now. Chrome can leave a "not visible" report standing after the box is
+  // plainly shown (live Taleo, Oracle, Workday, ADP 2026-12-06: refused forever until reload), so look again when a press
+  // is refused and when the tab comes back.
+  const look = () => { if (seen) { seen.unobserve(box); seen.observe(box); } };
+  document.addEventListener('visibilitychange', look);
   arm();
   return {
     ok(say: (s: string) => void): boolean {
       if (armed && !reports) { say(OUTSIDE); return false; }
       if (armed && !faded(host)) return true;
       say(WAIT);
+      look();
       arm();
       return false;
     },
-    stop() { clearTimeout(timer); watch.disconnect(); seen?.disconnect(); },
+    stop() { clearTimeout(timer); watch.disconnect(); seen?.disconnect(); document.removeEventListener('visibilitychange', look); },
   };
 }
 

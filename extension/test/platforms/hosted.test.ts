@@ -242,6 +242,25 @@ describe('hosted listing', () => {
     expect(a.extract(document).map((f) => f.label)).toEqual([
       "This role requires a: Bachelor's Degree or Equivalent Experience Do you meet the above experience requirement for this role?", 'First name']);
   });
+  it('avature: an existing account on the email: its Login link is the gate, the login page signs in (live Bloomberg)', async () => {
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=45248'))!;
+    document.body.innerHTML = '<div class="error" style="display:none">There\'s an existing record with that email.</div>'
+      + '<a href="/careers/Login?jobId=45248">Login</a><form class="tpt_wizard"><label for="n">First name</label><input id="n"></form>';
+    expect(a.gate!(document)).toBeNull(); // a hidden message template is no refusal
+    document.querySelector<HTMLElement>('.error')!.style.display = '';
+    expect(a.gate!(document)?.getAttribute('href')).toBe('/careers/Login?jobId=45248');
+    // The Register form's own password and confirmation boxes are not a login page.
+    expect(a.accountPage!(document)).toBeNull();
+    history.pushState({}, '', '/careers/Login?jobId=45248');
+    onTestFinished(() => history.pushState({}, '', '/'));
+    document.body.innerHTML = '<form id="f"><label for="u">Email</label><input id="u" name="username" type="text">'
+      + '<label for="p">Password</label><input id="p" type="password"><button type="submit">Login</button></form>';
+    expect(a.accountPage!(document)).toBe('signin');
+    const onAttempt = vi.fn();
+    document.getElementById('f')!.addEventListener('submit', (e) => { e.preventDefault(); document.body.innerHTML = '<p>Welcome</p>'; });
+    expect(await a.account!(document, 'ada@example.com', 'pw', onAttempt)).toBeNull();
+    expect(onAttempt).toHaveBeenCalledTimes(1);
+  });
   it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
     load('avature');
     const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=46368'))!;

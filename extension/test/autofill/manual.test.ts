@@ -11,6 +11,7 @@ import type { AtsAdapter } from '../../src/ats/types';
 vi.stubGlobal('IntersectionObserver', class {
   constructor(private cb: (e: Array<{ isVisible?: boolean }>) => void) {}
   observe() { queueMicrotask(() => this.cb([{ isVisible: true }])); }
+  unobserve() {}
   disconnect() {}
 });
 const banners = () => document.querySelectorAll('#wf-banner-host');

@@ -215,6 +215,19 @@ describe("matchOption: the employer's own site in a referral list", () => {
   });
 });
 
+describe('matchOption: live ADP World Wide Technology source list', () => {
+  const opts = ['Career Fair', 'Other Accelerator Program', 'Softchoice Career Site', 'University Career Event', 'WWT Career Site'];
+  it("the employer's career site by the slug its address carries", () => {
+    expect(matchOption('Company Career Website', opts, { employer: 'confidentialwwt' })).toBe(4);
+    expect(matchOption('Company Career Website', opts)).toBe(-1); // two career sites, no employer: not a guess
+  });
+  it('the catch-all is only an option that is one, never "Other Accelerator Program"', () => {
+    expect(matchOption('not listed', opts)).toBe(-1);
+    expect(matchOption('not listed', [...opts, 'Other (please specify)'])).toBe(5);
+    expect(matchOption('not listed', ['Harvard', 'Not Listed/Other'])).toBe(1);
+  });
+});
+
 describe('matchOption in other languages', () => {
   it('reads yes and no as other languages list them, accents or not', () => {
     expect(matchOption('Yes', ['Sí', 'No'])).toBe(0);
