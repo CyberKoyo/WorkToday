@@ -277,7 +277,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       if (result === 'filled' && signs) { report.signed = true; flag(f, '#3b82f6'); }
     } else if (noDegreeYet) {
       const options = f.options ?? (await d.options?.(f).catch(() => []) ?? []);
-      const pick = options.find((o) => /\b(high school|secondary|ged)\b/i.test(o)) ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
+      // "HS Graduate or equivalent", not "Less than HS Graduate" (live ADP 2026-12-06).
+      const pick = options.find((o) => /\b(high school|secondary|ged|hs)\b/i.test(o) && !/\b(less than|some|no)\b/i.test(o))
+        ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
       result = pick ? await d.fill(f, pick, undefined, missed) : 'no_match';
       if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
     } else if (middleName) {

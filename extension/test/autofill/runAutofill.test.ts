@@ -690,6 +690,12 @@ describe('runAutofill', () => {
       options: async () => ['N/A', "Bachelor's"],
       profile: { ...emptyProfile(), education: [{ ...inSchool, endDate: '2020-05' }], reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => c[1])).not.toContain('N/A'); // a degree held is not "none"
+    fill.mockClear();
+    // ADP: "highest level of completed education" with an abbreviated high-school choice.
+    await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['Less than HS Graduate', 'HS Graduate or equivalent', "Bachelor's level degree"],
+      profile: { ...emptyProfile(), education: [inSchool], reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).toEqual(['HS Graduate or equivalent']);
   });
   it('uploads the resume once per run, never to a cover-letter box (live Oracle: resume attached twice)', async () => {
     const base = deps();
