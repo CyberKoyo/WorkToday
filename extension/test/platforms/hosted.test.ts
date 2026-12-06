@@ -256,6 +256,7 @@ describe('hosted listing', () => {
     document.body.innerHTML = '<form id="f"><label for="u">Email</label><input id="u" name="username" type="text">'
       + '<label for="p">Password</label><input id="p" type="password"><button type="submit">Login</button></form>';
     expect(a.accountPage!(document)).toBe('signin');
+    expect(a.isFormPage(document)).toBe(true); // the banner shows on it, or nothing signs in (live 2026-12-06)
     const onAttempt = vi.fn();
     document.getElementById('f')!.addEventListener('submit', (e) => { e.preventDefault(); document.body.innerHTML = '<p>Welcome</p>'; });
     expect(await a.account!(document, 'ada@example.com', 'pw', onAttempt)).toBeNull();

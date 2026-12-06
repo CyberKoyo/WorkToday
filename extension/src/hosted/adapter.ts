@@ -304,8 +304,9 @@ export const HOSTED: AtsAdapter[] = [
     extract: (doc) => withBrassringResume(brassring.extract(doc), doc), fillFile: brassringResume, ensureGroups: brassringRows },
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
     gate: avatureLoginLink, accountPage: (doc) => (avatureLogin(doc) ? 'signin' : null), account: avatureSignIn,
-    // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form.
-    isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),
+    // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form. Its login page is
+    // none of these, yet the banner must show there to sign in (live 2026-12-06).
+    isFormPage: (doc) => !!avatureResume(doc) || avatureLogin(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),
     nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)),
     // Its phone box takes digits only ("Please enter digits only"), though its own resume reading fills it as
     // "(555) 010-0199"; the country code is its own picker.
