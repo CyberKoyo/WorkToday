@@ -121,6 +121,15 @@ const taleo = genericWith({});
 // Its groups are fieldsets whose legend sits in a div, a work or school entry a row fieldset inside: without the
 // group's name, the mapper reads the entry's "Start Date" as the earliest start date.
 const avature = genericWith({ sectionOf: (c) => clean(c.closest('fieldset.Section')?.querySelector('legend')?.textContent) || undefined });
+// Its group titles are div.section-heading, no heading tags: every field read as in "Job Openings", and a work
+// entry's "Start Date" got the earliest start date (live Paylocity).
+const paylocity = genericWith({ sectionOf: (c) => {
+  let found: Element | undefined;
+  for (const h of c.ownerDocument.querySelectorAll('.section-heading')) {
+    if (h.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) found = h; else break;
+  }
+  return clean(found?.textContent) || undefined;
+} });
 const indeed = genericWith({});
 const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
   : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^(continue( to\b.*)?|review details)$/i.test(clean(b.textContent))) ?? null);
@@ -225,7 +234,7 @@ export const HOSTED: AtsAdapter[] = [
   hosted('jazzhr', /\.applytojob\.com$/, /^/, {}, { prepare: jazzAttach }),
   hosted('recruitee', /\.recruitee\.com$/),
   hosted('paylocity', /^recruiting\.paylocity\.com$/, /^/, {}, {
-    extract: (doc) => withPaylocityResume(genericWith({}).extract(doc), doc), fillFile: paylocityAttach }),
+    extract: (doc) => withPaylocityResume(paylocity.extract(doc), doc), fillFile: paylocityAttach }),
   hosted('gem', /^jobs\.gem\.com$/),
   hosted('breezy', /\.breezy\.hr$/),
   hosted('pinpoint', /\.pinpointhq\.com$/),

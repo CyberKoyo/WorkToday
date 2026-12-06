@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { runAutofill, formatReport, openFields, revealed } from '../../src/autofill/runAutofill';
 import { extractFields } from '../../src/workday/extractFields';
 import { extractGeneric } from '../../src/generic/extract';
-import { emptyProfile, emptyEdu } from '../../src/profile/profile';
+import { emptyProfile, emptyEdu, emptyWork } from '../../src/profile/profile';
 import { greenhouse } from '../../src/greenhouse/adapter';
 import { readFileSync } from 'node:fs';
 import { fillGeneric, optionsGeneric } from '../../src/generic/fill';
@@ -209,6 +209,18 @@ describe('runAutofill', () => {
       <div data-automation-id="formField-b"><label>Desired salary (USD)</label><input type="text"></div>`;
     await runAutofill(d as never);
     expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Desired salary (USD)']);
+  });
+  it("a work entry's Start Date is the job's start, not when the applicant can start (live Paylocity)", async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'earliestStartDate'], ['wf-1', 'earliestStartDate']])) });
+    d.profile = { ...d.profile, earliestStartDate: '2027-05-31', work: [{ ...emptyWork(), company: 'AFRL', startDate: '2026-06' }] };
+    const box = () => { const c = document.createElement('div'); c.innerHTML = '<input type="text">'; document.body.append(c); return c; };
+    const [a, b] = [box(), box()];
+    d.extract = () => [
+      { id: 'wf-0', label: 'Available to Start', kind: 'text', groupIndex: 0, container: a, required: true, section: 'Information' },
+      { id: 'wf-1', label: 'Start Date', kind: 'text', groupIndex: 0, container: b, required: true, section: 'Work History 1' },
+    ] as never;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['2027-05-31', '2026-06']);
   });
   it('a required agreement box is ticked only as an announced consent, whatever the mapper says (live Cornerstone NDA)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'backgroundCheckConsent']])), fill: vi.fn().mockResolvedValue('filled') });

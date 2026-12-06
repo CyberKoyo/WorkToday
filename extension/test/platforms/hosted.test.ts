@@ -86,6 +86,13 @@ describe('hosted listing', () => {
     expect(await a.fill(f, 'Company Website', 200)).toBe('filled');
     expect(click).toHaveBeenCalledOnce();
   });
+  it('paylocity: a field is read under its group title, a work entry\'s Start Date in its work entry', () => {
+    load('paylocity');
+    const a = pickAdapter(new URL('https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4675098'))!;
+    const fields = a.extract(document);
+    expect(fields.find((x) => /^First Name/.test(x.label))!.section).toBe('Information');
+    expect(fields.find((x) => /^Start Date/.test(x.label))!.section).toBe('Work History 1');
+  });
   it('jazzhr: picks "Attach resume", which shows the file box; never once the applicant chose to paste', async () => {
     const a = pickAdapter(new URL('https://h2oai.applytojob.com/apply/QwA3SV58KB/Software-Engineer'))!;
     load('jazzhr');

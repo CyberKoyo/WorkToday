@@ -184,6 +184,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'referralSource' && f.options?.length && f.options.every((o) => /^(yes|no)$/i.test(o.trim()))) key = null;
     // A work or school entry's dates: the mapper can leave one out (live Avature: "End Date" in "Work Experience").
     if (!key && f.kind === 'date') key = entryDate(f.label, f.section ?? '');
+    // …or read an entry's "Start Date" as when the applicant can start (live Paylocity: the job's start got 05/2027).
+    if (key === 'earliestStartDate') key = entryDate(f.label, f.section ?? '') ?? key;
     // A file box named for the resume is the resume, whatever the mapper made of it (live Rippling).
     if (!key && f.kind === 'file' && /\b(r[eé]sum[eé]|cv)\b/i.test(f.label)) key = 'resumeFile';
     // A resume-import box re-parses the resume and resets the form (live Oracle: "Import your profile from resume",
