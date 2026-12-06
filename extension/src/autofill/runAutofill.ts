@@ -164,7 +164,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // The mapper reads "Pronouns" as the preferred name (live Ashby).
     if (key === 'preferredName' && /\bpronouns?\b/i.test(f.label)) key = null;
     // The profile has no middle name; the mapper says first or preferred name (live Paylocity, Taleo, Oracle, Dayforce).
-    const middleName = /\bmiddle\s+(name|initial)\b/i.test(f.label) && !f.profileKey;
+    // Nor a name prefix or suffix: Taleo's "Prefix" got the first name too (live 2026-12-06: "Koyo Koyo Koyo Keiter").
+    const middleName = (/\bmiddle\s+(name|initial)\b/i.test(f.label) || /^(name\s+)?(prefix|suffix)$/i.test(f.label.trim())) && !f.profileKey;
     if (middleName) key = null;
     // The profile has no minor; the mapper says the field of study (live Dayforce).
     if (/\bminor\b/i.test(f.label) && key === 'edu.fieldOfStudy') key = null;

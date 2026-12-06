@@ -659,18 +659,20 @@ describe('runAutofill', () => {
       profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
     expect(r.signed).toBeFalsy();
   });
-  it('a middle-name box is never filled or sent to Gemini; the first name an earlier run left there is cleared (live Taleo)', async () => {
+  it('a middle-name or prefix box is never filled or sent to Gemini; the first name an earlier run left there is cleared (live Taleo)', async () => {
     const base = deps();
     document.body.innerHTML = `<div data-automation-id="formField-a"><label>Middle Name</label><input type="text" value="Koyo"></div>
-      <div data-automation-id="formField-b"><label>Middle Initial</label><input type="text" value="Q"></div>`;
+      <div data-automation-id="formField-b"><label>Middle Initial</label><input type="text" value="Q"></div>
+      <div data-automation-id="formField-c"><label>Prefix</label><input type="text" value="Koyo"></div>`;
     const fill = vi.fn().mockResolvedValue('filled');
     const answer = vi.fn().mockResolvedValue(new Map());
     await runAutofill({ ...base, extract: () => extractFields(document), fill, answer,
-      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null]])),
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null], ['wf-2', 'preferredName']])),
       profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
     expect(fill).not.toHaveBeenCalled();
     expect(answer).not.toHaveBeenCalled();
-    expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q']); // the applicant's own initial stays
+    // The applicant's own initial stays. Taleo's Prefix got the name the same way (live 2026-12-06: "Koyo Koyo Koyo Keiter").
+    expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q', '']);
   });
   it("highest level of education achieved, no degree finished: the list's no-degree choice, to check (live BrassRing)", async () => {
     const base = deps();
