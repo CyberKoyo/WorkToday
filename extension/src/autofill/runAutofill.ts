@@ -169,6 +169,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     }
     // "Location" asks where the applicant is: the city, never the street (live Gem, Rippling).
     if (key === 'addressLine1' && /\blocation\b/i.test(f.label) && !/\b(address|street)\b/i.test(f.label)) key = 'city';
+    // …nor a job's: a "Location" outside any work entry (live Rippling: the mapper said work.location).
+    if (key === 'work.location' && /^\W*location\W*$/i.test(f.label) && !/\b(work|employ|experience|job|position)/i.test(f.section ?? '')) key = 'city';
     // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary).
     if (key === 'desiredSalary' && /\b(current|present|last|previous|existing)\b/i.test(f.label)) key = null;
     // The profile's figure is dollars: a box in another currency is the applicant's to work out (live Cornerstone:

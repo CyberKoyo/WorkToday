@@ -31,6 +31,15 @@ export function comboboxValue(c: HTMLElement): string {
 
 const NOTHING = /^no (results|matches)( found)?\.?$/i;
 
+// Text typed, its suggestions showing and none chosen: a search, not an answer (live Rippling: the site typed the
+// resume's "New York City" into Location and left it there).
+function searching(c: HTMLElement) {
+  const box = findBox(c);
+  const list = box instanceof HTMLInputElement && box.getAttribute('aria-controls') ? c.ownerDocument.getElementById(box.getAttribute('aria-controls')!) : null;
+  const options = list ? [...list.querySelectorAll('[role="option"]')] : [];
+  return options.length > 0 && !options.some((o) => o.getAttribute('aria-selected') === 'true');
+}
+
 // Open the combobox's list. `fresh` reads the options now on show.
 async function openList(c: HTMLElement, timeoutMs: number) {
   const box = findBox(c);
@@ -84,7 +93,7 @@ export async function comboboxOptions(c: HTMLElement, timeoutMs = 3000): Promise
  * `append`: a multi-select that already holds a choice takes another. */
 export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 3000, tieBreak?: string, append = false): Promise<FillResult> {
   if (!findBox(c)) return 'error';
-  if (!append && comboboxValue(c)) return 'skipped_nonempty';
+  if (!append && comboboxValue(c) && !searching(c)) return 'skipped_nonempty';
   const { input, target, fresh } = (await openList(c, timeoutMs))!;
   // A state code is searched as its name, and the name is what the list then shows ("NY" → "New York", live BrassRing).
   const state = (/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || '';

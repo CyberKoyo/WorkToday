@@ -223,6 +223,12 @@ describe('fillCombobox', () => {
     expect([f!.label, f!.kind]).toEqual(['Location', 'select']);
     expect(await fillGeneric(f!, 'New York City', 200)).toBe('filled');
     expect(input.value).toBe('New York City, NY, USA');
+    expect(await fillGeneric(f!, 'Boston', 200)).toBe('skipped_nonempty'); // chosen: the applicant's
+    // The site types the resume's city and leaves its suggestions open: that is no choice yet.
+    input.value = 'New York City';
+    input.dispatchEvent(new Event('input'));
+    expect(await fillGeneric(f!, 'New York City', 200)).toBe('filled');
+    expect(input.value).toBe('New York City, NY, USA');
   });
   it('a dropdown holding its hidden list inside reads only what it shows (live Paylocity)', () => {
     document.body.innerHTML = `<div role="combobox" tabindex="0" class="rw-dropdownlist"><div class="rw-input">--</div>

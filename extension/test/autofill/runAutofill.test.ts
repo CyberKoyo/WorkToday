@@ -210,6 +210,18 @@ describe('runAutofill', () => {
     await runAutofill(d as never);
     expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Desired salary (USD)']);
   });
+  it('a Location outside any work entry is the city, whatever the mapper says (live Rippling: work.location)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.location'], ['wf-1', 'work.location']])) });
+    d.profile = { ...d.profile, city: 'New York City', work: [{ ...emptyWork(), company: 'AFRL', location: 'Rome, NY' }] };
+    const box = () => { const c = document.createElement('div'); c.innerHTML = '<input type="text">'; document.body.append(c); return c; };
+    const [a, b] = [box(), box()];
+    d.extract = () => [
+      { id: 'wf-0', label: 'Location', kind: 'text', groupIndex: 0, container: a, required: true, section: 'Application: Growth Marketing Strategist' },
+      { id: 'wf-1', label: 'Location', kind: 'text', groupIndex: 0, container: b, required: true, section: 'Work Experience 1' },
+    ] as never;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['New York City', 'Rome, NY']);
+  });
   it("a work entry's Start Date is the job's start, not when the applicant can start (live Paylocity)", async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'earliestStartDate'], ['wf-1', 'earliestStartDate']])) });
     d.profile = { ...d.profile, earliestStartDate: '2027-05-31', work: [{ ...emptyWork(), company: 'AFRL', startDate: '2026-06' }] };
