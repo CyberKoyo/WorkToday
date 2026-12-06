@@ -1,4 +1,4 @@
-# Job Application Filler
+# WorkToday
 
 Browser extension (Chrome + Firefox) that fills job applications from your reviewed resume profile: automatically on Workday, Greenhouse, iCIMS, Oracle Recruiting Cloud, SAP SuccessFactors, Ashby, ADP, Eightfold, Phenom, Lever, SmartRecruiters, Dayforce, Tesla and 20 more application platforms (below), and on any other site from the toolbar button. It logs each application you fill (name, date, link) on its dashboard and,
 once connected, in a Google Sheet, and drafts answers to essay questions for you to edit.
