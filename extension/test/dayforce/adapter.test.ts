@@ -48,6 +48,13 @@ describe('dayforce adapter (live guest application, Candidate Info step)', () =>
     country.container.querySelector('.ant-select-selector')!.insertAdjacentHTML('beforeend', '<span class="ant-select-selection-item">Canada</span>');
     expect(await dayforce.fill(country, 'United States of America')).toBe('skipped_nonempty');
   });
+  it('saves each open education record with its Update (live Standex)', async () => {
+    document.body.innerHTML = `<main><div test-id="educationhistory-record"><input value="BS"><button test-id="educationHistory-update-button">Update</button></div></main>`;
+    const rec = document.querySelector('[test-id="educationhistory-record"]')!;
+    document.querySelector('button')!.addEventListener('click', () => { rec.innerHTML = 'BS, Stony Brook University'; });
+    await dayforce.finish!(document);
+    expect(rec.textContent).toBe('BS, Stony Brook University');
+  });
   it('opens one education record per school, and leaves employment to the resume import', async () => {
     load();
     const add = document.querySelector<HTMLElement>('[test-id="add-educationhistory-record"]')!;

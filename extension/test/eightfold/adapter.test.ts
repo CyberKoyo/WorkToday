@@ -39,4 +39,16 @@ describe('eightfold adapter (live ST Microelectronics apply form)', () => {
     expect(await fillFileGeneric(resume!, new File(['x'], 'r.pdf'), (_i, f) => set.push(f))).toBe('filled');
     expect(set.map((f) => f.name)).toEqual(['r.pdf']);
   });
+  it('agrees to the privacy agreement choosing the resume opens, and says so (live Lockheed Martin)', async () => {
+    load();
+    const [resume] = eightfold.extract(document);
+    const input = resume!.container.querySelector('input[type="file"]')!;
+    input.addEventListener('change', () => {
+      document.body.insertAdjacentHTML('beforeend', '<div role="dialog">Privacy Notice <button>Cancel</button><button> I Agree </button></div>');
+      document.querySelectorAll<HTMLElement>('[role="dialog"] button')[1]!.onclick = () => document.querySelector('[role="dialog"]')!.remove();
+    });
+    expect(await eightfold.fillFile(resume!, new File(['x'], 'r.pdf'))).toBe('filled');
+    expect(resume!.consented).toBe(true);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
 });

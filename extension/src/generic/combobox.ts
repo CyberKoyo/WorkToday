@@ -1,11 +1,14 @@
 import { clean, type FillResult } from '../ats/field';
 import { matchOption, norm } from '../fill/matchOption';
-import { pressKey, rawSet, safeClick, waitFor } from '../fill/dom';
+import { PLACEHOLDER, pressKey, rawSet, safeClick, waitFor } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
 import { degreeWord } from '../fill/degree';
 
+/** A combobox, or a text box that names its suggestion list without the role (live Rippling: Location). */
+export const COMBOBOX = '[role="combobox"],input[aria-autocomplete="list"][aria-controls]';
+
 // The extractor may hand us the combobox element itself as the container.
-const findBox = (c: HTMLElement) => (c.matches('[role="combobox"]') ? c : c.querySelector<HTMLElement>('[role="combobox"]'));
+const findBox = (c: HTMLElement) => (c.matches(COMBOBOX) ? c : c.querySelector<HTMLElement>(COMBOBOX));
 
 /** The combobox's current choice as shown ('' when empty). */
 export function comboboxValue(c: HTMLElement): string {
@@ -15,14 +18,27 @@ export function comboboxValue(c: HTMLElement): string {
   // chosen, a placeholder (Zoho Recruit's Lyte: "-None-", "None", live 2026-11-30).
   const box = findBox(c);
   if (box && !(box instanceof HTMLInputElement) && !box.querySelector('input')) {
-    const t = clean(box.textContent);
-    return /^-*\s*none\s*-*$/i.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
+    // Without the list it may hold, hidden, inside (live Paylocity's react-widgets: "--" then "--YesNo").
+    const shown = box.cloneNode(true) as HTMLElement;
+    shown.querySelectorAll('[role="listbox"]').forEach((l) => l.remove());
+    const t = clean(shown.textContent);
+    // …or "Select..." (live Rippling: Gender, Veteran Status and its screening lists were counted as answered).
+    return /^-*\s*none\s*-*$/i.test(t) || PLACEHOLDER.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
   }
-  const el = c.matches('input[role="combobox"]') ? c : c.querySelector('input[role="combobox"],[role="combobox"] input');
+  const el = c.matches(`input:is(${COMBOBOX})`) ? c : c.querySelector(`input:is(${COMBOBOX}),[role="combobox"] input`);
   return (el as HTMLInputElement | null)?.value.trim() ?? '';
 }
 
 const NOTHING = /^no (results|matches)( found)?\.?$/i;
+
+// Text typed, its suggestions showing and none chosen: a search, not an answer (live Rippling: the site typed the
+// resume's "New York City" into Location and left it there).
+function searching(c: HTMLElement) {
+  const box = findBox(c);
+  const list = box instanceof HTMLInputElement && box.getAttribute('aria-controls') ? c.ownerDocument.getElementById(box.getAttribute('aria-controls')!) : null;
+  const options = list ? [...list.querySelectorAll('[role="option"]')] : [];
+  return options.length > 0 && !options.some((o) => o.getAttribute('aria-selected') === 'true');
+}
 
 // Open the combobox's list. `fresh` reads the options now on show.
 async function openList(c: HTMLElement, timeoutMs: number) {
@@ -32,7 +48,8 @@ async function openList(c: HTMLElement, timeoutMs: number) {
   const target = input ?? box;
   const doc = c.ownerDocument;
   // Oracle's cx-select lists role="gridcell" items in a role="grid" popup instead of options in a listbox.
-  const OPTION = '[role="option"],[role="gridcell"]';
+  // react-select 5 gives its options no role, only ids (live Pinpoint's equality questions).
+  const OPTION = '[role="option"],[role="gridcell"],[id^="react-select-"][id*="-option-"]';
   // The popup the box names is its own; without one, another list left open on the page is not this combobox's.
   // jQuery UI's autocomplete names it with aria-owns (live BrassRing).
   const popupId = target.getAttribute('aria-controls') ?? box.getAttribute('aria-controls') ?? target.getAttribute('aria-owns');
@@ -76,7 +93,7 @@ export async function comboboxOptions(c: HTMLElement, timeoutMs = 3000): Promise
  * `append`: a multi-select that already holds a choice takes another. */
 export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 3000, tieBreak?: string, append = false): Promise<FillResult> {
   if (!findBox(c)) return 'error';
-  if (!append && comboboxValue(c)) return 'skipped_nonempty';
+  if (!append && comboboxValue(c) && !searching(c)) return 'skipped_nonempty';
   const { input, target, fresh } = (await openList(c, timeoutMs))!;
   // A state code is searched as its name, and the name is what the list then shows ("NY" → "New York", live BrassRing).
   const state = (/^[a-z]{2}$/i.test(value.trim()) && US_STATES[value.trim().toUpperCase()]) || '';
@@ -92,7 +109,10 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
         // The option that is the answer, or ends with it after its category (live BrassRing skills: "Programming
         // Languages - Python", listed after "Python - Errors and Exceptions in Python"). A list of several choices
         // takes nothing looser: a near miss there is a wrong skill added.
-        let i = texts.findIndex((x) => norm(x) === norm(want) || norm(x.split(' - ').at(-1)!) === norm(want));
+        // Among options naming the tie-break, also one led by the answer (live Zoho: "New York, New York, New York,
+        // United States - 10001" for New York, NY). Not without it: "11372, Floral Park" and "11372, Flushing" tie.
+        let i = texts.findIndex((x) => norm(x) === norm(want) || norm(x.split(' - ').at(-1)!) === norm(want)
+          || (set === named && norm(x.split(',')[0]!) === norm(want)));
         if (i === -1 && !append) i = matchOption(want, texts);
         if (i !== -1) return set[i]!;
       }

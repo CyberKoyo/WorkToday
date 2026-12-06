@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { complete, nextButton, markAdvance, advancePending, clearAdvance, watchManualNext, noteFilled } from '../../src/autofill/advance';
+import { blankRequired, complete, nextButton, markAdvance, advancePending, clearAdvance, watchManualNext, noteFilled } from '../../src/autofill/advance';
 import type { AutofillReport } from '../../src/autofill/runAutofill';
 
 // jsdom lays nothing out; a control is on screen unless an ancestor hides it.
@@ -24,12 +24,33 @@ describe('complete', () => {
   });
 });
 
+describe('blankRequired', () => {
+  it('finds an empty required box, also one inside a shadow root (live ADP tax opt-out)', () => {
+    document.body.innerHTML = '<input required value="x"><select aria-required="true"><option value="a" selected>a</option></select><input type="radio" required>';
+    expect(blankRequired(document)).toBe(false);
+    const host = document.createElement('div');
+    document.body.append(host);
+    host.attachShadow({ mode: 'open' }).innerHTML = '<input aria-required="true">';
+    expect(blankRequired(document)).toBe(true);
+    host.shadowRoot!.querySelector('input')!.value = 'Ada';
+    expect(blankRequired(document)).toBe(false);
+  });
+  it('an optional, disabled or hidden empty box does not count', () => {
+    document.body.innerHTML = '<input><input required disabled><input required style="display:none">';
+    expect(blankRequired(document)).toBe(false);
+  });
+});
+
 describe('nextButton', () => {
   it('finds Next / Save and Continue', () => {
     document.body.innerHTML = '<button>Back</button><button data-automation-id="pageFooterNextButton">Save and Continue</button>';
     expect(nextButton(document)?.textContent).toBe('Save and Continue');
     document.body.innerHTML = '<input type="submit" value="Next">';
     expect(nextButton(document)).toBe(document.querySelector('input'));
+  });
+  it("SmartRecruiters' spl-button, never its Submit (live Western Digital)", () => {
+    document.body.innerHTML = '<spl-button type="primary"><span>Submit</span></spl-button><spl-button type="primary"><span>Next</span></spl-button>';
+    expect(nextButton(document)).toBe(document.querySelectorAll('spl-button')[1]);
   });
   it('never the final submit, a hidden or a disabled button', () => {
     document.body.innerHTML = `<button>Submit</button><button>Submit Application</button><input type="submit" value="Finish Later">

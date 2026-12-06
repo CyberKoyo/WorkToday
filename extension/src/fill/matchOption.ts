@@ -90,6 +90,9 @@ export function matchOption(value: string, options: string[], { ties = 'none', e
   // The very wording first: "MA" in a list of state codes is Massachusetts, not a master's.
   const same = options.flatMap((o, i) => (norm(o) === norm(value) ? [i] : []));
   if (same.length === 1) return same[0]!;
+  // Before the words: "4.0" shares "4" and "0" with "3.0-3.4" (live SmartRecruiters GPA list).
+  const ranged = inRange(value, options);
+  if (ranged !== -1) return ranged;
   const degree = matchDegree(value, options);
   if (degree !== null) return degree;
   const strict = matchWith(value, options, onlyOne, employer);
@@ -100,8 +103,7 @@ export function matchOption(value: string, options: string[], { ties = 'none', e
     const i = onlyOne(options.flatMap((o, k) => (/^no\b|\b(never|not)\b/.test(norm(o)) && !/\b(wish|prefer|decline|disclose)\b/.test(norm(o)) ? [k] : [])));
     if (i !== -1) return i;
   }
-  const ranged = inRange(value, options);
-  if (ranged !== -1 || ties === 'none') return ranged;
+  if (ties === 'none') return -1;
   const len = options.map((o) => norm(o.replace(/\([^)]*\)/g, ' ')).length);
   return matchWith(value, options, (hits) => {
     const min = Math.min(...hits.map((i) => len[i]!));

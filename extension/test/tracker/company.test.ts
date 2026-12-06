@@ -23,6 +23,15 @@ describe('companyFromUrl', () => {
     ['https://cloudfitsoftware.applytojob.com/apply/oaG5GcybAo/Future-Intern-2027', 'Cloudfitsoftware'],
     ['https://victory.breezy.hr/p/72dd7a10bea3-staff-software-engineer/apply', 'Victory'],
     ['https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/1/apply', ''],
+    ['https://cornerstone.csod.com/ux/ats/careersite/2/requisition/11905/application', 'Cornerstone'],
+    ['https://cu.taleo.net/careersection/cu_ext_system/jobdetail.ftl', 'Cu'],
+    ['https://bloomberg.avature.net/careers/ApplicationMethods', 'Bloomberg'],
+    ['https://jobs.homerun.co/acme/en/open-application', 'Acme'],
+    ['https://careers.jobscore.com/careers/finalsite/jobs/x', 'Finalsite'],
+    ['https://smartapply.indeed.com/beta/indeedapply/form/review-module', ''],
+    ['https://sjobs.brassring.com/TGnewUI/Search/Home/Home', ''],
+    ['https://jobs.example.com/', 'Example'],
+    ['https://jobs.homerun.co/', ''],
     ['not a url', ''],
   ])('%s → %s', (url, company) => expect(companyFromUrl(url)).toBe(company));
 });

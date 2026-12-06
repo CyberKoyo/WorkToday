@@ -6,6 +6,7 @@ import { CHOICES } from '../options/profileForm';
 import { setNativeValue, TEXT_INPUT } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
 import { today } from '../fill/dateParts';
+import { matchOption } from '../fill/matchOption';
 import { answerKey, answerable, essay, readAnswer, rememberable } from '../answers/remembered';
 // Every adapter's fields pass the same gate as generic discovery: clipped, squashed, faded or disabled boxes get nothing.
 import { seen } from '../generic/extract';
@@ -56,6 +57,7 @@ export interface AutofillDeps {
 }
 
 // The applicant's own legal, pay and self-identification answers: a blank one is never Gemini's to supply.
+const FOREIGN_MONEY = /\b(PLN|EUR|GBP|INR|CAD|AUD|NZD|CHF|SEK|NOK|DKK|JPY|CNY|RMB|HKD|SGD|BRL|MXN|ZAR|NGN|GHS|KES|AED|ILS|zł|zloty|euros?|pounds?|rupees?)\b|[€£¥₹]/i;
 const NEVER_ASKED = new Set<ProfileKey>(['workAuthorized', 'requiresSponsorship', 'desiredSalary', 'gender', 'ethnicity', 'races',
   'veteranStatus', 'disabilityStatus', 'over18', 'relatedToEmployee', 'backgroundCheckConsent', 'referralSource']);
 const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a question for Gemini
@@ -67,6 +69,12 @@ interface Leftover { flag: boolean; keyed: boolean }
 // "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?", and a
 // conflict-of-interest disclosure (live Greenhouse Robinhood: "any Personal/Familial Relationships …; any Outside
 // Business Activities …").
+const importBox = (label: string) => {
+  const i = label.search(/\b(import|auto-?fill|parse[ds]?|populate)\b/i);
+  const r = label.search(/r[eé]sum[eé]|\bcv\b/i);
+  return i !== -1 && (r === -1 || i < r);
+};
+const AGREEMENT = /\bi (agree|accept|acknowledge|consent)\b|\bnon-?disclosure\b|\bagreement\b|\bterms (and|&) conditions\b|\bprivacy (policy|statement|notice)\b/i;
 const CONFLICT_REFERRAL = /\breferr(al|ed) (of|by)\b.*\b(client|vendor|government official)|\bfamilial relationships?\b|\boutside business activit/i;
 
 function entryDate(label: string, section: string): ProfileKey | null {
@@ -134,6 +142,10 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // (Workday lists no options, so a question with several boxes looks the same; it is not one to tick blindly.)
     const loneBox = f.kind === 'checkbox' && !f.options && f.container.querySelectorAll('input[type="checkbox"]').length <= 1;
     if (loneBox && key !== 'work.current' && !f.profileKey && !standardKey(f.label)) key = null;
+    // An agreement is ticked only as a consent, announced on the banner; never as some yes/no profile fact the mapper
+    // read into it (live Cornerstone: a Nondisclosure Agreement's required "I agree" ticked with no word of it).
+    const agreement = f.kind === 'checkbox' && (f.options ?? []).every((o) => !o.trim() || AGREEMENT.test(o)) && !f.profileKey && !standardKey(f.label) && AGREEMENT.test(`${f.label} ${f.section ?? ''}`);
+    if (agreement) key = null;
     // A box that asks a question in words ("Why are you interested in this role?") is an essay, never a profile field:
     // a key the mapper once guessed for it would keep the draft from ever being written (its answers are cached).
     if (f.kind === 'textarea' && !f.profileKey && (/\?\s*$/.test(f.label) || /^(why|describe|explain|tell (us|me))\b/i.test(f.label))) key = null;
@@ -147,6 +159,27 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'edu.fieldOfStudy' && /\bdegree\b/i.test(f.label) && !/\b(major|field|stud(y|ies)|concentration|discipline)\b/i.test(f.label)) key = 'edu.degree';
     // The mapper reads "Pronouns" as the preferred name (live Ashby).
     if (key === 'preferredName' && /\bpronouns?\b/i.test(f.label)) key = null;
+    // The profile has no middle name; the mapper says first or preferred name (live Paylocity, Taleo, Oracle, Dayforce).
+    if (/\bmiddle\b/i.test(f.label) && (key === 'firstName' || key === 'lastName' || key === 'preferredName')) key = null;
+    // The profile has no minor; the mapper says the field of study (live Dayforce).
+    if (/\bminor\b/i.test(f.label) && key === 'edu.fieldOfStudy') key = null;
+    // A link box takes the site its label names (live Ashby: "Github Link" got the LinkedIn URL).
+    if (key === 'linkedinUrl' || key === 'githubUrl' || key === 'websiteUrl') {
+      if (/github/i.test(f.label)) key = 'githubUrl'; else if (/linked\s*in/i.test(f.label)) key = 'linkedinUrl';
+    }
+    // "Location" asks where the applicant is: the city, never the street (live Gem, Rippling).
+    if (key === 'addressLine1' && /\blocation\b/i.test(f.label) && !/\b(address|street)\b/i.test(f.label)) key = 'city';
+    // A question is no job's description (live Zoho: "What motivates you to apply…?" got the last job's duties).
+    if (key === 'work.description' && /\?/.test(f.label)) key = null;
+    // …nor a job's: a "Location" outside any work entry (live Rippling: the mapper said work.location).
+    if (key === 'work.location' && /^\W*location\W*$/i.test(f.label) && !/\b(work|employ|experience|job|position)/i.test(f.section ?? '')) key = 'city';
+    // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary).
+    if (key === 'desiredSalary' && /\b(current|present|last|previous|existing)\b/i.test(f.label)) key = null;
+    // The profile's figure is dollars: a box in another currency is the applicant's to work out (live Cornerstone:
+    // "Desired Monthly Salary (Gross PLN)" got 10000).
+    if (key === 'desiredSalary' && FOREIGN_MONEY.test(f.label)) key = null;
+    // "Were you referred by someone at Tanso? If so, who?" asks for a name, not how they heard (live Personio).
+    if (key === 'referralSource' && /\breferr(ed|al)\b/i.test(f.label) && /\b(who|name|someone|employee|person)\b/i.test(f.label)) key = null;
     // The mapper (and its cache) can put line 2 here.
     if (key === 'addressLine2' && /\bline\s*[3-9]\b/i.test(f.label)) key = null;
     // The birth date goes only where an adapter asks for it (ADP's tax credit opt-out), never where the mapper guesses.
@@ -155,8 +188,14 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'referralSource' && f.options?.length && f.options.every((o) => /^(yes|no)$/i.test(o.trim()))) key = null;
     // A work or school entry's dates: the mapper can leave one out (live Avature: "End Date" in "Work Experience").
     if (!key && f.kind === 'date') key = entryDate(f.label, f.section ?? '');
-    // A resume-import box re-parses the resume and resets the form (live Oracle); it is never the resume upload.
-    if (key === 'resumeFile' && /\b(import|auto-?fill|parse|populate)\b/i.test(f.label)) key = null;
+    // …or read an entry's "Start Date" as when the applicant can start (live Paylocity: the job's start got 05/2027).
+    if (key === 'earliestStartDate') key = entryDate(f.label, f.section ?? '') ?? key;
+    // A file box named for the resume is the resume, whatever the mapper made of it (live Rippling).
+    if (!key && f.kind === 'file' && /\b(r[eé]sum[eé]|cv)\b/i.test(f.label)) key = 'resumeFile';
+    // A resume-import box re-parses the resume and resets the form (live Oracle: "Import your profile from resume",
+    // "Autofill with resume"); it is never the resume upload. Help text after the resume's own name is not that (live
+    // Rippling: "Résumé The résumé will be parsed to fill in the application details"), nor is a required box.
+    if (key === 'resumeFile' && !f.required && importBox(f.label)) key = null;
     // A certification's upload wants its proof, never the resume (the mapper or its cache can say resume).
     if (key === 'resumeFile' && /\b(certifi|licen[sc]e)/i.test(`${f.label} ${f.section ?? ''}`)) key = 'cert.proof';
     // One resume per run, and never as the cover letter or an extra document (live Oracle: the resume was attached
@@ -195,7 +234,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // BrassRing's "I confirm that the information… is accurate" is a required radio with one choice, "I agree" (live).
     const loneChoice = f.kind === 'radio' && f.options?.length === 1 && !f.profileKey && !standardKey(f.label);
     if (loneChoice) key = null;
-    const mustAccept = !key && (loneBox || loneChoice) && f.required;
+    const mustAccept = !key && (loneBox || loneChoice || agreement) && f.required;
     if (f.answer !== undefined) {
       result = await d.fill(f, f.answer, undefined, missed);
     } else if (mustAccept) {
@@ -220,7 +259,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     } else if (key === 'resumeFile') {
       if (d.resumeDone) result = 'skipped_nonempty';
       else if (d.resume) result = await d.fillFile(f, d.resume);
-      if (result === 'filled') resumeUploaded = true;
+      if (result === 'filled') { resumeUploaded = true; if (f.consented) { report.accepted!++; flag(f, '#3b82f6'); } }
       else if (result === 'skipped_nonempty') resumeOnPage = true;
       else if (!d.resumeDone) console.warn('[workday-filler] resume not uploaded:', d.resume ? `${d.resume.name} -> ${result}` : 'no resume stored');
     } else if (key === 'cert.proof') {
@@ -301,6 +340,12 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     }
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).
     if (result === 'no_match' && readAnswer(f) !== null) result = 'skipped_nonempty';
+    // The site's own default country is not the applicant's (live Oracle: "United Kingdom" kept, so a UK address form
+    // and a +44 phone code): shown for the applicant to change, never counted as already answered.
+    if (key === 'country' && result === 'skipped_nonempty' && d.profile.country) {
+      const now = String(readAnswer(f) ?? '');
+      if (now && matchOption(d.profile.country, [now]) === -1) { result = 'filled'; missed.push(`${d.profile.country} (the page shows "${now}")`); }
+    }
     if (key === 'referralSource' && !sourceFollowUp && (result === 'filled' || result === 'skipped_nonempty')) sourcePick = String(readAnswer(f) ?? '') || null;
     previous = readAnswer(f);
     report.missed.push(...missed);

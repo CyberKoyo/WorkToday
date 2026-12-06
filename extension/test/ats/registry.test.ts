@@ -32,6 +32,7 @@ describe('pickAdapter', () => {
     expect(pickAdapter(new URL('https://career2.successfactors.eu/career?company=Ericsson&career_ns=job_application'))?.id).toBe('successfactors');
     expect(CONTENT_MATCHES).toContain('https://*.successfactors.eu/career*');
     expect(CONTENT_MATCHES).toContain('https://*.successfactors.com/career*');
+    expect(atsAt('https://career4.successfactors.com/portalcareer?company=teck')).toBe('successfactors'); // the newer wizard (live Teck)
   });
   it('picks Ashby', () => {
     expect(pickAdapter(new URL('https://jobs.ashbyhq.com/openai/240d459b-696d-43eb-8497-fab3e56ecd9b/application'))?.id).toBe('ashby');

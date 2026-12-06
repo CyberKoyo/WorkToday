@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { extractGeneric } from '../../src/generic/extract';
-import { fillGeneric, fillFileGeneric, optionsGeneric } from '../../src/generic/fill';
+import { fillGeneric, fillFileGeneric, optionsGeneric, withDial } from '../../src/generic/fill';
 
 const setup = (html: string) => { document.body.innerHTML = `<form id="f">${html}</form>`; return extractGeneric(document.getElementById('f')!)[0]!; };
 
@@ -21,6 +21,30 @@ describe('fillGeneric', () => {
     sel.value = '';
     expect(await fillGeneric(f, 'Company career site')).toBe('filled'); // the profile's default answer
     expect(sel.value).toBe('3');
+  });
+  it('phone: a box holding only the site\'s dial code takes the number (live Recruitee "+1", Teamtailor "+44")', async () => {
+    for (const [start, want] of [['+1', '+1 (917) 530-0223'], ['+44', '+1 (917) 530-0223'], ['+1 917', '+1 917']]) {
+      const f = setup(`<div><label for="p">Phone</label><input id="p" type="tel" value="${start}"></div>`);
+      await fillGeneric(f, '(917) 530-0223');
+      expect(document.querySelector('input')!.value).toBe(want);
+    }
+    expect(withDial('+33', '06 12 34 56 78')).toBe('+33 06 12 34 56 78');
+    expect(withDial('+44', '+44 20 7946 0958')).toBe('+44 20 7946 0958');
+  });
+  it('a freely typed start date fits a dd/mm box and replaces a date box\'s default of today (live BambooHR, Tesla)', async () => {
+    let f = setup('<div><label for="d">Date Available</label><input id="d" placeholder="dd/mm/yyyy"></div>');
+    await fillGeneric(f, '05/31/2027');
+    expect(document.querySelector('input')!.value).toBe('31/05/2027');
+    const now = new Date();
+    const t = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    f = setup(`<div><label for="d">When are you available to start?</label><input id="d" type="date" value="${t}"></div>`);
+    expect(await fillGeneric(f, '05/31/2027')).toBe('filled');
+    expect(document.querySelector('input')!.value).toBe('2027-05-31');
+  });
+  it('phone: a box written type="phone" is a text box (live Manatal)', async () => {
+    const f = setup('<div><label for="p">What is your phone number?</label><input id="p" type="phone"></div>');
+    expect(await fillGeneric(f, '(917) 530-0223')).toBe('filled');
+    expect(document.querySelector('input')!.value).toBe('(917) 530-0223');
   });
   it('text: sets, fires input, never overwrites', async () => {
     let f = setup('<div><label for="a">First</label><input id="a"></div>');

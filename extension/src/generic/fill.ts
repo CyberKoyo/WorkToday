@@ -1,13 +1,21 @@
 import type { ExtractedField, FillResult } from '../ats/field';
-import type { ProfileValue } from '../profile/profile';
+import { normalizeDate, type ProfileValue } from '../profile/profile';
 import { TEXT_INPUT, placeholderOption, safeClick, setNativeValue, setFilesViaDataTransfer } from '../fill/dom';
 import { matchOption } from '../fill/matchOption';
-import { adaptForLabel, formatForPlaceholder } from '../fill/dateParts';
+import { adaptForLabel, formatForPlaceholder, today } from '../fill/dateParts';
 import { comboboxOptions, comboboxValue, fillCombobox } from './combobox';
 import { selectMenu } from './extract';
 
 const own = <T extends Element>(c: HTMLElement, sel: string) => (c.matches(sel) ? c : c.querySelector(sel)) as T | null;
 const all = <T extends Element>(c: HTMLElement, sel: string) => [...(c.matches(sel) ? [c as unknown as T] : []), ...c.querySelectorAll<T>(sel)];
+
+/** The number after the box's dial code. A ten-digit number not starting with 0 is North American: "+1" replaces a
+ * site's default ("+44" on a US number, live Teamtailor). shortcut: only +1 is known, add others when a profile needs them. */
+export function withDial(dial: string, phone: string): string {
+  if (phone.trim().startsWith('+')) return phone.trim();
+  const digits = phone.replace(/\D/g, '');
+  return `${digits.length === 10 && !digits.startsWith('0') ? '+1' : dial} ${phone.trim()}`;
+}
 
 const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
 
@@ -17,7 +25,8 @@ export const nativeSelect = (c: HTMLElement) => {
   const sel = own<HTMLSelectElement>(c, 'select');
   // A select behind a combobox (select2; BrassRing's, not drawn at all and holding only a placeholder until a search
   // fills it, live 2026-12-01) is the combobox's store: the combobox is what takes the answer.
-  return sel && !((sel.matches('.select2-hidden-accessible') || !(sel.checkVisibility?.() ?? sel.getClientRects().length)) && c.querySelector('[role="combobox"]')) ? sel : null;
+  // BambooHR's is aria-hidden and empty (live 2026-12-04).
+  return sel && !((sel.matches('.select2-hidden-accessible,[aria-hidden="true"]') || !(sel.checkVisibility?.() ?? sel.getClientRects().length)) && c.querySelector('[role="combobox"]')) ? sel : null;
 };
 
 const inGroup = (o: HTMLOptionElement) => `${o.closest('optgroup')?.getAttribute('label') ?? ''} ${o.text}`.trim();
@@ -79,8 +88,10 @@ export async function fillGeneric(f: ExtractedField, value: ProfileValue, timeou
         const boxes = all<HTMLInputElement | HTMLTextAreaElement>(c, f.kind === 'text' ? TEXT_INPUT : 'textarea');
         const el = boxes.find((e) => !e.closest('[aria-hidden="true"]')) ?? boxes[0];
         if (!el) return 'error';
-        if (el.value.trim()) return 'skipped_nonempty';
-        setNativeValue(el, el instanceof HTMLInputElement ? formatForPlaceholder(el.placeholder, text) : text);
+        // A phone box the site starts with its dial code ("+1"; live Teamtailor "+44") holds no number yet (live Recruitee).
+        const dial = /^\+\d{1,4}$/.test(el.value.trim()) && (el.type === 'tel' || /phone|mobile|cell/i.test(f.label)) ? el.value.trim() : '';
+        if (el.value.trim() && !dial) return 'skipped_nonempty';
+        setNativeValue(el, dial ? withDial(dial, text) : el instanceof HTMLInputElement ? formatForPlaceholder(el.placeholder, text) : text);
         return 'filled';
       }
       case 'select': {
@@ -107,9 +118,11 @@ export async function fillGeneric(f: ExtractedField, value: ProfileValue, timeou
       case 'date': {
         const el = own<HTMLInputElement>(c, 'input');
         if (!el) return 'error';
-        if (el.value) return 'skipped_nonempty';
-        if (!/^\d{4}-\d{2}(-\d{2})?$/.test(text)) return 'no_match';
-        setNativeValue(el, el.type === 'month' ? text.slice(0, 7) : text.length === 7 ? `${text}-01` : text);
+        // A site's own default (live Tesla: today's date) is no answer; a freely typed start date is read as a date.
+        const iso = /^\d{4}-\d{2}(-\d{2})?$/.test(text) ? text : normalizeDate(text);
+        if (el.value && !(el.value === today() && iso)) return 'skipped_nonempty';
+        if (!iso) return 'no_match';
+        setNativeValue(el, el.type === 'month' ? iso.slice(0, 7) : iso.length === 7 ? `${iso}-01` : iso);
         return 'filled';
       }
       case 'file':

@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { smartrecruiters as sr } from '../../src/smartrecruiters/adapter';
 import { pickAdapter } from '../../src/ats/registry';
+import { validateMapRequest } from '@wf/shared';
 import { emptyProfile, emptyWork, emptyEdu, type Profile } from '../../src/profile/profile';
 
 // Shadow roots do not survive a saved page, so the live structure (Wellmark, 2026-11-17) is rebuilt here.
@@ -45,6 +46,96 @@ describe('smartrecruiters adapter (oneclick apply page)', () => {
     expect(document.querySelector('#first-name-input')!.shadowRoot!.querySelector('input')!.value).toBe('Ada');
     expect(await sr.fill(fields[2]!, '6175550100')).toBe('filled');
     expect(await sr.fill(fields[0]!, 'Bob')).toBe('skipped_nonempty');
+  });
+});
+
+// The "Preliminary questions" step (live Western Digital, 2026-12-05): the questions in one shadow root, lists that show
+// their options only once something is typed (a space shows them all), radios as spl-radio hosts.
+function screeningStep() {
+  document.body.innerHTML = '<oc-screening-questions-form><sr-screening-questions-form></sr-screening-questions-form></oc-screening-questions-form>';
+  const root = shadow(document.querySelector('sr-screening-questions-form')!, `<spl-form>
+    <sr-question-field-text><spl-input><span slot="label-content">What is your Current University?</span></spl-input></sr-question-field-text>
+    <sr-question-field-select><spl-autocomplete required><span slot="label-content">What is your current cumulative GPA?</span></spl-autocomplete></sr-question-field-select>
+    <sr-question-field-select><spl-multiselect-autocomplete required><span slot="label-content">What is your major?</span></spl-multiselect-autocomplete></sr-question-field-select>
+    <sr-question-field-radio><spl-radio-group required><span slot="label-content">Have you ever been employed by WD?</span>
+      <spl-radio label="Yes" role="radio" aria-checked="false"></spl-radio><spl-radio label="No" role="radio" aria-checked="false"></spl-radio></spl-radio-group></sr-question-field-radio>
+    <sr-question-field-info><span>U.S. export laws require…</span></sr-question-field-info>
+  </spl-form>`);
+  shadow(root.querySelector('spl-input')!, '<input type="text">');
+  const lists: Record<string, string[]> = {
+    'spl-autocomplete': ['Less than 2.0', '2.1-2.5', '2.6-2.9', '3.0-3.4', '3.5 and above'],
+    'spl-multiselect-autocomplete': ['Business Administration', 'Computer Science/Software Engineering', 'Computer Engineering'],
+  };
+  for (const [tag, options] of Object.entries(lists)) {
+    const host = root.querySelector(tag)!;
+    const inner = shadow(host, '<spl-input></spl-input><div role="listbox"></div>');
+    const input = shadow(inner.querySelector('spl-input')!, '<input role="combobox">').querySelector('input')!;
+    const box = inner.querySelector('[role="listbox"]')!;
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      const shown = input.value ? options.filter((o) => o.toLowerCase().includes(q)) : [];
+      box.replaceChildren(...(shown.length || !input.value ? shown : ['No matches']).map((o) => {
+        const el = document.createElement('spl-select-option');
+        el.textContent = o;
+        // Picked by its item's spl-select event, as live: click() is the page's own method.
+        shadow(el, '<spl-dropdown-item></spl-dropdown-item>').querySelector('spl-dropdown-item')!.addEventListener('spl-select', () => { input.value = tag === 'spl-autocomplete' ? o : ''; host.setAttribute('data-picked', `${host.getAttribute('data-picked') ?? ''}${o};`); box.replaceChildren(); });
+        return el;
+      }));
+    });
+  }
+  for (const r of root.querySelectorAll('spl-radio')) r.addEventListener('click', () => r.setAttribute('aria-checked', 'true'));
+  const consent = document.createElement('oc-consent');
+  consent.innerHTML = '<spl-checkbox required><spl-typography-label slot="label-content">You declare that you have read and agree to the privacy notice of Western Digital.</spl-typography-label></spl-checkbox>';
+  document.body.append(consent);
+  shadow(consent.querySelector('spl-checkbox')!, '<input type="checkbox" aria-required="true">');
+  return root;
+}
+
+describe('smartrecruiters screening questions', () => {
+  it('reads each question by its label, past the info notices', () => {
+    screeningStep();
+    expect(sr.isFormPage(document)).toBe(true);
+    expect(validateMapRequest({ fields: sr.extract(document).map((f) => ({ id: f.id, label: f.label, kind: f.kind })) }).ok).toBe(true);
+    expect(sr.extract(document).map((f) => [f.label, f.kind, f.required, f.multi ?? false, f.options ?? null])).toEqual([
+      ['What is your Current University?', 'text', false, false, null],
+      ['What is your current cumulative GPA?', 'select', true, false, null],
+      ['What is your major?', 'select', true, true, null],
+      ['Have you ever been employed by WD?', 'radio', true, false, ['Yes', 'No']],
+      ['You declare that you have read and agree to the privacy notice of Western Digital.', 'checkbox', true, false, null],
+    ]);
+  });
+  it('fills text, picks from the typed-for list and clicks the radio', async () => {
+    const root = screeningStep();
+    const [uni, gpa, major, wd] = sr.extract(document);
+    expect(await sr.fill(uni!, 'Stony Brook University')).toBe('filled');
+    expect(root.querySelector('spl-input')!.shadowRoot!.querySelector('input')!.value).toBe('Stony Brook University');
+    expect(await sr.fill(gpa!, '4.0', 300)).toBe('filled'); // "4.0" itself finds "No matches"; the whole list has its range
+    expect(root.querySelector('spl-autocomplete')!.getAttribute('data-picked')).toBe('3.5 and above;');
+    expect(await sr.fill(gpa!, '3.2', 300)).toBe('skipped_nonempty');
+    expect(await sr.fill(major!, ['Computer Science'], 300)).toBe('filled');
+    expect(root.querySelector('spl-multiselect-autocomplete')!.getAttribute('data-picked')).toBe('Computer Science/Software Engineering;');
+    expect(await sr.fill(wd!, 'No')).toBe('filled');
+    expect([...root.querySelectorAll('spl-radio')].map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    expect(await sr.fill(wd!, 'Yes')).toBe('skipped_nonempty');
+  });
+  it('ticks the required privacy-notice box when told to', async () => {
+    screeningStep();
+    const consent = sr.extract(document).at(-1)!;
+    expect(await sr.fill(consent, true)).toBe('filled');
+    expect(document.querySelector('oc-consent spl-checkbox')!.shadowRoot!.querySelector('input')!.checked).toBe(true);
+  });
+  it('a list with no fitting option is left empty and reported', async () => {
+    const root = screeningStep();
+    const gpa = sr.extract(document)[1]!;
+    const missed: string[] = [];
+    expect(await sr.fill(gpa, 'Pass', 200, missed)).toBe('no_match');
+    expect(missed).toEqual(['Pass']);
+    const major = sr.extract(document)[2]!;
+    const start = Date.now();
+    expect(await sr.fill(major, ['Basket Weaving', 'Computer Engineering', 'Juggling'], 1500, missed)).toBe('filled');
+    expect(Date.now() - start).toBeLessThan(2500); // the missing two are not searched for, 1.5 s each
+    expect(missed).toEqual(['Pass', 'Basket Weaving', 'Juggling']);
+    expect(root.querySelector('spl-autocomplete')!.shadowRoot!.querySelector('spl-input')!.shadowRoot!.querySelector('input')!.value).toBe('');
   });
 });
 

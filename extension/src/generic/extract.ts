@@ -1,5 +1,6 @@
 import type { FieldKind } from '@wf/shared';
 import { clean, type ExtractedField } from '../ats/field';
+import { COMBOBOX } from './combobox';
 
 // Oracle's single-choice pills: a role="list" of aria-pressed buttons, no radiogroup (live 2026-10-13).
 const PILLS = '.cx-select-pills-container';
@@ -113,7 +114,8 @@ function textOf(el: Element | null | undefined): string {
 }
 
 // Words a widget uses for itself, not the question it asks (live Rippling: aria-label="Select"; Paylocity: "--").
-const PROMPT = /^(select|search|choose|please select|select an option|--+)\.*$/i;
+// …and a developer's name for the box (live BambooHR: aria-label="file-input" on the resume upload).
+const PROMPT = /^(select|search|choose|please select|select an option|--+|file[-_ ]?input|input|file|no files? (selected|chosen))\.*$/i;
 const meaningful = (s: string | null | undefined) => (s && clean(s) && !PROMPT.test(clean(s)) ? s : '');
 
 const choiceLabel = (el: HTMLElement) => clean(textOf(labelFor(el))) || clean(el.getAttribute('aria-label')) || clean(el.textContent);
@@ -173,7 +175,7 @@ const DROP_PROMPT = /^(click|tap) to upload|drag (and|&) drop|^drop or select|^t
 function kindOf(el: HTMLElement): FieldKind {
   // The property, not the attribute: live Rippling writes type=File.
   if (el instanceof HTMLInputElement && el.type === 'file') return 'file';
-  if (el.matches('select,[role="combobox"]')) return 'select';
+  if (el.matches(`select,${COMBOBOX}`)) return 'select';
   if (el.matches(`input[type="radio"],${CHOICES}`)) return 'radio';
   if (el.matches('input[type="checkbox"]')) return 'checkbox';
   if (el.matches('textarea')) return 'textarea';
@@ -293,7 +295,10 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     // A drop zone's <label> is often just its prompt ("Drop or select", live Rippling); the question is beside it.
     // Then the <label for> if the zone has one (live Homerun: aria-labelledby names the prompt, the <label> the question).
     const forLabel = () => (first.id ? scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`) : null);
-    const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
+    // Or the other names its aria-labelledby gives, past the upload's status (live Rippling: "Total 0 file selected", "Résumé").
+    const named = () => (lab?.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)
+      .map((id) => clean(scopeOf(lab!).getElementById(id)?.textContent)).filter((t) => t && !DROP_PROMPT.test(t)).join(' ');
+    const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? named() || textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
     // A lone box or dropdown with its own <label for> in a fieldset is named by that label, not the legend: Taleo's
     // "Place of Residence" holds Country alone until it is picked (State then unlocks), live 2026-11-30.
     const ownFor = ownBox && !isGroup && (kind === 'text' || kind === 'select') && first.id

@@ -114,7 +114,10 @@ export function resolveProfileValue(p: Profile, key: ProfileKey, groupIndex: num
 // Standard yes/no questions, known by their wording; the mapper tends to miss or misplace them (live UL Solutions, PwC).
 const STANDARD: Array<[ScalarKey, RegExp]> = [
   ['over18', /\b(18|eighteen)\b.*\b(years?|age|older)\b|\bat least (18|eighteen)\b/i],
-  ['backgroundCheckConsent', /\bbackground (check|screen(ing)?|investigation)\b/i],
+  // Live Taleo: "willing and able to successfully pass a national criminal background and sex offender registry check?"
+  ['backgroundCheckConsent', /\bbackground (check|screen(ing)?|investigation)\b|\b(pass|undergo|submit to|consent to)\b.*\bbackground\b/i],
+  // Live Workday NVIDIA: "Will you require employer support to obtain or maintain authorization to work …? e.g. (work permit)".
+  ['requiresSponsorship', /\b(require|need)\b.*\b(sponsor\w*|support)\b.*\b(authori[sz]ation|work permit|visa|immigration)\b/i],
   ['relatedToEmployee', /\brelated to\b.*\b(employees?|works?|working|employed)\b|\b(family|relatives?)\b.*\b(work(s|ing)?|employed)\b/i],
   // Defense contractors ask both (live RTX); one answer covers "CURRENT ..." and "FORMER ... employee?".
   ['usCitizen', /\bcitizen of the (u\.?\s?s\.?a?|united states)\b|\b(u\.?\s?s\.?|united states|american) citizen\b/i],
@@ -133,7 +136,7 @@ export const standardKey = (label: string): ScalarKey | null => STANDARD.find(([
 // government ... employee?" to one of these and answer it Yes (live RTX).
 const YES_NO_TOPIC: Partial<Record<ScalarKey, RegExp>> = {
   workAuthorized: /authori[sz]|eligib|legally|permit|right to work/i,
-  requiresSponsorship: /sponsor|visa|h-?1b|immigration/i,
+  requiresSponsorship: /sponsor|visa|h-?1b|immigration|work permit|employer support/i,
   over18: /\b(18|eighteen)\b|\bage\b|\bminor\b/i,
   under40: /\b(40|forty)\b|\bage\b/i,
   willingToRelocate: /relocat|\bmove\b/i,

@@ -10,6 +10,8 @@ import type { ProfileValue } from '../profile/profile';
 export interface ExtractedField extends FieldDescriptor {
   groupIndex: number; container: HTMLElement; members?: HTMLElement[]; profileKey?: ProfileKey; tieBreak?: string; answer?: ProfileValue;
   asked?: () => boolean; multi?: boolean;
+  /** Set by an adapter that agreed to something on the applicant's behalf to fill this field: reported as a consent. */
+  consented?: boolean;
 }
 export type FillResult = 'filled' | 'skipped_nonempty' | 'no_match' | 'error';
 

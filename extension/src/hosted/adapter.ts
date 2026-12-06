@@ -19,6 +19,78 @@ const hosted = (id: AtsAdapter['id'], host: RegExp, path = /^/, reach: Reach = {
   isFormPage: (doc) => asksIdentity(doc, reach),
 });
 
+// Jobvite's resume box is behind "Select" > File: a menu at the foot of the page, one per upload, each with its own
+// file input; the resume's offers "Type or Paste Resume". The chosen file is listed in the section (live nLIGHT 2026-12-04).
+const jobviteSlot = (doc: Document) => doc.getElementById('attachResume');
+const jobviteInput = (doc: Document) => [...doc.querySelectorAll<HTMLInputElement>('.jv-add-attachment input[type="file"]')]
+  .find((i) => /paste resume/i.test(i.closest('.jv-add-attachment')?.textContent ?? '')) ?? null;
+const jobviteListed = (slot: HTMLElement) => (slot.querySelector('.jv-file-list li') ? true : null);
+function withJobviteResume(fields: ExtractedField[], doc: Document): ExtractedField[] {
+  const slot = jobviteSlot(doc);
+  if (!slot || !jobviteInput(doc)) return fields;
+  slot.dataset.wfId = 'wf-resume';
+  return [{ id: 'wf-resume', label: 'Resume', kind: 'file', required: !!slot.querySelector('[aria-required="true"]'), groupIndex: 0, container: slot, profileKey: 'resumeFile' },
+    ...fields.filter((f) => !slot.contains(f.container))];
+}
+async function jobviteAttach(f: ExtractedField, file: File) {
+  if (f.id !== 'wf-resume') return fillFileGeneric(f, file);
+  const input = jobviteInput(f.container.ownerDocument);
+  if (jobviteListed(f.container)) return 'skipped_nonempty' as const;
+  if (!input?.parentElement) return 'error' as const;
+  const r = await fillFileGeneric({ ...f, container: input.parentElement }, file);
+  return r !== 'filled' || (await waitFor(() => jobviteListed(f.container), 10000)) ? r : 'error' as const;
+}
+
+// BambooHR's dropdowns (State, Country) are a button over an empty, aria-hidden <select>; the list opens on ArrowDown
+// (live 2026-12-04). Shown to the reader as the combobox it is, named by the select's label.
+function bambooSelects(doc: Document) {
+  for (const sel of doc.querySelectorAll<HTMLSelectElement>('[data-fabric-component="Select"] select[aria-hidden="true"]')) {
+    const btn = sel.parentElement?.querySelector<HTMLElement>('button[aria-haspopup="listbox"]');
+    const label = sel.id ? doc.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(sel.id)}"]`) : null;
+    if (!btn || !label) continue;
+    label.id ||= `${sel.id}-label`;
+    btn.setAttribute('role', 'combobox');
+    btn.setAttribute('aria-labelledby', label.id);
+    if (sel.required) btn.setAttribute('aria-required', 'true');
+  }
+}
+
+// JobScore's resume is no box on the form: "Add Resume or CV" saves the form and opens an import page (live
+// 2026-12-04). Shown as the resume field so it is flagged for the applicant.
+// shortcut: never uploaded; follow the link and upload on the import page if applicants ask for it.
+function withJobscoreResume(fields: ExtractedField[], doc: Document): ExtractedField[] {
+  const link = doc.querySelector<HTMLElement>('a#resume[href*="resume_import"]');
+  if (!link || fields.some((f) => f.kind === 'file')) return fields;
+  const container = link.parentElement ?? link;
+  container.dataset.wfId = 'wf-resume';
+  return [{ id: 'wf-resume', label: 'Resume (press "Add Resume or CV" to attach it)', kind: 'file', required: true, groupIndex: 0, container, profileKey: 'resumeFile' }, ...fields];
+}
+
+// Paylocity can ask for the resume first: "Apply with resume" opens over the form on load, still aria-hidden="true",
+// so its box is never read and the form's own lies under it (live 2026-12-04). The form's box always takes the resume
+// (choosing it closes the panel), with "Fill out application with my resume" unticked: the profile fills the form, not
+// the site's reading of the resume.
+const paylocityPanel = (doc: Document) => doc.getElementById('forceUploadResumeModal');
+const PAYLOCITY_PARSE = 'useAttachedResumeToFillOutApplication';
+function withPaylocityResume(fields: ExtractedField[], doc: Document): ExtractedField[] {
+  const input = doc.getElementById('btn-resume');
+  const panel = paylocityPanel(doc);
+  const shown = panel?.checkVisibility?.() ? panel.querySelector<HTMLElement>('.modal-footer') : null;
+  const container = shown ?? input?.parentElement;
+  if (!input || !container) return fields;
+  container.dataset.wfId = 'wf-resume';
+  return [{ id: 'wf-resume', label: 'Resume', kind: 'file', required: !!shown, groupIndex: 0, container, profileKey: 'resumeFile' },
+    ...fields.filter((f) => !(f.kind === 'file' && f.container.contains(input)) && !f.container.querySelector(`#${PAYLOCITY_PARSE}`))];
+}
+async function paylocityAttach(f: ExtractedField, file: File) {
+  const doc = f.container.ownerDocument;
+  const input = doc.getElementById('btn-resume');
+  if (f.id !== 'wf-resume' || !input?.parentElement) return fillFileGeneric(f, file);
+  const parse = doc.getElementById(PAYLOCITY_PARSE) as HTMLInputElement | null;
+  if (parse?.checked) safeClick(parse);
+  return fillFileGeneric({ ...f, container: input.parentElement }, file);
+}
+
 // JazzHR hides its file box until "Attach resume" is picked over "Paste resume"; pick it unless the applicant chose already.
 async function jazzAttach(doc: Document) {
   const hidden = (id: string) => !!doc.getElementById(id)?.classList.contains('none');
@@ -49,6 +121,15 @@ const taleo = genericWith({});
 // Its groups are fieldsets whose legend sits in a div, a work or school entry a row fieldset inside: without the
 // group's name, the mapper reads the entry's "Start Date" as the earliest start date.
 const avature = genericWith({ sectionOf: (c) => clean(c.closest('fieldset.Section')?.querySelector('legend')?.textContent) || undefined });
+// Its group titles are div.section-heading, no heading tags: every field read as in "Job Openings", and a work
+// entry's "Start Date" got the earliest start date (live Paylocity).
+const paylocity = genericWith({ sectionOf: (c) => {
+  let found: Element | undefined;
+  for (const h of c.ownerDocument.querySelectorAll('.section-heading')) {
+    if (h.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) found = h; else break;
+  }
+  return clean(found?.textContent) || undefined;
+} });
 const indeed = genericWith({});
 const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
   : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^(continue( to\b.*)?|review details)$/i.test(clean(b.textContent))) ?? null);
@@ -152,20 +233,25 @@ export const HOSTED: AtsAdapter[] = [
   hosted('workable', /^apply\.workable\.com$/),
   hosted('jazzhr', /\.applytojob\.com$/, /^/, {}, { prepare: jazzAttach }),
   hosted('recruitee', /\.recruitee\.com$/),
-  hosted('paylocity', /^recruiting\.paylocity\.com$/),
+  hosted('paylocity', /^recruiting\.paylocity\.com$/, /^/, {}, {
+    extract: (doc) => withPaylocityResume(paylocity.extract(doc), doc), fillFile: paylocityAttach }),
   hosted('gem', /^jobs\.gem\.com$/),
   hosted('breezy', /\.breezy\.hr$/),
   hosted('pinpoint', /\.pinpointhq\.com$/),
   hosted('rippling', /^ats\.rippling\.com$/),
   hosted('teamtailor', /\.teamtailor\.com$/),
-  hosted('bamboohr', /\.bamboohr\.com$/, /^\/careers/),
+  hosted('bamboohr', /\.bamboohr\.com$/, /^\/careers/, {}, {
+    extract: (doc) => { bambooSelects(doc); return genericWith({}).extract(doc); } }),
   hosted('personio', /\.jobs\.personio\.(de|com)$/),
-  hosted('jobvite', /^jobs\.jobvite\.com$/),
+  hosted('jobvite', /^jobs\.jobvite\.com$/, /^/, {}, {
+    extract: (doc) => withJobviteResume(genericWith({}).extract(doc), doc), fillFile: jobviteAttach }),
   hosted('ukg', /^recruiting2?\.ultipro\.com$/),
   hosted('adpwfn', /^workforcenow\.adp\.com$/, /^\/mascsr\//),
   hosted('paycom', /^(www\.)?paycomonline\.net$/, /^\/v4\/ats\//, { ariaHidden: true }),
   hosted('freshteam', /\.freshteam\.com$/),
-  hosted('jobscore', /^careers\.jobscore\.com$/),
+  hosted('jobscore', /^careers\.jobscore\.com$/, /^/, {}, {
+    extract: (doc) => withJobscoreResume(genericWith({}).extract(doc), doc),
+    fillFile: (f, file) => (f.id === 'wf-resume' ? Promise.resolve('no_match' as const) : fillFileGeneric(f, file)) }),
   hosted('homerun', /\.homerun\.co$/),
   hosted('manatal', /(^|\.)careers-page\.com$/),
   // The form is an iframe from comeet.co inside the employer's comeet.com page.
