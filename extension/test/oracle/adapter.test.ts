@@ -95,6 +95,11 @@ describe('oracle adapter', () => {
     ]);
     expect(f[4]!.options).toEqual(['Yes', 'No']);
   });
+  it('the postal code is filled before city, county and state, which it narrows (live JPMC: City first hid the zip)', () => {
+    document.body.innerHTML = `<div class="apply-flow-block"><h2>Address</h2>
+      ${['City', 'County', 'State', 'Postal Code'].map((l, i) => `<div class="input-row"><label for="a${i}" class="input-row__label">${l}</label><input id="a${i}" type="text"></div>`).join('')}</div>`;
+    expect(oracle.extract(document).map((x) => x.label)).toEqual(['Postal Code', 'City', 'County', 'State']);
+  });
   it('step key follows the route and first section', () => {
     expect(oracle.stepKey(document)).toBe(`${CX}/apply/section/1|Contact Information`);
   });
@@ -129,9 +134,9 @@ describe('oracle adapter', () => {
       ['Country', 'select', true],
       ['Address Line 1', 'select', true],
       ['Address Line 2', 'text', false],
+      ['Postal Code', 'select', true], // ahead of the city and state it narrows
       ['City', 'select', true],
       ['State', 'select', true],
-      ['Postal Code', 'select', true],
       ['ns, affray or disturbance of the peace.)', 'radio', true],
       ['ave you ever been convicted of a felony?', 'radio', true],
       ['Are you 18 years or older?', 'radio', true],
