@@ -411,7 +411,9 @@ async function answerLeftovers(d: AutofillDeps, fields: Map<ExtractedField, Left
 export function formatReport(r: AutofillReport): string {
   if (r.reloading) return 'Resume uploaded. The page will reload with what the site read from it; filling continues after that.';
   if (!r.filled && !r.skipped && !r.attention.length) return 'Found nothing to fill on this page.';
-  const missed = r.missed.length ? ` Not added, fill in by hand: ${r.missed.join(', ')}.` : '';
+  // Each once, and a long list cut short: two skills lists missing dozens of skills filled the banner (live SmartRecruiters).
+  const gone = [...new Set(r.missed)];
+  const missed = gone.length ? ` Not added, fill in by hand: ${gone.slice(0, 8).join(', ')}${gone.length > 8 ? ` and ${gone.length - 8} more` : ''}.` : '';
   const recalled = r.recalled ? ` ${r.recalled} from your saved answers.` : '';
   const answered = r.answered?.length ? ` Answered ${r.answered.length} for you (blue): check them.` : '';
   const failed = r.answerError ? ` Gemini could not answer the rest: ${r.answerError}` : '';

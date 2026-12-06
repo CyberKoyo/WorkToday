@@ -210,6 +210,10 @@ describe('runAutofill', () => {
     await runAutofill(d as never);
     expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Desired salary (USD)']);
   });
+  it('the banner names each thing not added once, and only the first few', () => {
+    const r = { filled: 1, skipped: 0, attention: [], missed: [...'abcdefghij'.split(''), 'a', 'b'], recalled: 0, answered: [], accepted: 0 };
+    expect(formatReport(r as never)).toContain('Not added, fill in by hand: a, b, c, d, e, f, g, h and 2 more.');
+  });
   it('a question is never filled with a job description, whatever the mapper says (live Zoho)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.description'], ['wf-1', 'work.description']])) });
     d.profile = { ...d.profile, work: [{ ...emptyWork(), company: 'AFRL', description: 'Ran tests' }] };
