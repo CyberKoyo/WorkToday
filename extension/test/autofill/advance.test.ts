@@ -35,6 +35,14 @@ describe('blankRequired', () => {
     host.shadowRoot!.querySelector('input')!.value = 'Ada';
     expect(blankRequired(document)).toBe(false);
   });
+  it("a Workday pick list's empty search box counts as filled once a choice shows as a chip (live NVIDIA)", () => {
+    const list = (chip: string) => `<div data-automation-id="multiSelectContainer"><div data-automation-id="multiselectInputContainer">${chip}
+      <div><input aria-required="true" data-uxi-widget-type="selectinput" value=""></div></div></div>`;
+    document.body.innerHTML = list('<div data-automation-id="selectedItem">NVIDIA.COM</div>');
+    expect(blankRequired(document)).toBe(false);
+    document.body.innerHTML = list('');
+    expect(blankRequired(document)).toBe(true);
+  });
   it('an optional, disabled or hidden empty box does not count', () => {
     document.body.innerHTML = '<input><input required disabled><input required style="display:none">';
     expect(blankRequired(document)).toBe(false);

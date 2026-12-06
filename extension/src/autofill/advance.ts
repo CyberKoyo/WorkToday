@@ -15,12 +15,16 @@ export const shown = (el: Element) => el.getClientRects().length > 0;
 
 /** A required box the applicant can see is still empty, adapter-read or not (live ADP tax opt-out, ADP WFN: Submit and
  * Continue pressed with First/Last name blank). Looks inside open shadow roots: ADP's inputs live there. */
+// A Workday pick list keeps its search box empty once the choice shows as a chip beside it (live NVIDIA 2026-12-06: How
+// Did You Hear About Us, Country Phone Code read as blank, so the filled step never moved on).
+const chosen = (el: Element) => !!el.closest('[data-automation-id="multiSelectContainer"]')?.querySelector('[data-automation-id="selectedItem"]');
+
 export function blankRequired(root: Document | ShadowRoot): boolean {
   for (const el of root.querySelectorAll<HTMLElement>('*')) {
     if (el.shadowRoot && blankRequired(el.shadowRoot)) return true;
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) continue;
     if (el.disabled || ['hidden', 'radio', 'checkbox', 'file', 'submit', 'button'].includes(el.type)) continue;
-    if ((el.required || el.getAttribute('aria-required') === 'true') && !el.value.trim() && shown(el)
+    if ((el.required || el.getAttribute('aria-required') === 'true') && !el.value.trim() && shown(el) && !chosen(el)
       && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }))) return true;
   }
   return false;
