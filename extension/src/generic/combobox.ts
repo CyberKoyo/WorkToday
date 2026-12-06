@@ -102,7 +102,10 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     const t = tieBreak && norm(tieBreak);
     // Options that also name the tie-break come first: one street lists addresses in several states, and only the
     // applicant's has their ZIP (live Oracle: "74-12 35th Ave" listed Hawaii first).
-    const named = t ? l.filter((o) => ` ${norm(o.textContent ?? '')} `.includes(` ${t} `)) : [];
+    const naming = (t: string) => l.filter((o) => ` ${norm(o.textContent ?? '')} `.includes(` ${t} `));
+    let named = t ? naming(t) : [];
+    // "New York City" is "New York" in a zip's list (live Oracle 11372: Flushing, Jackson Heights, New York, Queens).
+    if (t && !named.length && / city$/.test(t)) named = naming(t.slice(0, -5));
     for (const set of named.length ? [named, l] : [l]) {
       const texts = set.map((o) => clean(o.textContent));
       for (const want of state ? [value, state] : [value]) {

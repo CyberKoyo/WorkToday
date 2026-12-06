@@ -83,6 +83,12 @@ describe('fillCombobox: Oracle cx-select grid', () => {
     document.body.innerHTML = '';
     expect(await fillCombobox(fakeCxSelect('postalCode', zips, { searchOnly: true }), '11372', 200, 'Astoria')).toBe('no_match');
   });
+  it('a city named "New York City" breaks the tie as "New York" (live Oracle 11372)', async () => {
+    const zips = ['11372, Flushing, Queens, NY', '11372, Jackson Heights, Queens, NY', '11372, New York, Queens, NY', '11372, Queens, Queens, NY'];
+    const c = fakeCxSelect('postalCode', zips, { searchOnly: true });
+    expect(await fillCombobox(c, '11372', 200, 'New York City')).toBe('filled');
+    expect(comboboxValue(c)).toBe('11372, New York, Queens, NY');
+  });
   it('a city is the option led by its name in the applicant\'s state (live Zoho Lyte)', async () => {
     const live = ['York, York, Maine, United States - 03909', 'New York, New York, New York, United States - 10001',
       'New York, New York, New York, United States - 10002'];
