@@ -2,6 +2,7 @@ import type { ExtractedField, FillResult } from '../ats/field';
 import { normalizeDate, type ProfileValue } from '../profile/profile';
 import { TEXT_INPUT, placeholderOption, safeClick, setNativeValue, setFilesViaDataTransfer } from '../fill/dom';
 import { matchOption } from '../fill/matchOption';
+import { employerHint } from '../tracker/company';
 import { adaptForLabel, formatForPlaceholder, today } from '../fill/dateParts';
 import { comboboxOptions, comboboxValue, fillCombobox } from './combobox';
 import { selectMenu } from './extract';
@@ -35,7 +36,7 @@ function fillNativeSelect(sel: HTMLSelectElement, text: string): FillResult {
   const chosen = sel.options[sel.selectedIndex];
   if (chosen && !placeholderOption(chosen)) return 'skipped_nonempty';
   const real = [...sel.options].filter((o) => !placeholderOption(o));
-  let i = matchOption(text, real.map((o) => o.text));
+  let i = matchOption(text, real.map((o) => o.text), { employer: employerHint(sel.ownerDocument.URL) });
   // Nested categories: an option named only within its <optgroup> ("Website" > "Careers page") is read with the group's name.
   if (i === -1 && sel.querySelector('optgroup')) i = matchOption(text, real.map(inGroup));
   if (i === -1) return 'no_match';

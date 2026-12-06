@@ -41,6 +41,13 @@ export function companyFromUrl(url: string): string {
   return GENERIC.test(name) ? '' : pretty(name);
 }
 
+/** For picking the employer's own site from a list: the company, else the slug ADP's address carries (ncsp=confidentialwwt). */
+export function employerHint(url: string): string {
+  const name = companyFromUrl(url);
+  if (name) return name;
+  try { return new URL(url).searchParams.get('ncsp') ?? ''; } catch { return ''; }
+}
+
 const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /**
