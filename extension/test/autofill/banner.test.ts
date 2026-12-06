@@ -6,6 +6,7 @@ let visible: boolean | undefined = true;
 const modelObserver = () => vi.stubGlobal('IntersectionObserver', class {
   constructor(private cb: (e: Array<{ isVisible?: boolean }>) => void) {}
   observe() { queueMicrotask(() => this.cb([{ isVisible: visible }])); }
+  unobserve() {}
   disconnect() {}
 });
 
@@ -83,6 +84,20 @@ describe('banner', () => {
     btn(host, '.primary').click();
     expect(onFill).not.toHaveBeenCalled();
     document.body.style.opacity = '';
+    await armed();
+    btn(host, '.primary').click();
+    await vi.waitFor(() => expect(msg(host)).toBe('Filled 3 fields.'));
+  });
+  it('a refused press looks again: a stale "not visible" report does not refuse every later press', async () => {
+    visible = false; // Chrome reported the box hidden and then never reported it shown again
+    const onFill = vi.fn().mockResolvedValue('Filled 3 fields.');
+    const { host } = showBanner({ needsSetup: false, onFill, onSetup: vi.fn(), onDismiss: vi.fn() });
+    await armed();
+    btn(host, '.primary').click();
+    expect(onFill).not.toHaveBeenCalled();
+    visible = true; // the fresh observation the refused press asks for sees the box
+    btn(host, '.primary').click(); // too soon: the guard waits ARM_MS after the box is seen
+    expect(onFill).not.toHaveBeenCalled();
     await armed();
     btn(host, '.primary').click();
     await vi.waitFor(() => expect(msg(host)).toBe('Filled 3 fields.'));
