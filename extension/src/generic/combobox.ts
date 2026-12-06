@@ -151,6 +151,15 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     clear();
     pressKey(target, 'Escape', 27);
     clear(); // jQuery UI's autocomplete puts the last search back on Escape, which read as an answer (live BrassRing)
+    // Emptying the box is a search for nothing: a list with no minimum length (jQuery UI) opens in full a moment later
+    // and hangs over the page (live BrassRing "How did you hear", 2026-12-06). Closed again, with no new search.
+    const listId = target.getAttribute('aria-controls') ?? target.getAttribute('aria-owns');
+    const list = listId ? c.ownerDocument.getElementById(listId) : null;
+    const open = () => !!list && list.getClientRects().length > 0 && getComputedStyle(list).display !== 'none';
+    if (list && (await waitFor(() => (open() ? true : null), 500))) {
+      pressKey(target, 'Escape', 27);
+      if (input?.value) rawSet(input, '');
+    }
     return 'no_match';
   }
   // select2 takes the pick on mouseup (live Avature).
