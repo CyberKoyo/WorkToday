@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { smartrecruiters as sr } from '../../src/smartrecruiters/adapter';
 import { pickAdapter } from '../../src/ats/registry';
+import { validateMapRequest } from '@wf/shared';
 import { emptyProfile, emptyWork, emptyEdu, type Profile } from '../../src/profile/profile';
 
 // Shadow roots do not survive a saved page, so the live structure (Wellmark, 2026-11-17) is rebuilt here.
@@ -94,6 +95,7 @@ describe('smartrecruiters screening questions', () => {
   it('reads each question by its label, past the info notices', () => {
     screeningStep();
     expect(sr.isFormPage(document)).toBe(true);
+    expect(validateMapRequest({ fields: sr.extract(document).map((f) => ({ id: f.id, label: f.label, kind: f.kind })) }).ok).toBe(true);
     expect(sr.extract(document).map((f) => [f.label, f.kind, f.required, f.multi ?? false, f.options ?? null])).toEqual([
       ['What is your Current University?', 'text', false, false, null],
       ['What is your current cumulative GPA?', 'select', true, false, null],

@@ -35,8 +35,8 @@ function consentField(doc: Document): ExtractedField[] {
   const host = doc.querySelector<HTMLElement>('oc-consent spl-checkbox[required]');
   const label = clean(host?.querySelector('[slot="label-content"]')?.textContent);
   if (!host || !label) return [];
-  host.dataset.wfId = 'wf-consent';
-  return [{ id: 'wf-consent', label, kind: 'checkbox', groupIndex: 0, container: host, required: true }];
+  host.dataset.wfId = 'wf-999';
+  return [{ id: 'wf-999', label, kind: 'checkbox', groupIndex: 0, container: host, required: true }];
 }
 
 function deepAll(root: Element | ShadowRoot, sel: string, out: HTMLElement[] = []): HTMLElement[] {
@@ -51,7 +51,9 @@ function screeningFields(doc: Document): ExtractedField[] {
     const host = q.querySelector<HTMLElement>(SQ.control);
     const label = clean(q.querySelector(SQ.label)?.textContent);
     if (!host || !label) return [];
-    const id = `wf-q${i}`;
+    // The mapping service takes only "wf-<number>" (a letter in one id refused the whole page, live): the questions
+    // are numbered past the first step's fields.
+    const id = `wf-${500 + i}`;
     host.dataset.wfId = id;
     const radios = [...host.querySelectorAll('spl-radio')];
     const kind = radios.length ? 'radio' : host.matches('spl-textarea') ? 'textarea' : host.matches('spl-input') ? 'text' : 'select';
