@@ -1,12 +1,51 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { extractGeneric } from '../../src/generic/extract';
-import { fillGeneric, fillFileGeneric } from '../../src/generic/fill';
+import { fillGeneric, fillFileGeneric, optionsGeneric, withDial } from '../../src/generic/fill';
 
 const setup = (html: string) => { document.body.innerHTML = `<form id="f">${html}</form>`; return extractGeneric(document.getElementById('f')!)[0]!; };
 
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('fillGeneric', () => {
+  it('select: nested categories (<optgroup>) are matched with the group name, and listed with it for Gemini', async () => {
+    const f = setup(`<label for="s">How did you hear about us?</label><select id="s"><option value="">Select</option>
+      <optgroup label="Job Board"><option value="1">Indeed</option><option value="2">Other</option></optgroup>
+      <optgroup label="Company Website"><option value="3">Careers page</option><option value="4">Other</option></optgroup></select>`);
+    expect(await optionsGeneric(f)).toEqual(['Job Board Indeed', 'Job Board Other', 'Company Website Careers page', 'Company Website Other']);
+    const sel = document.querySelector('select')!;
+    expect(await fillGeneric(f, 'Indeed')).toBe('filled');
+    expect(sel.value).toBe('1');
+    sel.value = '';
+    expect(await fillGeneric(f, 'Company Website Careers page')).toBe('filled');
+    expect(sel.value).toBe('3');
+    sel.value = '';
+    expect(await fillGeneric(f, 'Company career site')).toBe('filled'); // the profile's default answer
+    expect(sel.value).toBe('3');
+  });
+  it('phone: a box holding only the site\'s dial code takes the number (live Recruitee "+1", Teamtailor "+44")', async () => {
+    for (const [start, want] of [['+1', '+1 (917) 530-0223'], ['+44', '+1 (917) 530-0223'], ['+1 917', '+1 917']]) {
+      const f = setup(`<div><label for="p">Phone</label><input id="p" type="tel" value="${start}"></div>`);
+      await fillGeneric(f, '(917) 530-0223');
+      expect(document.querySelector('input')!.value).toBe(want);
+    }
+    expect(withDial('+33', '06 12 34 56 78')).toBe('+33 06 12 34 56 78');
+    expect(withDial('+44', '+44 20 7946 0958')).toBe('+44 20 7946 0958');
+  });
+  it('a freely typed start date fits a dd/mm box and replaces a date box\'s default of today (live BambooHR, Tesla)', async () => {
+    let f = setup('<div><label for="d">Date Available</label><input id="d" placeholder="dd/mm/yyyy"></div>');
+    await fillGeneric(f, '05/31/2027');
+    expect(document.querySelector('input')!.value).toBe('31/05/2027');
+    const now = new Date();
+    const t = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    f = setup(`<div><label for="d">When are you available to start?</label><input id="d" type="date" value="${t}"></div>`);
+    expect(await fillGeneric(f, '05/31/2027')).toBe('filled');
+    expect(document.querySelector('input')!.value).toBe('2027-05-31');
+  });
+  it('phone: a box written type="phone" is a text box (live Manatal)', async () => {
+    const f = setup('<div><label for="p">What is your phone number?</label><input id="p" type="phone"></div>');
+    expect(await fillGeneric(f, '(917) 530-0223')).toBe('filled');
+    expect(document.querySelector('input')!.value).toBe('(917) 530-0223');
+  });
   it('text: sets, fires input, never overwrites', async () => {
     let f = setup('<div><label for="a">First</label><input id="a"></div>');
     const onInput = vi.fn(); f.container.querySelector('input')!.addEventListener('input', onInput);
@@ -126,5 +165,23 @@ describe('fillFileGeneric', () => {
     expect(await fillFileGeneric(f, new File(['x'], 'cv.pdf'), set)).toBe('filled');
     expect(set).toHaveBeenCalledOnce();
     expect(await fillFileGeneric(f, new File(['x'], 'cv.pdf'), set)).toBe('skipped_nonempty');
+  });
+});
+
+describe('jQuery UI selectmenu', () => {
+  it('reads the <select> it hides and fills it, the button showing the answer (live BrassRing)', async () => {
+    document.body.innerHTML = `<form><div class="fieldcontain"><span class="requiredFieldIndicator">*</span>
+      <label id="q-label">Are you legally authorized to work in the United States?</label>
+      <select id="q" class="required ui-select" style="display: none;"><option value="">Choose...</option><option value="1">Yes</option><option value="2">No</option></select>
+      <span id="q-button" role="button" class="ui-selectmenu-button ui-select"><span class="ui-selectmenu-icon"></span><span class="ui-selectmenu-text">Choose...</span></span>
+      </div><div><label for="h">Helper</label><input id="h" style="display: none;"></div></form>`;
+    const fields = extractGeneric(document.body);
+    expect(fields.map((f) => f.label)).toEqual(['Are you legally authorized to work in the United States?']); // an inline-hidden input still does not count
+    const change = vi.fn();
+    document.getElementById('q')!.addEventListener('change', change);
+    expect(await fillGeneric(fields[0]!, true)).toBe('filled');
+    expect((document.getElementById('q') as HTMLSelectElement).value).toBe('1');
+    expect(change).toHaveBeenCalled();
+    expect(document.querySelector('.ui-selectmenu-text')!.textContent).toBe('Yes');
   });
 });

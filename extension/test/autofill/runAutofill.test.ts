@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { runAutofill, formatReport } from '../../src/autofill/runAutofill';
+import { runAutofill, formatReport, openFields, revealed } from '../../src/autofill/runAutofill';
 import { extractFields } from '../../src/workday/extractFields';
 import { extractGeneric } from '../../src/generic/extract';
-import { emptyProfile, emptyEdu } from '../../src/profile/profile';
+import { emptyProfile, emptyEdu, emptyWork } from '../../src/profile/profile';
 import { greenhouse } from '../../src/greenhouse/adapter';
 import { readFileSync } from 'node:fs';
-import { fillGeneric } from '../../src/generic/fill';
+import { fillGeneric, optionsGeneric } from '../../src/generic/fill';
 import { today } from '../../src/fill/dateParts';
 
 const html = `
@@ -123,6 +123,18 @@ describe('runAutofill', () => {
     expect(d.fill).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'wf-0' }), expect.anything(), undefined, expect.anything());
     expect(d.fillFile).not.toHaveBeenCalled();
   });
+  it('every adapter\'s fields get nothing when clipped, squashed, faded or disabled (audit run-2 #4)', async () => {
+    const d = deps();
+    const box = (id: string) => document.querySelector(`[data-automation-id="formField-${id}"]`) as HTMLElement;
+    box('a').style.cssText = 'height:0;overflow:hidden';
+    box('c').style.cssText = 'position:absolute;clip:rect(0 0 0 0)';
+    box('d').style.cssText = 'opacity:0.05';
+    box('b').querySelector('input')!.value = '';
+    box('b').querySelector('input')!.disabled = true;
+    await runAutofill(d as never);
+    expect(d.fill).not.toHaveBeenCalled();
+    expect(d.fillFile).not.toHaveBeenCalled();
+  });
   it('fills mapped, skips non-empty, flags unmatched required, uploads resume', async () => {
     const d = deps();
     const r = await runAutofill(d as never);
@@ -160,6 +172,106 @@ describe('runAutofill', () => {
     await runAutofill(d as never);
     expect(stale.dataset.wfUnfilled).toBeUndefined();
     expect(stale.style.outline).toBe('');
+  });
+  it("another pass of the same press keeps the first pass's highlights (live Avature: every blue one was lost)", async () => {
+    const d = deps();
+    const answered = document.querySelector<HTMLElement>('[data-automation-id="formField-a"]')!;
+    answered.dataset.wfUnfilled = '1';
+    answered.style.outline = '2px solid #3b82f6';
+    await runAutofill({ ...d, again: true } as never);
+    expect(answered.style.outline).toContain('#3b82f6');
+  });
+  it('a middle name box stays empty, whatever name the mapper says (live Paylocity, Taleo, Oracle, Dayforce)', async () => {
+    for (const key of ['firstName', 'preferredName']) {
+      const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', key]])) });
+      document.body.innerHTML = `<div data-automation-id="formField-a"><label>First Name</label><input type="text"></div>
+        <div data-automation-id="formField-b"><label>Middle Name</label><input type="text"></div>`;
+      const r = await runAutofill(d as never);
+      expect(d.fill).toHaveBeenCalledTimes(1);
+      expect(r.attention).toEqual([]); // optional and nothing in the profile: quiet
+    }
+  });
+  it('the mapper key gives way to what the label says: GitHub link, current salary, who referred (live Ashby, Teamtailor, Personio)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'linkedinUrl'], ['wf-1', 'desiredSalary'], ['wf-2', 'referralSource']])) });
+    d.profile = { ...d.profile, linkedinUrl: 'https://linkedin.com/in/ada', githubUrl: 'https://github.com/ada', desiredSalary: '90000', referralSource: 'LinkedIn', addressLine1: '1 Main St', city: 'Boston' };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Github Link</label><input type="text"></div>
+      <div data-automation-id="formField-b"><label>Current Salary</label><input type="text"></div>
+      <div data-automation-id="formField-c"><label>Were you referred by someone at Tanso? If so, who?</label><input type="text"></div>
+      <div data-automation-id="formField-d"><label>Location</label><input type="text"></div>`;
+    d.map = vi.fn().mockResolvedValue(new Map([['wf-0', 'linkedinUrl'], ['wf-1', 'desiredSalary'], ['wf-2', 'referralSource'], ['wf-3', 'addressLine1']]));
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['https://github.com/ada', 'Boston']);
+  });
+  it('a salary box in another currency is left to the applicant (live Cornerstone: "Desired Monthly Salary (Gross PLN)")', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'desiredSalary'], ['wf-1', 'desiredSalary']])) });
+    d.profile = { ...d.profile, desiredSalary: '90000' };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Desired Monthly Salary (Gross PLN)</label><input type="text"></div>
+      <div data-automation-id="formField-b"><label>Desired salary (USD)</label><input type="text"></div>`;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Desired salary (USD)']);
+  });
+  it('the banner names each thing not added once, and only the first few', () => {
+    const r = { filled: 1, skipped: 0, attention: [], missed: [...'abcdefghij'.split(''), 'a', 'b'], recalled: 0, answered: [], accepted: 0 };
+    expect(formatReport(r as never)).toContain('Not added, fill in by hand: a, b, c, d, e, f, g, h and 2 more.');
+  });
+  it('a question is never filled with a job description, whatever the mapper says (live Zoho)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.description'], ['wf-1', 'work.description']])) });
+    d.profile = { ...d.profile, work: [{ ...emptyWork(), company: 'AFRL', description: 'Ran tests' }] };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>What motivates you to apply for this role?</label><textarea></textarea></div>
+      <div data-automation-id="formField-b"><label>Responsibilities</label><textarea></textarea></div>`;
+    d.fill = vi.fn().mockResolvedValue('filled');
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Responsibilities']);
+  });
+  it('a Location outside any work entry is the city, whatever the mapper says (live Rippling: work.location)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.location'], ['wf-1', 'work.location']])) });
+    d.profile = { ...d.profile, city: 'New York City', work: [{ ...emptyWork(), company: 'AFRL', location: 'Rome, NY' }] };
+    const box = () => { const c = document.createElement('div'); c.innerHTML = '<input type="text">'; document.body.append(c); return c; };
+    const [a, b] = [box(), box()];
+    d.extract = () => [
+      { id: 'wf-0', label: 'Location', kind: 'text', groupIndex: 0, container: a, required: true, section: 'Application: Growth Marketing Strategist' },
+      { id: 'wf-1', label: 'Location', kind: 'text', groupIndex: 0, container: b, required: true, section: 'Work Experience 1' },
+    ] as never;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['New York City', 'Rome, NY']);
+  });
+  it("a work entry's Start Date is the job's start, not when the applicant can start (live Paylocity)", async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'earliestStartDate'], ['wf-1', 'earliestStartDate']])) });
+    d.profile = { ...d.profile, earliestStartDate: '2027-05-31', work: [{ ...emptyWork(), company: 'AFRL', startDate: '2026-06' }] };
+    const box = () => { const c = document.createElement('div'); c.innerHTML = '<input type="text">'; document.body.append(c); return c; };
+    const [a, b] = [box(), box()];
+    d.extract = () => [
+      { id: 'wf-0', label: 'Available to Start', kind: 'text', groupIndex: 0, container: a, required: true, section: 'Information' },
+      { id: 'wf-1', label: 'Start Date', kind: 'text', groupIndex: 0, container: b, required: true, section: 'Work History 1' },
+    ] as never;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['2027-05-31', '2026-06']);
+  });
+  it('a required agreement box is ticked only as an announced consent, whatever the mapper says (live Cornerstone NDA)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'backgroundCheckConsent']])), fill: vi.fn().mockResolvedValue('filled') });
+    d.profile = { ...d.profile, backgroundCheckConsent: 'yes' };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Nondisclosure Agreement I agree*</label>
+      <input type="checkbox"><input type="checkbox"></div>`;
+    const r = await runAutofill(d as never);
+    expect(d.fill).toHaveBeenCalledWith(expect.objectContaining({ id: 'wf-0' }), true, undefined, []);
+    expect(r.accepted).toBe(1);
+    expect(formatReport(r)).toContain('Ticked 1 required consent box');
+  });
+  it("a site's default country that is not the applicant's is flagged and named (live Oracle: United Kingdom)", async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'country']])), fill: vi.fn().mockResolvedValue('skipped_nonempty') });
+    d.profile = { ...d.profile, country: 'United States' };
+    for (const [shown, flagged] of [['United Kingdom', true], ['United States of America', false]] as const) {
+      document.body.innerHTML = `<div data-automation-id="formField-a"><label>Country</label><input type="text" value="${shown}"></div>`;
+      const r = await runAutofill(d as never);
+      expect(r.attention.length).toBe(flagged ? 1 : 0);
+      if (flagged) expect(r.missed[0]).toContain('United Kingdom');
+    }
+  });
+  it('a Minor box stays empty when the mapper says the field of study (live Dayforce)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'edu.fieldOfStudy']])) });
+    document.body.innerHTML = '<div data-automation-id="formField-a"><label>Minor</label><input type="text"></div>';
+    await runAutofill(d as never);
+    expect(d.fill).not.toHaveBeenCalled();
   });
   it('no resume stored -> resume field needs attention', async () => {
     const r = await runAutofill(deps({ resume: null }) as never);
@@ -257,7 +369,7 @@ describe('runAutofill', () => {
   });
   it('asks Gemini to draft an empty essay box (blue); one already written or about pay is left alone', async () => {
     const base = deps();
-    document.body.innerHTML = '<div id="a"><textarea></textarea></div><div id="b"><textarea>My own words</textarea></div><div id="c"><textarea></textarea></div>';
+    document.body.innerHTML = '<div id="a"><textarea maxlength="300"></textarea></div><div id="b"><textarea>My own words</textarea></div><div id="c"><textarea></textarea></div>';
     const box = (id: string) => document.getElementById(id)!;
     const fields = [
       { id: 'wf-0', label: 'Why do you want to work here?', kind: 'textarea', required: true, groupIndex: 0, container: box('a') },
@@ -268,7 +380,7 @@ describe('runAutofill', () => {
     const answer = vi.fn().mockResolvedValue(new Map([['wf-0', ['Because of my work on data tools.']]]));
     // A profile key the mapper guessed for the question (and cached) must not stand in the draft's way.
     const r = await runAutofill({ ...base, extract: () => fields, fill, answer, map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.description']])) } as never);
-    expect(answer.mock.calls[0]![0].map((f: { id: string }) => f.id)).toEqual(['wf-0']);
+    expect(answer.mock.calls[0]![0].map((f: { id: string; maxLength?: number }) => [f.id, f.maxLength])).toEqual([['wf-0', 300]]); // the box's limit goes along
     expect(fill.mock.calls.map((c) => [c[0].id, c[1]])).toEqual([['wf-0', 'Because of my work on data tools.']]);
     expect(r.answered!.map((f) => f.id)).toEqual(['wf-0']);
     expect(box('a').style.outline).toContain('#3b82f6');
@@ -316,6 +428,20 @@ describe('runAutofill', () => {
     expect(r.attention).toEqual([]);
     expect(formatReport(r)).toBe('Filled 3 fields. Ticked 2 required consent boxes (blue): read what you are agreeing to. 0 already had values. 0 need your attention (highlighted). Review, then continue.');
   });
+  it('ticks a required one-choice radio (live BrassRing: "I confirm…" / "I agree"); an optional one stays the applicant\'s', async () => {
+    const base = deps();
+    const box = () => document.body.appendChild(document.createElement('div'));
+    const fields = [
+      { id: 'wf-0', label: 'I confirm that the information contained in my resume and the online responses I provided are accurate', kind: 'radio', required: true, options: ['I agree'], groupIndex: 0, container: box() },
+      { id: 'wf-1', label: 'Sign me up for job alerts', kind: 'radio', required: false, options: ['Yes'], groupIndex: 0, container: box() },
+    ];
+    const fill = vi.fn().mockResolvedValue('filled');
+    const answer = vi.fn().mockResolvedValue(new Map());
+    const r = await runAutofill({ ...base, extract: () => fields, fill, answer,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'workAuthorized']])), profile: { ...emptyProfile(), workAuthorized: 'yes', reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => [c[0].id, c[1]])).toEqual([['wf-0', 'I agree']]);
+    expect(r.accepted).toBe(1);
+  });
   it('reuses a written answer the applicant typed before instead of asking Gemini for a draft', async () => {
     const base = deps();
     document.body.innerHTML = '<div id="a"></div><div id="b"></div>';
@@ -360,6 +486,38 @@ describe('runAutofill', () => {
     await runAutofill({ ...base, extract: () => fields, fill, map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource']])),
       profile: { ...emptyProfile(), referralSource: 'Company Career Website', reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => [c[0].id, c[1]])).toEqual([['wf-0', 'Company Career Website'], ['wf-0', 'not listed'], ['wf-1', 'Company Career Website']]);
+  });
+  it("the dropdown named after the source picked asks which one: a careers site, to check (live Taleo)", async () => {
+    const base = deps();
+    document.body.innerHTML = `
+      <label for="s1">Source Type</label><select id="s1"><option value="">Select One...</option><option>Job Board</option><option>Our Web Site</option></select>
+      <label for="s2">Our Web Site</label><select id="s2"><option value="">Select One...</option><option>CU Careers</option><option>Career Section</option><option>Intranet</option></select>`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource'], ['wf-1', 'websiteUrl']])), // the mapper's guess for "Our Web Site"
+      profile: { ...emptyProfile(), referralSource: 'Our Web Site', websiteUrl: 'https://ada.dev', reviewed: true } } as never);
+    expect([...document.querySelectorAll('select')].map((s) => s.selectedOptions[0]!.text)).toEqual(['Our Web Site', 'CU Careers']);
+    expect(r.attention).toHaveLength(0);
+    expect(r.answered!.map((f) => f.label)).toEqual(['Our Web Site']);
+  });
+  it('"If you answered "Other" in the previous question": "N/A" when required, empty when not, if the answer was not Other (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `
+      <label for="s1">2. How did you hear about this employment opportunity?*</label><select id="s1"><option value="">Select One...</option><option>CU Careers</option><option>Other</option></select>
+      <label for="t1">3. If you answered "Other" in the previous question, please provide where you heard about this opportunity.*</label><input id="t1" type="text">`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'referralSource'], ['wf-1', 'referralSource']])),
+      profile: { ...emptyProfile(), referralSource: 'CU Careers', reviewed: true } } as never);
+    expect((document.getElementById('t1') as HTMLInputElement).value).toBe('N/A'); // Taleo will not go on without it
+    expect(r.attention).toHaveLength(0);
+  });
+  it('an "Ethnicity" that only asks Hispanic or not gets the matching choice (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<fieldset><legend>2. Ethnicity</legend>
+      <label><input type="radio" name="e" checked> Not Specified</label><label><input type="radio" name="e"> Hispanic or Latino</label><label><input type="radio" name="e"> Not Hispanic or Latino</label></fieldset>`;
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fillGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'ethnicity']])), profile: { ...emptyProfile(), ethnicity: 'asian', reviewed: true } } as never);
+    expect([...document.querySelectorAll<HTMLInputElement>('input')].findIndex((i) => i.checked)).toBe(2);
+    expect(r.attention).toHaveLength(0);
   });
   it('a degree question is the degree, not the field of study the mapper says (live Workday RTX)', async () => {
     const base = deps();
@@ -415,6 +573,14 @@ describe('runAutofill', () => {
     expect(fillFile.mock.calls.map((c) => c[0].label)).toEqual(['Upload Resume']);
     expect(r.attention).toEqual([]);
   });
+  it('a resume box is the resume even when its help says the site parses it (live Rippling: not marked required)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Résumé The résumé will be parsed to fill in the application details</label><input type="file" required></div>`;
+    const fillFile = vi.fn().mockResolvedValue('filled');
+    await runAutofill({ ...base, extract: () => extractFields(document).map((f) => ({ ...f, required: false })), fillFile,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'resumeFile']])) } as never);
+    expect(fillFile).toHaveBeenCalledTimes(1);
+  });
   it('a school missing from the list gets its "Not listed / Other" option, and is reported', async () => {
     const base = deps();
     document.body.innerHTML = '<div data-automation-id="formField-a"><label>School</label><input type="text"></div>';
@@ -468,6 +634,61 @@ describe('runAutofill', () => {
       ['Full Name', 'Koyo Keiter'], ['Electronic Signature', 'Koyo Keiter'], ['First Name', 'Koyo'],
     ]);
   });
+  it('signs an e-signature step with the full name and initials, announced on the banner (live Taleo eSignature)', async () => {
+    const base = deps();
+    document.title = 'eSignature';
+    document.body.innerHTML = `
+      <div data-automation-id="formField-a"><label>Please enter your full name:*</label><input type="text"></div>
+      <div data-automation-id="formField-b"><label>Initials*</label><input type="text"></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    const answer = vi.fn().mockResolvedValue(new Map());
+    const r = await runAutofill({ ...base, extract: () => extractFields(document), fill, answer,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null]])),
+      profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
+    document.title = '';
+    expect(fill.mock.calls.map((c) => [c[0].label, c[1]])).toEqual([['Please enter your full name:', 'Koyo Keiter'], ['Initials', 'KK']]);
+    expect(answer).not.toHaveBeenCalled(); // initials are not Gemini's guess
+    expect(r.signed).toBe(true);
+    expect(formatReport(r)).toMatch(/Signed the e-signature with your name/);
+  });
+  it('a full-name box off any signature step is not reported as signing', async () => {
+    const base = deps();
+    document.body.innerHTML = '<div data-automation-id="formField-a"><label>Full Name*</label><input type="text"></div>';
+    const r = await runAutofill({ ...base, extract: () => extractFields(document), fill: vi.fn().mockResolvedValue('filled'),
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName']])),
+      profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
+    expect(r.signed).toBeFalsy();
+  });
+  it('a middle-name box is never filled or sent to Gemini; the first name an earlier run left there is cleared (live Taleo)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Middle Name</label><input type="text" value="Koyo"></div>
+      <div data-automation-id="formField-b"><label>Middle Initial</label><input type="text" value="Q"></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    const answer = vi.fn().mockResolvedValue(new Map());
+    await runAutofill({ ...base, extract: () => extractFields(document), fill, answer,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null]])),
+      profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
+    expect(fill).not.toHaveBeenCalled();
+    expect(answer).not.toHaveBeenCalled();
+    expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q']); // the applicant's own initial stays
+  });
+  it("highest level of education achieved, no degree finished: the list's no-degree choice, to check (live BrassRing)", async () => {
+    const base = deps();
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>What is your highest level of education achieved?*</label>
+      <select><option>Choose...</option><option>N/A</option><option>Associate's</option><option>Bachelor's</option></select></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    const inSchool = { ...emptyEdu(), school: 'Stony Brook', degree: 'BS', endDate: '2099-05' };
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['Choose...', 'N/A', "Associate's", "Bachelor's"],
+      profile: { ...emptyProfile(), education: [inSchool], reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).toEqual(['N/A']);
+    expect(r.answered).toHaveLength(1);
+    fill.mockClear();
+    await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['N/A', "Bachelor's"],
+      profile: { ...emptyProfile(), education: [{ ...inSchool, endDate: '2020-05' }], reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).not.toContain('N/A'); // a degree held is not "none"
+  });
   it('uploads the resume once per run, never to a cover-letter box (live Oracle: resume attached twice)', async () => {
     const base = deps();
     document.body.innerHTML = `
@@ -496,6 +717,55 @@ describe('runAutofill', () => {
     await runAutofill({ ...base, extract: () => extractFields(document), fillFile: fresh,
       map: vi.fn().mockResolvedValue(new Map([['wf-0', 'resumeFile']])) } as never);
     expect(fresh).not.toHaveBeenCalled();
+  });
+  it('a box that says it is the resume gets it among extra documents; an entry date the mapper left out is filled (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><h2>Work Experience</h2><label for="e">End Date</label><input id="e" type="month">
+      <h2>Additional Documents</h2><label for="r">Upload Resume *</label><input id="r" type="file">
+      <label for="c">Cover Letter or any additional file</label><input id="c" type="file"></form>`;
+    const fillFile = vi.fn().mockResolvedValue('filled');
+    const fill = vi.fn().mockResolvedValue('filled');
+    const profile = { ...base.profile, work: [{ title: 'Intern', company: 'Acme', location: '', startDate: '2026-06', endDate: '2026-08', current: false, description: '' }] };
+    await runAutofill({ ...base, profile, extract: () => extractGeneric(document.forms[0]!, { hiddenFiles: true }), fill, fillFile,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', null], ['wf-1', 'resumeFile'], ['wf-2', 'resumeFile']])) } as never);
+    expect(fillFile.mock.calls.map((c) => c[0].label)).toEqual(['Upload Resume']);
+    expect(fill.mock.calls.map((c) => [c[0].label, c[1]])).toEqual([['End Date', '2026-08']]);
+  });
+  it('a citizen\'s work authorization kind is citizenship; a Yes/No question takes no referral source (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="w">What is your existing work authorization in the country in which this position is located?</label>
+      <select id="w"><option value="">Select an option</option><option>Citizenship</option><option>Permanent Residency</option><option>Work Visa</option></select>
+      <fieldset><legend>To the best of your knowledge, are you a referral of a) an existing/potential client?</legend>
+      <label><input type="radio" name="r" value="1">Yes</label><label><input type="radio" name="r" value="0">No</label></fieldset></form>`;
+    const profile = { ...base.profile, workAuthorized: 'yes', usCitizen: 'yes', referralSource: 'LinkedIn' };
+    const r = await runAutofill({ ...base, profile, extract: () => extractGeneric(document.forms[0]!), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'workAuthorized'], ['wf-1', 'referralSource']])) } as never);
+    expect((document.getElementById('w') as HTMLSelectElement).selectedOptions[0]!.text).toBe('Citizenship');
+    expect(r.log!.find((l) => l.startsWith('wf-1'))).toMatch(/key=null/);
+  });
+  it('a referral of a client, vendor or official is No, to check; "how you first discovered this job" is the referral source (live Avature)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="h">Tell us how you first discovered this job</label>
+      <select id="h"><option value="">Select an option</option><option>LinkedIn</option><option>Job Board - Other</option></select>
+      <fieldset><legend>To the best of your knowledge, are you a referral of a) an existing/potential client, b) an existing/potential vendor, or c) a current government official?</legend>
+      <label><input type="radio" name="r" value="1">Yes</label><label><input type="radio" name="r" value="0">No</label></fieldset></form>`;
+    const r = await runAutofill({ ...base, profile: { ...base.profile, referralSource: 'LinkedIn' }, extract: () => extractGeneric(document.forms[0]!),
+      fill: fillGeneric, options: optionsGeneric, map: vi.fn().mockResolvedValue(new Map([['wf-0', null], ['wf-1', null]])) } as never);
+    expect((document.getElementById('h') as HTMLSelectElement).selectedOptions[0]!.text).toBe('LinkedIn');
+    expect((document.querySelector('input[value="0"]') as HTMLInputElement).checked).toBe(true);
+    expect(r.answered!.map((f) => f.id)).toEqual(['wf-1']);
+    expect(r.attention).toEqual([]);
+  });
+  it('a conflict-of-interest disclosure is No, to check (live Greenhouse Robinhood: no Gemini)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<form><label for="c">Do you have: a) any Personal/Familial Relationships (current Robinhood employees or employees of Robinhood's vendors); b) any Outside Business Activities that you wish to continue?</label>
+      <select id="c"><option value="">Select</option><option>Yes</option><option>No</option></select></form>`;
+    const answer = vi.fn();
+    const r = await runAutofill({ ...base, answer, extract: () => extractGeneric(document.forms[0]!), fill: fillGeneric, options: optionsGeneric,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', null]])) } as never);
+    expect((document.getElementById('c') as HTMLSelectElement).selectedOptions[0]!.text).toBe('No');
+    expect(r.answered!.map((f) => f.id)).toEqual(['wf-0']);
+    expect(answer).not.toHaveBeenCalled();
   });
   it('a resume upload that reloads the page goes first and alone (live iCIMS: the reload wiped the filled form)', async () => {
     const d = deps({ resumeFirst: true });
@@ -664,5 +934,43 @@ describe('runAutofill', () => {
     };
     expect(await run('Koyo')).toBe('Koyo Keiter');
     expect(await run('K. Keiter')).toBe('K. Keiter');
+  });
+});
+
+describe('openFields / revealed', () => {
+  it('sees a field unlocked, turned into a list, or shown after an answer, and not one that only went away', () => {
+    document.body.innerHTML = `<form><label for="c">Country</label><input id="c"><label for="s">State</label><input id="s" disabled>
+      <div id="q" style="display:none"><label for="f">Follow-up</label><input id="f"></div></form>`;
+    const read = () => openFields(extractGeneric(document.body, { keepHidden: true }).map((f) => f.label === 'Follow-up'
+      ? { ...f, asked: () => document.getElementById('q')!.style.display !== 'none' } : f));
+    const before = read();
+    expect([...before]).toEqual(['text||Country|0']);
+    document.querySelector<HTMLInputElement>('#s')!.disabled = false;
+    expect(revealed(before, read())).toBe(true);
+    const unlocked = read();
+    document.getElementById('q')!.style.display = '';
+    expect(revealed(unlocked, read())).toBe(true);
+    document.querySelector('#c')!.remove();
+    document.querySelector('label[for="c"]')!.remove();
+    expect(revealed(read(), read())).toBe(false);
+    expect(revealed(unlocked, new Set(['text||State|0']))).toBe(false);
+  });
+});
+
+describe('runAutofill fixed answers in a list worded its own way', () => {
+  it('asks which option means each fixed answer, never the applicant\'s own, and picks theirs', async () => {
+    const base = deps(); // sets its own page: replaced below
+    document.body.innerHTML = '<label for="v">Veteran status</label><select id="v"><option value=""></option><option>I identify as one or more of the classifications of protected veteran</option><option>I am not a protected veteran</option><option>I do not wish to self-identify</option></select>';
+    const filled: unknown[] = [];
+    const fill = vi.fn(async (_f: unknown, v: unknown) => { filled.push(v); return v === 'I am not a protected veteran' ? 'filled' : 'no_match'; });
+    const meanings = vi.fn().mockResolvedValue([1, 0, 2]); // per meaning: not a veteran, veteran, decline
+    const r = await runAutofill({
+      ...base, profile: { ...emptyProfile(), veteranStatus: 'not a veteran', reviewed: true },
+      extract: () => extractGeneric(document.body), map: vi.fn().mockResolvedValue(new Map([['wf-0', 'veteranStatus']])), fill, meanings,
+      options: async () => [...document.querySelectorAll('option')].map((o) => o.textContent!).filter(Boolean),
+    } as never);
+    expect(meanings).toHaveBeenCalledWith('Veteran status', expect.arrayContaining(['I am not a protected veteran']), ['not a veteran', 'veteran', 'decline']);
+    expect(filled.at(-1)).toBe('I am not a protected veteran');
+    expect(r.attention).toHaveLength(0);
   });
 });

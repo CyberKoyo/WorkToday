@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Job Application Filler"
+  },
+  "extDescription": {
+    "message": "Rellena solicitudes de empleo con tu perfil revisado del currículum y lleva un registro de dónde te postulaste."
+  },
+  "autofillCommand": {
+    "message": "Rellenar esta página"
+  }
+}

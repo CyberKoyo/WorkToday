@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { emptyProfile, normalizeProfile, normalizeMonth, normalizeDate, resolveProfileValue, SCALAR_KEYS } from '../../src/profile/profile';
+import { emptyProfile, normalizeProfile, normalizeMonth, normalizeDate, resolveProfileValue, SCALAR_KEYS, plausibleKey, standardKey } from '../../src/profile/profile';
 
 describe('normalizeMonth', () => {
   it.each([
@@ -66,5 +66,30 @@ describe('resolveProfileValue', () => {
   it('skills list; resumeFile -> null', () => {
     expect(resolveProfileValue(p, 'skills', 0)).toEqual(['TS', 'Go']);
     expect(resolveProfileValue(p, 'resumeFile', 0)).toBeNull();
+  });
+});
+
+describe('plausibleKey', () => {
+  // Live Greenhouse (Robinhood): cached mappings from an older server answer.
+  it('drops a gender key on a question not about gender, and a field of study on a date', () => {
+    expect(plausibleKey('gender', 'Do you identify as part of the LGBTQ+ community?')).toBeNull();
+    expect(plausibleKey('gender', 'What is your gender identity?')).toBe('gender');
+    expect(plausibleKey('gender', 'Sex')).toBe('gender');
+    expect(plausibleKey('edu.fieldOfStudy', 'End date month')).toBeNull();
+    expect(plausibleKey('edu.fieldOfStudy', 'Major / Field of Study')).toBe('edu.fieldOfStudy');
+  });
+  it('drops the degree on "highest level achieved": a degree in progress is not held (live BrassRing)', () => {
+    expect(plausibleKey('edu.degree', 'What is your highest level of education achieved?')).toBeNull();
+    expect(plausibleKey('edu.degree', 'Degree')).toBe('edu.degree');
+    expect(plausibleKey('edu.degree', 'Highest degree you are pursuing')).toBe('edu.degree');
+  });
+});
+
+describe('standardKey', () => {
+  it('knows a background check and a sponsorship question however they are worded (live Taleo, Workday NVIDIA)', () => {
+    expect(standardKey('Are you willing and able to successfully pass a national criminal background and sex offender registry check?')).toBe('backgroundCheckConsent');
+    expect(standardKey('Will you require employer support to obtain or maintain authorization to work in that country? e.g. (work permit)')).toBe('requiresSponsorship');
+    expect(standardKey('Are you legally authorized to work in the country where this position is located?')).toBeNull();
+    expect(plausibleKey('requiresSponsorship', 'Will you require employer support to obtain authorization? e.g. (work permit)')).toBe('requiresSponsorship');
   });
 });

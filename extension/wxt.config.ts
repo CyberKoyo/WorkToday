@@ -7,14 +7,18 @@ export default defineConfig({
   manifest: ({ browser, mode }) => {
     const env = loadEnv(mode, process.cwd(), 'WXT_');
     return {
-      name: 'Job Application Filler',
-      description: 'Auto-fill job applications from your reviewed resume profile and keep a log of where you applied.',
+      // Store and browser text in the browser's language (public/_locales); English where a language has none.
+      name: '__MSG_extName__',
+      description: '__MSG_extDescription__',
+      default_locale: 'en',
       // activeTab + scripting: the popup's Auto-fill button (entrypoints/popup) runs on sites not listed below, with no install-time host access.
       // identity + the Sheets host only in builds with a Google client ID (application tracking to Google Sheets).
       permissions: ['storage', 'unlimitedStorage', 'activeTab', 'scripting', ...(env.WXT_GOOGLE_CLIENT_ID ? ['identity'] : [])],
-      action: { default_title: 'Job Application Filler' }, // WXT adds default_popup from entrypoints/popup
+      action: { default_title: '__MSG_extName__' }, // WXT adds default_popup from entrypoints/popup
+      // Pressing it grants activeTab like the toolbar button; the applicant can rebind it in the browser's shortcut settings.
+      commands: { autofill: { suggested_key: { default: 'Alt+Shift+J' }, description: '__MSG_autofillCommand__' } },
       host_permissions: [`${env.WXT_API_BASE || DEFAULT_API_BASE}/*`, 'https://generativelanguage.googleapis.com/*',
-        ...(env.WXT_GOOGLE_CLIENT_ID ? ['https://sheets.googleapis.com/*'] : [])],
+        ...(env.WXT_GOOGLE_CLIENT_ID ? ['https://sheets.googleapis.com/*', 'https://gmail.googleapis.com/*'] : [])],
       // The job loop fills whatever site a board's Apply button opens. Optional: granted from the dashboard, not at install.
       ...(browser === 'firefox'
         ? {
@@ -33,6 +37,9 @@ export default defineConfig({
         : { optional_host_permissions: ['<all_urls>'] }),
     };
   },
+  // `npm run dev` writes over the build already loaded unpacked: the extension's ID comes from its folder, so a separate
+  // -dev folder would load with none of the applicant's saved profile, resume or passwords. It reloads itself on each change.
+  outDirTemplate: '{{browser}}-mv{{manifestVersion}}',
   // AMO rebuilds from these sources: the extension imports ../shared, so the zip starts at the repo root.
   zip: {
     sourcesRoot: resolve(process.cwd(), '..'), // absolute: WXT reads a relative root's files from the wrong folder

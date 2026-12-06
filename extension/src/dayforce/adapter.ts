@@ -3,6 +3,7 @@ import { clean, type ExtractedField } from '../ats/field';
 import { extractGeneric } from '../generic/extract';
 import { fillGeneric, fillFileGeneric } from '../generic/fill';
 import { waitFor } from '../fill/dom';
+import { growGroups } from '../generic/growGroups';
 
 // Dayforce's candidate portal, "Apply without an Account" (live Performance Contracting, 2026-11-17). Ant Design form.
 const DF = {
@@ -15,6 +16,9 @@ const DF = {
   // The attached file's row, under Resume Upload.
   attached: '[test-id="upload-file-item-test"]',
   step: 'h1',
+  eduRecord: '[test-id="educationhistory-record"]',
+  addEdu: '[test-id="add-educationhistory-record"]',
+  eduUpdate: '[test-id="educationHistory-update-button"]',
 } as const;
 
 const IMPORT_MS = 15000;
@@ -57,7 +61,18 @@ export const dayforce: AtsAdapter = {
     }, IMPORT_MS);
     return r;
   },
-  // shortcut: the import closes the education/employment editors (employment comes back saved from the resume;
-  // education did not, live). Add the "Add …"/Update loop (as oracle/timeline does) for what the import misses.
-  ensureGroups: async () => {},
+  // One open record per school: "Add Education History" opens another (captured live). Employment is left alone: the
+  // resume import saves it (live), and adding records would enter each job twice.
+  // shortcut: counts open record forms only, not entries the import saved; if an import ever saves schools, count those too.
+  // A filled education record stays open, unsaved, until its "Update" is pressed (live Standex 2026-12-05). One with a
+  // required box left empty shows the site's own message and stays open.
+  finish: async (doc) => {
+    for (const b of root(doc)?.querySelectorAll<HTMLButtonElement>(`${DF.eduRecord} ${DF.eduUpdate}`) ?? []) {
+      if (!b.disabled && b.isConnected) { b.click(); await waitFor(() => (b.isConnected ? null : true), 2000); }
+    }
+  },
+  ensureGroups: async (doc, p) => {
+    const r = root(doc);
+    if (r) await growGroups(() => r.querySelectorAll(DF.eduRecord).length, () => r.querySelector<HTMLElement>(DF.addEdu), p.education.length);
+  },
 };

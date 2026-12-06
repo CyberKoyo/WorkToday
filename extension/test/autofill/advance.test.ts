@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { complete, nextButton, markAdvance, advancePending, clearAdvance, watchManualNext } from '../../src/autofill/advance';
+import { blankRequired, complete, nextButton, markAdvance, advancePending, clearAdvance, watchManualNext, noteFilled } from '../../src/autofill/advance';
 import type { AutofillReport } from '../../src/autofill/runAutofill';
 
 // jsdom lays nothing out; a control is on screen unless an ancestor hides it.
@@ -24,12 +24,41 @@ describe('complete', () => {
   });
 });
 
+describe('blankRequired', () => {
+  it('finds an empty required box, also one inside a shadow root (live ADP tax opt-out)', () => {
+    document.body.innerHTML = '<input required value="x"><select aria-required="true"><option value="a" selected>a</option></select><input type="radio" required>';
+    expect(blankRequired(document)).toBe(false);
+    const host = document.createElement('div');
+    document.body.append(host);
+    host.attachShadow({ mode: 'open' }).innerHTML = '<input aria-required="true">';
+    expect(blankRequired(document)).toBe(true);
+    host.shadowRoot!.querySelector('input')!.value = 'Ada';
+    expect(blankRequired(document)).toBe(false);
+  });
+  it("a Workday pick list's empty search box counts as filled once a choice shows as a chip (live NVIDIA)", () => {
+    const list = (chip: string) => `<div data-automation-id="multiSelectContainer"><div data-automation-id="multiselectInputContainer">${chip}
+      <div><input aria-required="true" data-uxi-widget-type="selectinput" value=""></div></div></div>`;
+    document.body.innerHTML = list('<div data-automation-id="selectedItem">NVIDIA.COM</div>');
+    expect(blankRequired(document)).toBe(false);
+    document.body.innerHTML = list('');
+    expect(blankRequired(document)).toBe(true);
+  });
+  it('an optional, disabled or hidden empty box does not count', () => {
+    document.body.innerHTML = '<input><input required disabled><input required style="display:none">';
+    expect(blankRequired(document)).toBe(false);
+  });
+});
+
 describe('nextButton', () => {
   it('finds Next / Save and Continue', () => {
     document.body.innerHTML = '<button>Back</button><button data-automation-id="pageFooterNextButton">Save and Continue</button>';
     expect(nextButton(document)?.textContent).toBe('Save and Continue');
     document.body.innerHTML = '<input type="submit" value="Next">';
     expect(nextButton(document)).toBe(document.querySelector('input'));
+  });
+  it("SmartRecruiters' spl-button, never its Submit (live Western Digital)", () => {
+    document.body.innerHTML = '<spl-button type="primary"><span>Submit</span></spl-button><spl-button type="primary"><span>Next</span></spl-button>';
+    expect(nextButton(document)).toBe(document.querySelectorAll('spl-button')[1]);
   });
   it('never the final submit, a hidden or a disabled button', () => {
     document.body.innerHTML = `<button>Submit</button><button>Submit Application</button><input type="submit" value="Finish Later">
@@ -78,10 +107,18 @@ describe('watchManualNext', () => {
     trusted = true;
     expect(advancePending()).toBe(false);
   });
+  it("before Auto-fill has run on the page, the applicant's click on the page's own Continue marks nothing (audit run-2 #5)", () => {
+    clearAdvance();
+    document.body.innerHTML = '<div class="cookies"><button id="c">Continue</button></div>';
+    watchManualNext(document);
+    document.querySelector<HTMLElement>('#c')!.click();
+    expect(advancePending()).toBe(false);
+  });
   it("the applicant's own Next marks the step to fill itself; Submit never does", () => {
     clearAdvance();
     document.body.innerHTML = '<button id="s"><span>Submit</span></button><button id="n"><span>Save and Continue</span></button>';
     watchManualNext(document);
+    noteFilled();
     document.querySelector<HTMLElement>('#s span')!.click();
     expect(advancePending()).toBe(false);
     document.querySelector<HTMLElement>('#n span')!.click();

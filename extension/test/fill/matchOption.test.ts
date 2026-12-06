@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchOption } from '../../src/fill/matchOption';
+import { matchOption, norm } from '../../src/fill/matchOption';
 
 const DISABILITY = ['Yes, I have a disability (or previously had a disability)', 'No, I do not have a disability and have not had one in the past', "I don't wish to answer"];
 
@@ -28,6 +28,12 @@ describe('matchOption', () => {
     // Live Ashby "What brought you to this job posting": no career site, so the catch-all.
     ['Company Career Website', ['Agency', 'Glassdoor', 'Indeed', 'LinkedIn Jobs', 'Other', 'Previously worked at 1Password', 'Word of mouth'], -1],
     ['not listed', ['Agency', 'Glassdoor', 'Indeed', 'LinkedIn Jobs', 'Other', 'Previously worked at 1Password', 'Word of mouth'], 4],
+    // Live Greenhouse (Robinhood): "No" is the one statement that says never; a decline is not a no.
+    ['no', ['I currently work at Robinhood as a full-time employee or intern', 'I have previously worked at Robinhood as a full-time employee or intern (Hoodie Alumni)',
+      'I currently work at Robinhood in a contractor role', 'I have previously worked at Robinhood in a contractor role', 'I have never worked at Robinhood'], 4],
+    ['no', ['Yes, I have worked here', 'I have never worked here', 'I do not wish to answer'], 1],
+    ['not a veteran', ['I am on active duty', 'I am part of the national guard or on reserve', 'I have never served in the military',
+      'I identify as a protected veteran', 'I identify as a non-protected veteran', 'I identify in multiple military status categories', "I don't wish to answer"], 2],
   ])('%s in %j -> %i', (v, opts, i) => expect(matchOption(v, opts)).toBe(i));
 
   const DEGREES = ['Select One', 'Degree in Progress (no degree awarded)', 'High School Diploma/GED', 'Attendance (No Degree Awarded)', 'Other',
@@ -206,5 +212,32 @@ describe("matchOption: the employer's own site in a referral list", () => {
   });
   it('takes nothing when only job boards and events are listed', () => {
     expect(matchOption('Company career site', OTHERS, { employer: 'Nvidia' })).toBe(-1);
+  });
+});
+
+describe('matchOption: live ADP World Wide Technology source list', () => {
+  const opts = ['Career Fair', 'Other Accelerator Program', 'Softchoice Career Site', 'University Career Event', 'WWT Career Site'];
+  it("the employer's career site by the slug its address carries", () => {
+    expect(matchOption('Company Career Website', opts, { employer: 'confidentialwwt' })).toBe(4);
+    expect(matchOption('Company Career Website', opts)).toBe(-1); // two career sites, no employer: not a guess
+  });
+  it('the catch-all is only an option that is one, never "Other Accelerator Program"', () => {
+    expect(matchOption('not listed', opts)).toBe(-1);
+    expect(matchOption('not listed', [...opts, 'Other (please specify)'])).toBe(5);
+    expect(matchOption('not listed', ['Harvard', 'Not Listed/Other'])).toBe(1);
+  });
+});
+
+describe('matchOption in other languages', () => {
+  it('reads yes and no as other languages list them, accents or not', () => {
+    expect(matchOption('Yes', ['Sí', 'No'])).toBe(0);
+    expect(matchOption('No', ['Sim', 'Não'])).toBe(1);
+    expect(matchOption('No', ['Oui', 'Non'])).toBe(1);
+    expect(matchOption('Yes', ['Nein', 'Ja'])).toBe(1);
+  });
+  it('keeps letters of any script', () => {
+    expect(norm('Ünïversität München')).toBe('universitat munchen');
+    expect(norm('はい')).toBe('はい');
+    expect(matchOption('Россия', ['США', 'Россия'])).toBe(1);
   });
 });

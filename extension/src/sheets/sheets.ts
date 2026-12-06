@@ -11,21 +11,27 @@ export const HEADER = ['Job application', 'Date applied', 'Job posting URL', 'Lo
 
 // shortcut: implicit-flow tokens last an hour and renew without a prompt only while the browser is signed in to Google;
 // rows wait locally until the next Sync. Move to a code flow with refresh tokens (needs a server secret) if that bites.
-async function authorize(interactive: boolean): Promise<string> {
-  if (!CLIENT_ID) throw new Error('Google Sheets is not set up in this build.');
+/** A Google access token for `scope` (Sheets here, Gmail in gmail/gmail.ts) and when it expires (ms). */
+export async function googleToken(scope: string, interactive: boolean): Promise<{ token: string; expires: number }> {
+  if (!CLIENT_ID) throw new Error('Google sign-in is not set up in this build.');
   const state = crypto.randomUUID();
   const back = await browser.identity.launchWebAuthFlow({
     interactive,
     url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-      client_id: CLIENT_ID, response_type: 'token', redirect_uri: browser.identity.getRedirectURL(), scope: SCOPE, state,
+      client_id: CLIENT_ID, response_type: 'token', redirect_uri: browser.identity.getRedirectURL(), scope, state,
       ...(interactive ? {} : { prompt: 'none' }),
     })}`,
   });
   const reply = new URLSearchParams(new URL(back ?? '').hash.slice(1));
   const token = reply.get('access_token');
   if (!token || reply.get('state') !== state) throw new Error('Google sign-in did not complete.');
-  await saveSheet({ ...(await getSheet()), token, expires: Date.now() + Number(reply.get('expires_in') ?? 3600) * 1000 });
-  return token;
+  return { token, expires: Date.now() + Number(reply.get('expires_in') ?? 3600) * 1000 };
+}
+
+async function authorize(interactive: boolean): Promise<string> {
+  const t = await googleToken(SCOPE, interactive);
+  await saveSheet({ ...(await getSheet()), ...t });
+  return t.token;
 }
 
 async function accessToken(interactive: boolean): Promise<string> {

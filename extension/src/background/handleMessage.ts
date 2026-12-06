@@ -1,18 +1,20 @@
 import { browser } from 'wxt/browser';
 import { mapFields as realMapFields, MapError } from '../api/mapClient';
+import { matchMeanings } from '../api/optionClient';
 import { answerQuestions } from '../gemini/answerQuestions';
 import { getAccountPassword, getApiKey, getLoopSettings, getProfile, getResumes } from '../storage/store';
 import { vaultState } from '../storage/vault';
 import { atsAt } from '../ats/matches';
-import { syncSheet as realSync, trackApplication } from '../sheets/track';
-import type { AnswerReply, BgMessage, LoopReply, MapReply, SecretReply, SyncReply } from '../messages';
+import { markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
+import type { AnswerReply, BgMessage, LoopReply, OptionReply, ResumeChoiceReply, MapReply, SecretReply, SyncReply } from '../messages';
 
-// The ATS whose own account step the account password is for (the adapters with `account`).
-const ACCOUNT_SITES = ['workday'];
+// The ATS whose own account step the account password is for (the adapters with `account` or `accountOnForm`).
+const ACCOUNT_SITES = ['workday', 'avature'];
 import { loopJob, loopStart } from './loop';
 import { greenhousePosting } from '../greenhouse/posting';
 import { companyFromUrl } from '../tracker/company';
 import { guessLocation } from '../gemini/guessLocation';
+import { clearResumeChoice, getResumeChoice, setResumeChoice } from './resumeChoice';
 
 const JOB_TEXT_MAX = 8000; // what an essay draft gets to read about the job
 
@@ -25,10 +27,10 @@ async function answerFields(fields: Parameters<typeof answerQuestions>[0], job =
 export async function handleMessage(
   msg: BgMessage,
   deps: { mapFields?: typeof realMapFields; answerFields?: typeof answerFields; openOptions?: () => Promise<void>;
-    track?: typeof trackApplication; syncSheet?: typeof realSync; guess?: typeof guessLocation; posting?: (frameUrl: string) => Promise<string> } = {},
+    track?: typeof trackApplication; submitted?: typeof markSubmitted; syncSheet?: typeof realSync; guess?: typeof guessLocation; posting?: (frameUrl: string) => Promise<string> } = {},
   tab?: { id?: number; title?: string; url?: string }, // the sender's tab: the job page itself when the form sits in a frame
   frameUrl?: string, // the address of the frame that asked: the form's own page
-): Promise<MapReply | AnswerReply | SyncReply | LoopReply | SecretReply | undefined> {
+): Promise<MapReply | AnswerReply | SyncReply | LoopReply | SecretReply | OptionReply | ResumeChoiceReply | undefined> {
   if (msg.type === 'secret') {
     // Only to a supported site's own frame, by the address the browser reports for it: never a page the generic reader
     // fills, and never a frame inside one. The account password only to the site whose account step it is for.
@@ -38,6 +40,12 @@ export async function handleMessage(
   }
   if (msg.type === 'loop-start') return loopStart();
   if (msg.type === 'loop-job') return tab?.id === undefined ? { ok: false, message: 'Loop failed.' } : loopJob(msg, tab.id);
+  if (msg.type === 'match-options') return { matches: await matchMeanings(msg.label, msg.options, msg.meanings) };
+  if (msg.type === 'resume-choice') {
+    if (tab?.id === undefined) return { name: null };
+    if (msg.name) { await setResumeChoice(tab.id, msg.name); return { name: msg.name }; }
+    return { name: await getResumeChoice(tab.id) };
+  }
   if (msg.type === 'open-options') {
     await (deps.openOptions ?? (() => browser.runtime.openOptionsPage()))();
     return undefined;
@@ -55,8 +63,14 @@ export async function handleMessage(
       const loc = key ? await (deps.guess ?? guessLocation)(text, key) : '';
       return loc && `${loc} (guessed)`;
     } : undefined;
-    await (deps.track ?? trackApplication)(tab?.title || msg.name, tab?.url || msg.url, undefined, msg.from, msg.company,
+    // The site's own job title beats the tab's, which can carry the board's name too (UKG).
+    await (deps.track ?? trackApplication)(msg.title || tab?.title || msg.name, tab?.url || msg.url, undefined, msg.from, msg.company,
       { location: msg.location, guess });
+    return undefined;
+  }
+  if (msg.type === 'submitted') {
+    await (deps.submitted ?? markSubmitted)(tab?.url || msg.url); // the tab's address, as `track` logs it
+    if (tab?.id !== undefined) await clearResumeChoice(tab.id); // the next application here picks its own
     return undefined;
   }
   if (msg.type === 'sync-sheet') {
@@ -83,8 +97,9 @@ export async function handleMessage(
     }
   }
   try {
-    const m = await (deps.mapFields ?? realMapFields)(msg.fields);
-    return { ok: true, mappings: [...m.entries()] };
+    let fallback: MapError['code'] | undefined;
+    const m = await (deps.mapFields ?? realMapFields)(msg.fields, { onFail: (e) => { fallback = e.code; } });
+    return { ok: true, mappings: [...m.entries()], ...(fallback ? { fallback } : {}) };
   } catch (e) {
     return { ok: false, code: e instanceof MapError ? e.code : 'server' };
   }

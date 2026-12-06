@@ -1,8 +1,9 @@
 import { browser } from 'wxt/browser';
 import { companyFromUrl } from './company';
 
-/** url: the page Auto-fill logged it from (rows copied from the auto-logged list). */
-export interface Application { id: string; title: string; company: string; date: string; salary: string; location: string; status: string; url?: string }
+/** url: the page Auto-fill logged it from (rows copied from the auto-logged list). followUp: the day to follow up
+ * (YYYY-MM-DD; '' for never; unset for a week after `date`, popup/stats followUpOn). */
+export interface Application { id: string; title: string; company: string; date: string; salary: string; location: string; status: string; url?: string; followUp?: string }
 
 const KEY = 'tracker';
 const LOGGED = 'applications'; // the auto-logged list ({name, url, date}); see storage/store

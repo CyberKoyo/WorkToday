@@ -1,6 +1,7 @@
 import { base64ToBytes, bytesToBase64, type StoredFile } from '../storage/fileCodec';
 import { extractPdfLinks, fillLinkFields } from '../resume/pdfLinks';
 import { readDocx } from '../resume/docx';
+import { claudeGenerate, claudeKeyWorks, isClaudeKey } from './claude';
 import { normalizeProfile, SCALAR_KEYS, type Profile, type ScalarKey } from '../profile/profile';
 
 export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -108,6 +109,7 @@ export async function parseResume(file: StoredFile | StoredFile[], apiKey: strin
 
 /** Whether Google accepts the key, without spending any quota. A network failure counts as unknown (true). */
 export async function keyWorks(apiKey: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  if (isClaudeKey(apiKey)) return claudeKeyWorks(apiKey, fetchImpl);
   try {
     const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}`, { headers: { 'x-goog-api-key': apiKey } });
     return res.status !== 400 && res.status !== 401 && res.status !== 403;
@@ -119,6 +121,7 @@ export async function keyWorks(apiKey: string, fetchImpl: typeof fetch = fetch):
 /** One structured-output Gemini call; returns the reply's JSON text. `waits`: ms before each retry of an overloaded Gemini. */
 export async function generate(apiKey: string, parts: unknown[], schema: unknown, fetchImpl: typeof fetch = fetch, waits = [2000, 5000]): Promise<string> {
   if (!apiKey) throw new ResumeParseError('bad_key', 'Enter your Gemini API key first.');
+  if (isClaudeKey(apiKey)) return claudeGenerate(apiKey, parts, schema, fetchImpl);
   const BUSY = [500, 502, 503, 504];
   let res: Response;
   for (let attempt = 0; ; attempt++) {

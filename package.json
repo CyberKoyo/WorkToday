@@ -2,5 +2,6 @@
   "name": "workday-filler",
   "private": true,
   "workspaces": ["shared", "extension", "server"],
-  "scripts": { "test": "npm test --workspaces --if-present" }
+  "scripts": { "test": "npm test --workspaces --if-present" },
+  "overrides": { "miniflare": { "ws": "^8.23.1" } }
 }

@@ -15,3 +15,7 @@ extension/test/fixtures/career4_files/
 
 # Browser-automation captures (page snapshots hold personal data)
 .playwright-mcp/
+extension/canary/
+
+# Local dev-runner settings
+extension/web-ext.config.ts

@@ -2,12 +2,13 @@ import { US_STATES } from './usStates';
 import { matchDegree } from './degree';
 
 const ALIASES: Record<string, string[]> = {
-  yes: ['yes', 'y', 'true'],
-  no: ['no', 'n', 'false'],
+  // And as Spanish, Portuguese, French, Italian, German and Dutch forms list them (accents dropped by norm).
+  yes: ['yes', 'y', 'true', 'si', 'sim', 'oui', 'ja'],
+  no: ['no', 'n', 'false', 'nao', 'non', 'nein', 'nee'],
   decline: ["i don't wish to answer", 'i do not wish to answer', 'decline to self identify', 'i decline to self identify',
     'prefer not to say', 'i choose not to disclose', 'decline to answer', 'i prefer not to answer', 'i do not wish to self identify',
     'not declared', 'choose not to specify'],
-  'not a veteran': ['i am not a protected veteran', 'i am not a veteran', 'not a protected veteran'],
+  'not a veteran': ['i am not a protected veteran', 'i am not a veteran', 'not a protected veteran', 'i have never served in the military'],
   // Plural first: "protected veteran" alone also ends "a veteran, just not a protected veteran" (live).
   veteran: ['i identify as one or more of the classifications of protected veterans',
     'i identify as one or more of the classifications of protected veteran', 'protected veteran'],
@@ -37,8 +38,10 @@ for (const [from, to] of DEGREE_ALIASES) for (const k of from) ALIASES[k] = [...
 
 const FILLER = new Set(['and', 'of', 'the', 'in', 'for', 'a', 'an']);
 
+// Letters of any script kept, accents dropped ("Sí" is "si", "Não" is "nao"): an ASCII-only fold turned them into stray
+// letters, and every label in Japanese or Cyrillic into the same empty string.
 export function norm(s: string): string {
-  return s.toLowerCase().replace(/['’‘]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/['’‘]/g, '').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function candidatesFor(value: string): string[] {
@@ -87,12 +90,20 @@ export function matchOption(value: string, options: string[], { ties = 'none', e
   // The very wording first: "MA" in a list of state codes is Massachusetts, not a master's.
   const same = options.flatMap((o, i) => (norm(o) === norm(value) ? [i] : []));
   if (same.length === 1) return same[0]!;
+  // Before the words: "4.0" shares "4" and "0" with "3.0-3.4" (live SmartRecruiters GPA list).
+  const ranged = inRange(value, options);
+  if (ranged !== -1) return ranged;
   const degree = matchDegree(value, options);
   if (degree !== null) return degree;
   const strict = matchWith(value, options, onlyOne, employer);
   if (strict !== -1) return strict;
-  const ranged = inRange(value, options);
-  if (ranged !== -1 || ties === 'none') return ranged;
+  // "No" in a list of statements is the one that says never or not (live Greenhouse: "I have never worked at
+  // Robinhood"); a decline ("I do not wish to answer") is not a no.
+  if (norm(value) === 'no') {
+    const i = onlyOne(options.flatMap((o, k) => (/^no\b|\b(never|not)\b/.test(norm(o)) && !/\b(wish|prefer|decline|disclose)\b/.test(norm(o)) ? [k] : [])));
+    if (i !== -1) return i;
+  }
+  if (ties === 'none') return -1;
   const len = options.map((o) => norm(o.replace(/\([^)]*\)/g, ' ')).length);
   return matchWith(value, options, (hits) => {
     const min = Math.min(...hits.map((i) => len[i]!));
@@ -117,8 +128,11 @@ const NOT_OWN = /\b(?:job board|boards?|social|media|fairs?|events?|conference|u
 function ownSite(opts: string[], employer: string): number {
   const name = employer.toLowerCase().replace(/[^a-z0-9]/g, '');
   const site = opts.map((o) => SITE_WORD.test(o) && !NOT_OWN.test(o));
+  // The words before "Career Site" name whose site it is; an employer known only by a longer slug still contains them
+  // (live ADP: ncsp=confidentialwwt beside "WWT Career Site" and "Softchoice Career Site").
+  const lead = (o: string) => o.split(/ (?:careers?|web ?site|site|page|com)\b/)[0]!.replace(/ /g, '');
   const tiers: Array<(o: string) => boolean> = [
-    (o) => !!name && o.replace(/ /g, '').includes(name),
+    (o) => !!name && (o.replace(/ /g, '').includes(name) || (lead(o).length >= 3 && !/^(?:our|the|jobs?|web)$/.test(lead(o)) && name.includes(lead(o)))),
     (o) => /\b(?:company|corporate|employer|our)\b/.test(o),
     (o) => /\bcareers?\b/.test(o),
     () => true,
@@ -141,6 +155,9 @@ function matchWith(value: string, rawOptions: string[], pick: Pick, employer = '
   const opts = options.map(norm);
   const cands = candidatesFor(value);
   if (!cands.length || !opts.length) return -1;
+  // A list's catch-all is only an option that is one: "Other Accelerator Program" is a program (live ADP WWT: picked
+  // for "Company Career Website" once that matched two career sites).
+  if (cands[0] === 'not listed') return uniqueIndex(opts, (o) => /^(?:not listed|others?)(?: (?:not listed|others?|please specify|specify|please explain|explain))?$/.test(o));
   for (const c of cands) { const i = opts.indexOf(c); if (i !== -1) return i; }
   // "Python (Programming Language)" is an exact "Python" — unless two options share that base.
   const bases = options.map((o) => norm(o.replace(/\([^)]*\)/g, ' ')));

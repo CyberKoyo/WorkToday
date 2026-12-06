@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fillCombobox, comboboxOptions, comboboxValue } from '../../src/generic/combobox';
 import { fillGeneric } from '../../src/generic/fill';
+import { extractGeneric } from '../../src/generic/extract';
 
 // Minimal react-select stand-in: mousedown opens the menu (unless server-searched), typing filters it, a click selects.
 function fakeSelect(options: string[], { searchOnly = false } = {}) {
@@ -82,6 +83,13 @@ describe('fillCombobox: Oracle cx-select grid', () => {
     document.body.innerHTML = '';
     expect(await fillCombobox(fakeCxSelect('postalCode', zips, { searchOnly: true }), '11372', 200, 'Astoria')).toBe('no_match');
   });
+  it('a city is the option led by its name in the applicant\'s state (live Zoho Lyte)', async () => {
+    const live = ['York, York, Maine, United States - 03909', 'New York, New York, New York, United States - 10001',
+      'New York, New York, New York, United States - 10002'];
+    const c = fakeCxSelect('city', live, { searchOnly: true });
+    expect(await fillCombobox(c, 'New York', 200, 'New York')).toBe('filled');
+    expect(comboboxValue(c)).toBe('New York, New York, New York, United States - 10001');
+  });
   it('an address lookup takes the suggestion with the ZIP (live Oracle: the same street in Hawaii came first)', async () => {
     const live = ['74-12 35TH AVE, KEAAU, HAWAII', '74-12 35TH AVE, QUEENS, NEW YORK', '74-12 35TH AVE, KEAAU, HAWAII, 96749',
       '74-12 35TH AVE NE, NAPLES, FLORIDA', '74-12 35TH AVE, QUEENS, NEW YORK, 11372', '74-12 35TH AVE, QUEENS, NEW YORK, 11106'];
@@ -155,6 +163,11 @@ describe('fillCombobox', () => {
     expect(await fillCombobox(c, 'Stanford University', 200)).toBe('filled');
     expect(comboboxValue(c)).toBe('Stanford University');
   });
+  it('searches a word of the answer when the whole of it finds nothing (live Avature "how did you discover")', async () => {
+    const c = fakeSelect(['CareerSeekers', 'eFinancialCareers', 'Bloomberg.com/company - Careers', 'LinkedIn'], { searchOnly: true });
+    expect(await fillCombobox(c, 'Company career site', 100)).toBe('filled');
+    expect(comboboxValue(c)).toBe('Bloomberg.com/company - Careers');
+  });
   it('never replaces a shown value', async () => {
     const c = fakeSelect(['Yes', 'No']);
     c.querySelector('.select__placeholder')!.outerHTML = '<div class="select__single-value">No</div>';
@@ -189,6 +202,127 @@ describe('fillCombobox', () => {
     expect(comboboxValue(c)).toBe('No');
     expect(await fillCombobox(c, 'Yes', 60)).toBe('skipped_nonempty');
   });
+  it("reads Lyte's \"-None-\" as nothing chosen (live Zoho Recruit)", () => {
+    document.body.innerHTML = '<div role="combobox" tabindex="0"><span>-None-</span></div><div role="combobox" tabindex="0"><span>Graduate</span></div>';
+    const [none, picked] = document.querySelectorAll<HTMLElement>('[role="combobox"]');
+    expect([comboboxValue(none!), comboboxValue(picked!)]).toEqual(['', 'Graduate']);
+  });
+  it('a text box naming its suggestion list is read and filled as one (live Rippling: Location)', async () => {
+    document.body.innerHTML = `<div><label id="loc-label" for="loc">Location</label>
+      <input id="loc" aria-labelledby="loc-label" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="loc-list" aria-required="true">
+      <ul id="loc-list"></ul></div>`;
+    const input = document.querySelector<HTMLInputElement>('#loc')!;
+    const list = document.getElementById('loc-list')!;
+    input.addEventListener('input', () => list.replaceChildren(...(input.value.trim() ? ['New York City, NY, USA', 'Mount Vernon, New York, USA'] : []).map((t) => {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option'); li.textContent = t;
+      li.addEventListener('click', () => { input.value = t; list.replaceChildren(); });
+      return li;
+    })));
+    const [f] = extractGeneric(document);
+    expect([f!.label, f!.kind]).toEqual(['Location', 'select']);
+    expect(await fillGeneric(f!, 'New York City', 200)).toBe('filled');
+    expect(input.value).toBe('New York City, NY, USA');
+    expect(await fillGeneric(f!, 'Boston', 200)).toBe('skipped_nonempty'); // chosen: the applicant's
+    // The site types the resume's city and leaves its suggestions open: that is no choice yet.
+    input.value = 'New York City';
+    input.dispatchEvent(new Event('input'));
+    expect(await fillGeneric(f!, 'New York City', 200)).toBe('filled');
+    expect(input.value).toBe('New York City, NY, USA');
+  });
+  it('a dropdown holding its hidden list inside reads only what it shows (live Paylocity)', () => {
+    document.body.innerHTML = `<div role="combobox" tabindex="0" class="rw-dropdownlist"><div class="rw-input">--</div>
+      <div class="rw-popup-container" style="display:none"><ul role="listbox"><li role="option">--</li><li role="option">Yes</li><li role="option">No</li></ul></div></div>`;
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    expect(comboboxValue(box)).toBe('');
+    box.querySelector('.rw-input')!.textContent = 'Yes';
+    expect(comboboxValue(box)).toBe('Yes');
+  });
+  it('finds a list opened outside the popup it names (live Zoho Lyte)', async () => {
+    document.body.innerHTML = '<lyte-dropdown id="d1"><div role="combobox" tabindex="0" aria-controls="d1"><span>None</span></div></lyte-dropdown>';
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    box.addEventListener('mousedown', () => {
+      const list = document.createElement('lyte-drop-box');
+      list.innerHTML = '<lyte-drop-item role="option">Yes</lyte-drop-item><lyte-drop-item role="option">No</lyte-drop-item>';
+      list.querySelectorAll('lyte-drop-item').forEach((o) => o.addEventListener('click', () => { box.firstElementChild!.textContent = o.textContent; }));
+      document.body.append(list);
+    });
+    expect(await comboboxOptions(box, 200)).toEqual(['Yes', 'No']);
+    document.querySelectorAll('lyte-drop-box').forEach((l) => l.remove());
+    expect(await fillCombobox(box, 'No', 200)).toBe('filled');
+    expect(comboboxValue(box)).toBe('No');
+  });
+  it('select2: fills through its box and the search field it focuses, past the hidden <select> (live Avature)', async () => {
+    document.body.innerHTML = `<div id="w"><label for="s">School</label><select id="s" class="select2-hidden-accessible" aria-hidden="true"><option></option></select>
+      <span class="select2-selection" role="combobox" tabindex="0"><span class="select2-selection__rendered"><span class="select2-selection__placeholder">Select an option</span></span></span></div>`;
+    const box = document.querySelector<HTMLElement>('[role="combobox"]')!;
+    const shown = box.querySelector('.select2-selection__rendered')!;
+    box.addEventListener('mousedown', () => {
+      const drop = document.createElement('span');
+      drop.innerHTML = '<input class="select2-search__field" type="search"><ul><li role="option" class="select2-results__option">Searching…</li></ul>';
+      document.getElementById('w')!.append(drop); // Avature's dropdownParent: inside the field's own box
+      const search = drop.querySelector('input')!;
+      search.addEventListener('input', () => {
+        drop.querySelector('ul')!.innerHTML = ['Example State University', 'Example University'].filter((n) => n.toLowerCase().includes(search.value.toLowerCase()))
+          .map((n) => `<li role="option" class="select2-results__option">${n}</li>`).join('');
+        drop.querySelectorAll('li').forEach((o) => o.addEventListener('mouseup', () => { shown.textContent = o.textContent; drop.remove(); })); // select2 picks on mouseup
+      });
+      setTimeout(() => search.focus(), 100); // select2 focuses its search box a moment after opening
+    });
+    const f = { id: 'wf-0', label: 'School', kind: 'select', required: true, groupIndex: 0, container: document.getElementById('w')! } as never;
+    expect(comboboxValue(box)).toBe('');
+    expect(await fillGeneric(f, 'Example University', 300)).toBe('filled');
+    expect(comboboxValue(box)).toBe('Example University');
+  });
+  it("BrassRing: past its undrawn <select>, a jQuery UI list named by aria-owns, a state code found by its name", async () => {
+    // Its select holds only a placeholder until a search fills it; typing renders the matches into the aria-owns list
+    // and picking one fills the box (live 2026-12-01).
+    document.body.innerHTML = `<div id="w" class="fieldcontain"><select id="s" class="ui-select" style="display:none"><option value="">PlaceHolder_Choose</option></select>
+      <label id="s-label">State/Region/Province</label><input role="combobox" id="s-input" aria-labelledby="s-label" aria-owns="s-input_listbox" type="text" value="">
+      <ul id="s-input_listbox" role="listbox" style="display:none"></ul></div>`;
+    const input = document.getElementById('s-input') as HTMLInputElement;
+    const list = document.getElementById('s-input_listbox')!;
+    input.addEventListener('input', () => setTimeout(() => {
+      list.innerHTML = ['New Jersey', 'New Mexico', 'New York'].filter((n) => input.value && n.toLowerCase().startsWith(input.value.toLowerCase()))
+        .map((n) => `<li role="option" class="ui-menu-item"><div class="ui-menu-item-wrapper">${n}</div></li>`).join('');
+      list.querySelectorAll('li').forEach((o) => o.addEventListener('click', () => { input.value = o.textContent!; list.innerHTML = ''; }));
+    }, 50));
+    const f = { id: 'wf-0', label: 'State/Region/Province', kind: 'select', required: false, groupIndex: 0, container: document.getElementById('w')! } as never;
+    expect(await fillGeneric(f, 'NY', 300)).toBe('filled');
+    expect(input.value).toBe('New York');
+  });
+  it('BrassRing: "BS" found by searching "Bachelor"; skills take exact entries only, and "No matches" ends a search', async () => {
+    // A jQuery UI list fed by a server search: what contains the typed text, else one "No matches" item (live 2026-12-01).
+    const box = (id: string, all: string[], multiple = false) => {
+      document.body.insertAdjacentHTML('beforeend', `<div id="${id}" class="fieldcontain"><select ${multiple ? 'multiple' : ''} style="display:none"></select>
+        <label id="${id}-l">${id}</label><input role="combobox" id="${id}-i" aria-labelledby="${id}-l" aria-owns="${id}-lb" type="text" value="">
+        <ul id="${id}-lb" role="listbox"></ul></div>`);
+      const input = document.getElementById(`${id}-i`) as HTMLInputElement;
+      const list = document.getElementById(`${id}-lb`)!;
+      const picked: string[] = [];
+      input.addEventListener('input', () => setTimeout(() => {
+        const hits = all.filter((n) => input.value && n.toLowerCase().includes(input.value.toLowerCase()));
+        list.innerHTML = (hits.length ? hits : ['No matches']).map((n) => `<li role="option" class="ui-menu-item"><div>${n}</div></li>`).join('');
+        list.querySelectorAll('li').forEach((o) => o.addEventListener('click', () => { picked.push(o.textContent!); input.value = multiple ? '' : o.textContent!; list.innerHTML = ''; }));
+      }, 30));
+      return { c: document.getElementById(id)!, input, picked };
+    };
+    document.body.innerHTML = '';
+    const degree = box('Degree', ["Associate's degree", "Bachelor's degree", "Master's degree"]);
+    expect(await fillGeneric({ id: 'wf-0', label: 'Degree', kind: 'select', required: false, groupIndex: 0, container: degree.c } as never, 'BS', 300)).toBe('filled');
+    expect(degree.input.value).toBe("Bachelor's degree");
+    const skills = box('Add skills', ['Python - Errors and Exceptions in Python', 'Programming Languages - Python', 'Scripting Languages - Bash'], true);
+    const f = extractGeneric(document.body).find((x) => x.label === 'Add skills')!;
+    expect(f.multi).toBe(true);
+    const missed: string[] = [];
+    expect(await fillGeneric(f, ['Python', 'Wazuh', 'Bash Scripting'], 300, missed)).toBe('filled');
+    expect(skills.picked).toEqual(['Programming Languages - Python']);
+    expect(missed).toEqual(['Wazuh', 'Bash Scripting']); // "Bash Scripting" is no entry; "Scripting Languages - Bash" is a near miss
+    // "No matches" is an answer, not a wait: at the real timeout, a miss ends well before the 6s search limit.
+    const t0 = Date.now();
+    expect(await fillCombobox(skills.c, 'Wazuh', 3000, undefined, true)).toBe('no_match');
+    expect(Date.now() - t0).toBeLessThan(4000);
+  }, 15000);
   it('never submits the form through a button combobox', async () => {
     document.body.innerHTML = '<form id="f"><button role="combobox" aria-label="Degree"></button><button role="combobox" aria-label="School">Select</button></form>';
     const f = document.getElementById('f')!;
@@ -197,7 +331,60 @@ describe('fillCombobox', () => {
     const [empty, shown] = f.querySelectorAll<HTMLElement>('button');
     expect(await fillCombobox(empty!, 'BSc', 60)).toBe('no_match');
     expect(submit).not.toHaveBeenCalled();
-    expect(await fillCombobox(shown!, 'MIT', 60)).toBe('skipped_nonempty'); // placeholder text counts as a value: the safe direction
+    expect(await fillCombobox(shown!, 'MIT', 60)).toBe('no_match'); // its placeholder is no answer (live Rippling)
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('fillCombobox: no match', () => {
+  it('leaves the box empty when Escape puts the last search back (live BrassRing\'s jQuery UI autocomplete)', async () => {
+    document.body.innerHTML = `<div id="c"><input id="i" role="combobox" aria-owns="l"><ul id="l"><li role="option">Internet Ad: Indeed.com</li></ul></div>`;
+    const input = document.getElementById('i') as HTMLInputElement;
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') input.value = 'Career'; });
+    expect(await fillCombobox(document.getElementById('c')!, 'Company Career Website', 100)).toBe('no_match');
+    expect(input.value).toBe('');
+  });
+});
+
+describe('fillCombobox: no match, list reopened', () => {
+  it('closes the whole list that emptying the box opens a moment later (live BrassRing "How did you hear")', async () => {
+    document.body.innerHTML = `<div id="c"><input id="i" role="combobox" aria-owns="l"><ul id="l" style="display:none"><li role="option">Agency: Direct Placement</li></ul></div>`;
+    const input = document.getElementById('i') as HTMLInputElement;
+    const list = document.getElementById('l')!;
+    // jQuery UI: every input searches after a delay; an empty search (no minimum length) shows every option.
+    input.addEventListener('input', () => { setTimeout(() => { list.style.display = 'block'; }, 30); });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') list.style.display = 'none'; });
+    expect(await fillCombobox(document.getElementById('c')!, 'Company Career Website', 100)).toBe('no_match');
+    await new Promise((r) => setTimeout(r, 60));
+    expect(list.style.display).toBe('none');
+    expect(input.value).toBe('');
+  });
+});
+
+describe('comboboxValue: a select-only combobox', () => {
+  it('showing its placeholder holds no answer (live Rippling "Select...", Zoho "-None-", Paylocity "--")', () => {
+    for (const [shown, value] of [['Select...', ''], ['-None-', ''], ['Please select', ''], ['--', ''], ['Female', 'Female']]) {
+      document.body.innerHTML = `<div id="c"><div role="combobox" tabindex="0">${shown}</div></div>`;
+      expect(comboboxValue(document.getElementById('c')!)).toBe(value);
+    }
+  });
+});
+
+describe('fillCombobox: react-select 5', () => {
+  it('picks among options that have ids but no role (live Pinpoint)', async () => {
+    document.body.innerHTML = `<div id="c"><div><div id="react-select-2-placeholder">Select...</div>
+      <input id="g" role="combobox" aria-readonly="true" inputmode="none" aria-controls="react-select-2-listbox" value=""></div></div>`;
+    const c = document.getElementById('c')!;
+    const input = document.getElementById('g')!;
+    input.addEventListener('mousedown', () => {
+      if (document.getElementById('react-select-2-listbox')) return;
+      c.insertAdjacentHTML('beforeend', `<div id="react-select-2-listbox"><div id="react-select-2-option-0">Male</div><div id="react-select-2-option-1">Female</div></div>`);
+      for (const o of c.querySelectorAll<HTMLElement>('[id*="-option-"]')) o.onclick = () => {
+        c.querySelector('#react-select-2-placeholder')!.outerHTML = `<div class="react-select__single-value">${o.textContent}</div>`;
+        document.getElementById('react-select-2-listbox')!.remove();
+      };
+    });
+    expect(await fillCombobox(c, 'Female', 300)).toBe('filled');
+    expect(comboboxValue(c)).toBe('Female');
   });
 });

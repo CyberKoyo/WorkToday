@@ -19,7 +19,7 @@
     <div>
       <button id="fill" class="primary" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
-        <span>Auto-fill this page</span>
+        <span id="fill-text">Auto-fill this page</span>
       </button>
       <button id="loop" class="secondary" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
@@ -27,31 +27,58 @@
       </button>
       <p id="loop-status" class="hint" aria-live="polite"></p>
       <p id="site" class="hint"></p>
+      <select id="persona" aria-label="Profile to fill with" hidden></select>
     </div>
 
     <div id="tiles" class="tiles"></div>
 
-    <section>
-      <h3>Last 14 days</h3>
-      <div id="bars" class="bars"></div>
+    <section id="followUps" hidden>
+      <h3>Follow up</h3>
+      <ul id="due" class="recent"></ul>
     </section>
 
     <section>
-      <div id="split" class="split"></div>
-      <div id="legend" class="legend"></div>
+      <header class="log-head">
+        <h3>Applications</h3>
+        <input id="search" type="search" placeholder="Search title, company, status…" aria-label="Search applications" />
+        <select id="onlyStatus" aria-label="Show only this status"></select>
+        <select id="hideStatus" aria-label="Hide this status"></select>
+        <button id="deleteSelected" type="button" disabled>Delete selected</button>
+      </header>
+      <p class="hint" id="count"></p>
+      <div class="scroll"><table class="log">
+        <thead><tr><th scope="col"><input id="selectAll" type="checkbox" aria-label="Select all shown" /></th><th scope="col">Title</th><th scope="col">Company</th><th scope="col">Date</th><th scope="col">Salary</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Follow up</th><th scope="col"><span class="hint">Actions</span></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p class="hint" id="empty">No applications logged yet.</p>
     </section>
 
-    <section>
-      <h3>Recent</h3>
-      <ul id="recent" class="recent"></ul>
-      <p id="empty" class="hint" hidden>No applications logged yet.</p>
-    </section>
+    <details id="addBox">
+      <summary>Add or edit an application</summary>
+      <form id="add">
+        <div class="row"><label for="title">Title</label><input id="title" type="text" required /></div>
+        <div class="row"><label for="company">Company</label><input id="company" type="text" required /></div>
+        <div class="row"><label for="date">Date applied</label><input id="date" type="date" required /></div>
+        <div class="row"><label for="salary">Salary</label><input id="salary" type="text" /></div>
+        <div class="row"><label for="location">Location</label><input id="location" type="text" /></div>
+        <div class="row"><label for="status">Status</label><select id="status"></select></div>
+        <div class="row"><label for="followUp">Follow up on</label><input id="followUp" type="date" /></div>
+        <p class="inline"><button id="submit" class="primary small" type="submit">Add</button> <button id="cancel" type="button" hidden>Cancel</button></p>
+      </form>
+    </details>
+
+    <details>
+      <summary>Import .csv or .ods</summary>
+      <input id="import" type="file" accept=".csv,.ods,.fods" aria-label="Import .csv or .ods" />
+      <p class="hint">The first row names the columns (Title, Company, Date, Salary, Location, Status, in any order). Importing again adds nothing twice and brings over changed statuses.</p>
+    </details>
+    <p id="msg" class="hint" role="status"></p>
   </main>
 
   <footer>
     <button id="tracker" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>
-      Open full tracker
+      Open in a tab
     </button>
     <button id="profile" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>

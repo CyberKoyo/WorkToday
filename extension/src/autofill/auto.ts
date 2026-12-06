@@ -1,6 +1,12 @@
 import { asksIdentity, generic } from '../generic/adapter';
+import { oracle } from '../oracle/adapter';
+import type { AtsAdapter } from '../ats/types';
 import { mounted, mountBanner } from './mount';
 import { startWatcher } from './watcher';
+
+/** The adapter for a site the manifest does not list: Oracle on an employer's own domain, else the generic reader.
+ * shortcut: only Oracle is known by its path; use pickAdapter here if more are (it adds ~48 KB to every page's script). */
+export const unlistedAdapter = (): AtsAdapter => (oracle.detect(new URL(location.href)) ? oracle : generic);
 
 // A careers address, and two of the questions every application opens with. Both must hold before the banner shows
 // by itself, so a newsletter box or a shop checkout never gets one. The toolbar button skips this check.
@@ -22,7 +28,7 @@ export function startAuto(): void {
     isFormPage: (doc) => !mounted() && looksLikeApplication(doc, location.href), // the address changes without a reload
     stepKey: () => 'application',
   }, () => {
-    mountBanner(generic); // shows the banner now and on each later step
+    mountBanner(unlistedAdapter()); // shows the banner now and on each later step
     queueMicrotask(() => stop());
   });
 }

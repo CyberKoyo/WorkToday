@@ -3,7 +3,7 @@ import type { ExtractedField } from '../ats/field';
 import { extractGeneric } from '../generic/extract';
 import { fillGeneric, fillFileGeneric } from '../generic/fill';
 import { comboboxValue } from '../generic/combobox';
-import { TEXT_INPUT } from '../fill/dom';
+import { TEXT_INPUT, waitFor } from '../fill/dom';
 
 // Class names carry build hashes ("applyFormContainer-23OP4"); only their prefixes and the dropzone class are stable (live ST, 2026-11-04).
 const EF = {
@@ -36,6 +36,22 @@ const fill: AtsAdapter['fill'] = async (f, value, timeoutMs, missed) => {
   return r;
 };
 
+// Live Lockheed Martin: choosing the file first opens a privacy agreement ("I Agree"), and the resume is taken only
+// once it is agreed to. Agreed for the applicant (their choice, 2026-12-05) and reported on the banner as a consent.
+const agreement = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('[role="dialog"]')]
+  .find((d) => d.checkVisibility?.() !== false && /\bI agree\b/i.test(d.textContent ?? '')) ?? null;
+async function attachResume(f: ExtractedField, file: File) {
+  const doc = f.container.ownerDocument;
+  const r = await fillFileGeneric(f, file);
+  const dialog = r === 'filled' ? await waitFor(() => agreement(doc), 1500) : null;
+  if (!dialog) return r;
+  const agree = [...dialog.querySelectorAll<HTMLElement>('button')].find((b) => /^\s*I agree\s*$/i.test(b.textContent ?? ''));
+  if (!agree) return 'no_match' as const;
+  agree.click();
+  f.consented = true;
+  return (await waitFor(() => (agreement(doc) ? null : true), 3000)) ? r : 'no_match' as const;
+}
+
 export const eightfold: AtsAdapter = {
   id: 'eightfold',
   // shortcut: custom career domains are listed one by one (MATCHES.eightfold); add each new one seen live.
@@ -44,6 +60,6 @@ export const eightfold: AtsAdapter = {
   stepKey: (doc) => `${doc.defaultView?.location.pathname ?? ''}${doc.defaultView?.location.search ?? ''}`,
   extract: (doc) => { const f = form(doc); return f ? [...resumeField(f), ...extractGeneric(f)] : []; },
   fill,
-  fillFile: (f, file) => fillFileGeneric(f, file),
+  fillFile: attachResume,
   ensureGroups: async () => {}, // the form seen live has no work/education groups
 };

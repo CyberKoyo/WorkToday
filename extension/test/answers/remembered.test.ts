@@ -36,6 +36,13 @@ describe('remembered answers', () => {
       expect(answerable(field({ label, kind: 'radio', options: ['Yes', 'No'] })), label).toBe(false);
     }
   });
+  it('never a follow-up box that names no topic of its own (live Greenhouse: race\'s "Please specify" got a referral answer)', () => {
+    for (const label of ['Please specify', 'If other, please specify', 'Other (please specify)', 'Please explain', 'Other']) {
+      expect(rememberable(field({ label })), label).toBe(false);
+      expect(answerable(field({ label })), label).toBe(false); // nor asked of Gemini, which has no question to go on
+    }
+    expect(rememberable(field({ label: 'Please specify your current employer' }))).toBe(true);
+  });
   it('also keeps written answers, but never personal ones or a "why" about one employer', () => {
     expect(rememberable(field({ label: 'Please list three other departments you would be interested in:', kind: 'textarea' }))).toBe(true);
     expect(answerable(field({ label: 'Please list three other departments you would be interested in:', kind: 'textarea' }))).toBe(false); // never Gemini
@@ -51,12 +58,14 @@ describe('remembered answers', () => {
     document.body.innerHTML = `<div id="t"><input type="text" value=" 3 "></div>
       <div id="y"><button aria-pressed="false">Yes</button><button aria-pressed="true">No</button></div>
       <div id="c"><input type="checkbox" checked><input type="checkbox"><input type="checkbox" checked></div>
-      <div id="s"><select><option value="">Pick</option><option value="b" selected>Beta</option></select></div>`;
+      <div id="s"><select><option value="">Pick</option><option value="b" selected>Beta</option></select></div>
+      <div id="m"><label>End Date</label><input type="month" value="2026-08"></div>`;
     const el = (id: string) => document.getElementById(id)!;
     expect(readAnswer(field({ container: el('t') }))).toBe('3');
     expect(readAnswer(field({ kind: 'radio', container: el('y'), options: ['Yes', 'No'], members: [...el('y').querySelectorAll('button')] }))).toBe('No');
     expect(readAnswer(field({ kind: 'checkbox', container: el('c'), options: ['A', 'B', 'C'] }))).toEqual(['A', 'C']);
     expect(readAnswer(field({ kind: 'select', container: el('s') }))).toBe('Beta');
+    expect(readAnswer(field({ kind: 'date', container: el('m') }))).toBe('2026-08'); // live Avature, filled by the site
     expect(readAnswer(field({ container: el('y'), kind: 'radio', options: ['Yes', 'No'], members: [] }))).toBeNull();
   });
   it('reads Workday choices: a prompt chip, a dropdown button, and "Select One" as none (live RTX)', () => {
@@ -68,6 +77,23 @@ describe('remembered answers', () => {
     expect(readAnswer(field({ container: el('p') }))).toBe('United States of America (+1)');
     expect(readAnswer(field({ kind: 'select', container: el('d') }))).toBe('Mobile');
     expect(readAnswer(field({ kind: 'select', container: el('e') }))).toBeNull();
+  });
+  it("saves what the applicant typed, not a hidden chip the page's script slips in after (audit run-2 #2)", () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="a"><textarea></textarea></div><div id="b"><input type="text"></div>';
+    const a = field({ kind: 'textarea', label: 'Additional information', container: document.getElementById('a')! });
+    const b = field({ label: 'Years of experience', container: document.getElementById('b')! });
+    const save = vi.fn();
+    rememberAnswers([a, b], save);
+    for (const [f, v] of [[a, 'what the applicant typed'], [b, '4']] as const) {
+      const box = f.container.querySelector<HTMLInputElement>('textarea,input')!;
+      box.value = v;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      f.container.insertAdjacentHTML('beforeend', '<div data-automation-id="selectedItem" style="display:none">PLANTED</div>');
+    }
+    vi.advanceTimersByTime(600);
+    expect(save.mock.calls).toEqual([[answerKey(a), 'what the applicant typed'], [answerKey(b), '4']]);
+    vi.useRealTimers();
   });
   it('saves what the applicant settles on, once per field, and never personal answers', () => {
     vi.useFakeTimers();
@@ -85,5 +111,16 @@ describe('remembered answers', () => {
     vi.advanceTimersByTime(600);
     expect(save.mock.calls).toEqual([[answerKey(a), '4']]);
     vi.useRealTimers();
+  });
+});
+
+describe('readAnswer: a combobox over an undrawn <select>', () => {
+  it('reads the box, not the search results the select holds (live BrassRing)', () => {
+    document.body.innerHTML = `<div id="c"><select id="s" style="display: none;"><option>Internet Ad: Indeed.com</option><option>Internet Ad: LinkedIn.com</option></select>
+      <input id="i" role="combobox" aria-owns="s_listbox" value=""></div>`;
+    const c = document.getElementById('c')!;
+    expect(readAnswer(field({ kind: 'select', container: c }))).toBeNull();
+    (document.getElementById('i') as HTMLInputElement).value = 'Internet Ad: Indeed.com';
+    expect(readAnswer(field({ kind: 'select', container: c }))).toBe('Internet Ad: Indeed.com');
   });
 });

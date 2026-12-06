@@ -1,12 +1,10 @@
 import './style.css';
-import { getApplications, updateApplication, type Application } from '@/src/tracker/store';
-import { getLoopStatus, getProfile, LOOP_BEAT_MS, LOOP_STATUS, saveLoopStatus, type LoopStatus } from '@/src/storage/store';
+import { getApplications, updateApplication } from '@/src/tracker/store';
+import { mountTracker } from '@/src/tracker/page';
+import { getLoopStatus, getProfile, LOOP_BEAT_MS, LOOP_STATUS, profileNames, saveLoopStatus, switchProfile, type LoopStatus } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
-import { injectManual } from '@/src/background/injectManual';
-import { BUCKETS, countThisWeek, perDay, recent, statusCounts } from '@/src/popup/stats';
-
-// The Applications log's statuses (tracker/index.html datalist).
-const STATUSES = ['Applied', 'Assessment', 'Interview Scheduled', 'Interview Completed', 'Offer', 'Rejected', 'Withdrawn'];
+import { flagged, injectManual } from '@/src/background/injectManual';
+import { countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, rates, statusCounts } from '@/src/popup/stats';
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(tag), props);
@@ -15,46 +13,34 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, .
 };
 const openPage = (path: string) => { void browser.tabs.create({ url: browser.runtime.getURL(path as '/options.html') }); window.close(); };
 
+// The log's own table and form (the log page's code); the tiles and follow-ups above it are the popup's.
+const renderLog = mountTracker(new URLSearchParams(), () => { ($('addBox') as HTMLDetailsElement).open = true; });
+
 async function render() {
   const today = new Date();
   const apps = await getApplications();
   const counts = statusCounts(apps);
-  const series = perDay(apps, today);
-  const max = Math.max(1, ...series.map((d) => d.count));
-
-  $('tiles').replaceChildren(...([['This week', countThisWeek(apps, today)], ['Total', apps.length], ['Interviews', counts.Interview], ['Offers', counts.Offer]] as const)
+  const r = rates(apps);
+  $('tiles').replaceChildren(...([['This week', countThisWeek(apps, today)], ['Heard back', `${r.response}%`], ['Interviews', counts.Interview], ['Offers', counts.Offer]] as const)
     .map(([label, n]) => el('div', { className: 'tile' }, el('b', { textContent: String(n) }), el('span', { textContent: label }))));
 
-  $('bars').replaceChildren(...series.map((d) => {
-    const bar = el('div', { title: `${d.date}: ${d.count}` });
-    bar.style.height = `${Math.max(6, (d.count / max) * 100)}%`;
-    bar.style.opacity = d.count ? '1' : '0.2';
-    return bar;
+  // Applications still open whose follow-up day has come (a week after applying, unless the log sets another day).
+  const due = followUpDue(apps, today);
+  $('followUps').hidden = !due.length;
+  $('due').replaceChildren(...due.map((a) => {
+    const name = `${a.title} at ${a.company}`;
+    const later = el('button', { type: 'button', textContent: `+${FOLLOW_UP_DAYS} days`, ariaLabel: `Remind me again about ${name} in ${FOLLOW_UP_DAYS} days`,
+      onclick: async () => { await updateApplication({ ...a, followUp: daysAgo(today, -FOLLOW_UP_DAYS) }); await render(); } });
+    const done = el('button', { type: 'button', textContent: 'Done', ariaLabel: `No more reminders for ${name}`,
+      onclick: async () => { await updateApplication({ ...a, followUp: '' }); await render(); } });
+    return el('li', {}, el('div', { className: 'co', textContent: `${a.company || a.title} · ${a.status || 'Applied'}` }), later, done);
   }));
-
-  $('split').replaceChildren(...BUCKETS.filter((b) => counts[b]).map((b) => {
-    const seg = el('div', { className: `s-${b}` });
-    seg.style.flex = String(counts[b]);
-    return seg;
-  }));
-  $('legend').replaceChildren(...BUCKETS.map((b) => el('span', {}, el('span', { className: `swatch s-${b}` }), b, ' ', el('b', { textContent: String(counts[b]) }))));
-
-  $('empty').hidden = apps.length > 0;
-  $('recent').replaceChildren(...recent(apps).map(row));
 }
-
-function row(a: Application) {
-  const link = el('a', {},
-    el('div', { className: 'co', textContent: a.company || a.title }),
-    el('div', { className: 'sub' }, `${a.title} · `, el('time', { dateTime: a.date, textContent: a.date.slice(5) })));
-  if (a.url) Object.assign(link, { href: a.url, target: '_blank', rel: 'noopener noreferrer' });
-  const options = STATUSES.includes(a.status) ? STATUSES : [a.status || 'Applied', ...STATUSES]; // keep a status typed in the log
-  const select = el('select', { ariaLabel: `Status for ${a.title} at ${a.company}` },
-    ...options.map((s) => el('option', { textContent: s })));
-  select.value = a.status || 'Applied';
-  select.onchange = async () => { await updateApplication({ ...a, status: select.value }); await render(); };
-  return el('li', {}, link, select);
-}
+// An edit in the log, or one made elsewhere (a reply read from Gmail), moves the tiles and follow-ups too.
+browser.storage.onChanged.addListener((c) => {
+  if (Object.keys(c).every((k) => k === LOOP_STATUS)) return; // the loop's 5s heartbeat changes no application
+  void render(); void renderLog();
+});
 
 async function init() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
@@ -63,15 +49,22 @@ async function init() {
   const name = adapter && adapter.id !== 'generic' ? adapter.id[0]!.toUpperCase() + adapter.id.slice(1) : null;
   $('site').textContent = url?.protocol.startsWith('http') ? `${name ? `${name} detected` : 'Any form'} · ${url.hostname}` : 'Open a job application to auto-fill it';
 
-  // Auto-fill runs in the page's banner (top right), which shows progress and the summary.
   const fill = $('fill') as HTMLButtonElement;
   fill.disabled = tab?.id === undefined;
+  // Pressed here, outside the page, so the fill (or the loop) starts at once: a press inside the page could be a decoy's,
+  // and Firefox cannot tell (autofill/banner.ts).
   fill.onclick = async () => {
     fill.disabled = true;
-    fill.querySelector('span')!.textContent = 'Filling…';
-    await injectManual(tab!.id!, 'fill');
+    $('fill-text').textContent = 'Filling…';
+    await injectManual(tab!.id!, flagged('__wfAutoFill'));
     window.close();
   };
+  const { active, names } = await profileNames();
+  const persona = $('persona') as HTMLSelectElement;
+  persona.hidden = names.length < 2;
+  persona.replaceChildren(...names.map((n) => el('option', { value: n, textContent: n })));
+  persona.value = active;
+  persona.onchange = () => { void switchProfile(persona.value); };
 
   // The loop runs in the board's tab with no banner; its progress shows here, live while the popup is open.
   const loop = $('loop') as HTMLButtonElement;
@@ -88,7 +81,7 @@ async function init() {
   loop.onclick = async () => {
     if (running()) { await saveLoopStatus({ ...status!, stop: true }); return; }
     $('loop-status').textContent = 'Starting…';
-    await injectManual(tab!.id!, 'loop');
+    await injectManual(tab!.id!, flagged('__wfLoop'));
   };
 
   if (!(await getProfile())) {

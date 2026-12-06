@@ -2,106 +2,15 @@
 // One harness for every hosted platform the generic reader handles (src/hosted): a live capture of its application form
 // (test/fixtures/real-<id>-apply.html, 2026-11-22; iframes and image sources stripped), the URL that picks it, the
 // fields it must read, and one fill of each widget kind the form uses.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { pickAdapter } from '../../src/ats/registry';
 import { CONTENT_MATCHES } from '../../src/ats/matches';
+import { notApplication } from '../../src/generic/adapter';
 import type { ExtractedField } from '../../src/ats/field';
-import type { ProfileValue } from '../../src/profile/profile';
+import { emptyProfile, type Profile } from '../../src/profile/profile';
 
-type Want = [label: string | RegExp, kind: ExtractedField['kind'], required?: boolean];
-interface Platform {
-  id: string; url: string;
-  fields: Want[]; // in page order; others may sit between them
-  fill?: Array<[label: RegExp, value: ProfileValue, check: (f: ExtractedField) => unknown, expected: unknown]>;
-}
-
-const value = (f: ExtractedField) => f.container.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input:not([type="hidden"]),select,textarea')?.value
-  ?? (f.container as HTMLInputElement).value;
-const checked = (f: ExtractedField) => f.members?.map((m) => (m as HTMLInputElement).checked).indexOf(true);
-
-const PLATFORMS: Platform[] = [
-  { id: 'workable', url: 'https://apply.workable.com/rokt/j/616F2D0286/apply/',
-    fields: [['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['Phone', 'text', false], ['Resume', 'file', true],
-      [/require sponsorship to work for Rokt/, 'radio', true], [/legally authorized to work in the United States/, 'radio', true]],
-    fill: [[/^First name$/, 'Ada', value, 'Ada'], [/require sponsorship/, false, checked, 1]] },
-  { id: 'jazzhr', url: 'https://h2oai.applytojob.com/apply/QwA3SV58KB/Software-Engineer',
-    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email Address', 'text', true], ['Phone', 'text', true],
-      ['City', 'text'], ['State/Province', 'text'], ['Postal', 'text'], ['Resume', 'file', true], [/U\.S\. work authorization status/, 'select', true]],
-    // Its empty choice is "-- No answer --" (value resumator_no_selection), not a blank: still unanswered.
-    fill: [[/^City$/, 'Austin', value, 'Austin'], [/U\.S\. work authorization status/, 'Permanent Resident', value, 'Permanent Resident']] },
-  { id: 'recruitee', url: 'https://constructivedialogue.recruitee.com/o/software-engineer-early-career/c/new',
-    fields: [['Full name', 'text', true], ['Email address', 'text', true], ['Phone number', 'text', true], ['CV or resume', 'file', true],
-      [/require sponsorship for employment visa status/, 'radio', true], ['How did you hear about this role?', 'text', false]],
-    fill: [[/^Full name$/, 'Ada Lovelace', value, 'Ada Lovelace'], [/require sponsorship/, false, checked, 1]] },
-  { id: 'paylocity', url: 'https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4675098',
-    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email Address', 'text', true], ['Country', 'text', true],
-      ['City', 'text', true], ['State', 'text', true], ['Zip Code', 'text', true], ['How did you hear about us?', 'radio', true]],
-    fill: [[/^City$/, 'Austin', value, 'Austin']] },
-  { id: 'gem', url: 'https://jobs.gem.com/nominal/am9icG9zdDrlabSm0ds9wVUTkb9GHr37',
-    fields: [['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['LinkedIn URL', 'text', true], ['Resume', 'file', true],
-      ['Cover letter', 'file'], [/Are you authorized to work in the United States/, 'radio', true]],
-    fill: [[/^First name$/, 'Ada', value, 'Ada'], [/authorized to work in the United States/, true, checked, 0]] },
-  { id: 'breezy', url: 'https://victory.breezy.hr/p/72dd7a10bea3-staff-software-engineer/apply',
-    fields: [['Resume', 'file', true], ['Full Name', 'text', true], ['Email Address', 'text', true], ['Phone Number', 'text', true], ['Address', 'text', false],
-      ['Gender', 'radio', true]],
-    fill: [[/^Full Name$/, 'Ada Lovelace', value, 'Ada Lovelace']] },
-  { id: 'pinpoint', url: 'https://pexcard.pinpointhq.com/postings/288e25a7-28b6-4705-ad8c-f8b0d55ac09c/applications/new',
-    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email Address', 'text', true], ['Phone', 'text', false],
-      ['Attach Résumé / CV', 'file', false], ['Gender', 'select'], ['Allow us to process your personal information.', 'checkbox', true]],
-    fill: [[/^Email Address$/, 'ada@example.com', value, 'ada@example.com']] },
-  { id: 'rippling', url: 'https://ats.rippling.com/skillable-careers/jobs/ac46ccb4-e6a6-4ce0-bf8d-e573c971d173/apply?step=application',
-    fields: [[/résumé/, 'file'], ['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['Phone number', 'text', true],
-      ['LinkedIn Link', 'text', true], ['Cover letter', 'file'], [/^Are you legally authorized to work in the U\.S\.\?$/, 'select', true]],
-    fill: [[/^Last name$/, 'Lovelace', value, 'Lovelace']] },
-  { id: 'teamtailor', url: 'https://ensek.teamtailor.com/jobs/8657790-principal-data-engineer',
-    fields: [['Do you currently have Right to work in the UK?', 'radio', true], ['Desired Salary?', 'text', true], ['First name', 'text', true],
-      ['Last name', 'text', true], ['Email', 'text', true], ['Phone', 'text', false], ['Upload CV', 'file', true]],
-    fill: [[/^Email$/, 'ada@example.com', value, 'ada@example.com'], [/Right to work/, 'Yes', checked, 0]] },
-  { id: 'bamboohr', url: 'https://semble.bamboohr.com/careers/201',
-    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true], ['Phone', 'text', true], ['City', 'text', true],
-      ['LinkedIn URL', 'text', true], [/right to work in the country/, 'radio', true]],
-    fill: [[/^City$/, 'Austin', value, 'Austin'], [/right to work/, true, checked, 0]] },
-  { id: 'personio', url: 'https://tanso.jobs.personio.de/job/2523209/apply?language=en',
-    fields: [['First name', 'text'], ['Last name', 'text'], ['Email', 'text', true], ['Phone', 'text', true], ['LinkedIn', 'text', false],
-      [/level of English/, 'select', true], ['CV', 'file', true], ['Cover letter', 'file', false]],
-    fill: [[/^First name$/, 'Ada', value, 'Ada']] },
-  { id: 'jobvite', url: 'https://jobs.jobvite.com/nlight/job/oYw3AfwR/apply',
-    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true], ['City', 'text'], ['State', 'select', true], ['Zip', 'text']],
-    fill: [[/^Zip$/, '78701', value, '78701']] },
-  // Web components: the form renders inside a shadow root (saved as <template shadowrootmode>).
-  { id: 'ukg', url: 'https://recruiting.ultipro.com/APP1010ARAI/JobBoard/07442cec-d18e-4589-ab15-8342edc29af7/QuickApply?opportunityId=844313ee-2c6e-4ccf-9bc2-9a70ad48efd6',
-    fields: [['First name', 'text', true], ['Last name', 'text', true], ['Phone number', 'text', true], ['Email ID', 'text']],
-    fill: [[/^First name$/, 'Ada', value, 'Ada']] },
-  { id: 'adpwfn', url: 'https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=4368bc58-6c54-479e-b56b-f19037b54073&jobId=578942',
-    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true], ['Mobile Number', 'text']],
-    fill: [[/^Email$/, 'ada@example.com', value, 'ada@example.com']] },
-  // The guest step before the application ("Getting You Started"), its form under aria-hidden.
-  { id: 'paycom', url: 'https://paycomonline.net/v4/ats/web.php/portal/ffa4c5ee7003c56e6918c33281b4ad02/jobs/140389',
-    fields: [['Legal First Name', 'text', true], ['Legal Last Name', 'text', true], ['Email Address', 'text', true], ['Confirm Email', 'text', true]],
-    fill: [[/^Legal First Name$/, 'Ada', value, 'Ada']] },
-  { id: 'freshteam', url: 'https://nline.freshteam.com/jobs/CG7i7gR_0mc8/principal-engineer',
-    fields: [['Apply With Resume', 'file', true], ['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true], ['Phone', 'text', true],
-      [/^Social Network and Web Links/, 'text'], ['Cover Letter', 'file', true]],
-    fill: [[/^Phone$/, '5550100', value, '5550100']] },
-  { id: 'jobscore', url: 'https://careers.jobscore.com/apply_flow/standard_applications/apply?job_id=bW_zcwD0fi9BAyQTI_70PU',
-    fields: [['First Name:', 'text', true], ['Last Name:', 'text', true], ['Email:', 'text', true], ['City:', 'text', true],
-      ['State or Province:', 'select', true], ['Work Authorization:', 'select', true],
-      ['Are you a current employee of Finalsite?', 'checkbox', true], ['Are you willing and able to work EST hours?', 'checkbox', true]],
-    fill: [[/^City:$/, 'Austin', value, 'Austin'], [/current employee of Finalsite/, ['No, I have never worked for Finalsite.'], checked, 3]] },
-  { id: 'homerun', url: 'https://jobs.homerun.co/open/en/apply?&step=1',
-    fields: [['First name', 'text', true], ['Last name', 'text', true], ['E-mail address', 'text', true], ['City', 'text'], ['LinkedIn', 'text'],
-      ['Would you like to share a PDF résumé or portfolio?', 'file']],
-    fill: [[/^LinkedIn$/, 'https://www.linkedin.com/in/ada', value, 'https://www.linkedin.com/in/ada']] },
-  { id: 'manatal', url: 'https://manatal.careers-page.com/jobs/6da53b4c-ccd7-4b0f-a171-d7ea493d08c3/apply',
-    fields: [['What is your full name?', 'text', true], ['What is your phone number?', 'text', true], ['What is your email address?', 'text', true],
-      ['Resume', 'file', true], ['Add cover letter', 'textarea']],
-    fill: [[/full name/, 'Ada Lovelace', value, 'Ada Lovelace']] },
-  { id: 'comeet', url: 'https://www.comeet.co/jobs/43.001/7D.07A/apply?token=34110453411D4968234168209C31D49',
-    fields: [['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['Phone', 'text', true], ['Resume', 'file', true],
-      ['Cover Letter', 'file']],
-    fill: [[/^Email$/, 'ada@example.com', value, 'ada@example.com']] },
-];
+import { PLATFORMS } from './platforms';
 
 // Chrome's match-pattern rules, enough for the patterns in matches.ts.
 const covers = (pattern: string, url: URL) => {
@@ -122,7 +31,14 @@ function hydrate(n: ParentNode) {
     hydrate(root);
   }
 }
-const load = (id: string) => { document.body.innerHTML = readFileSync(`${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8'); hydrate(document.body); };
+// CANARY_DIR: pages scripts/canary.ts just captured live, checked in place of the saved fixtures.
+const load = (id: string) => {
+  const dir = process.env.CANARY_DIR;
+  // Browsers match an input's type case-insensitively (live Cornerstone: type="Text"); happy-dom does not.
+  document.body.innerHTML = readFileSync(dir ? `${dir}/real-${id}-apply.html` : `${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8')
+    .replace(/(<input\b[^>]*\stype=")(\w+)"/gi, (_, pre: string, t: string) => `${pre}${t.toLowerCase()}"`);
+  hydrate(document.body);
+};
 const matches = (f: ExtractedField, l: string | RegExp) => (typeof l === 'string' ? f.label === l : l.test(f.label));
 
 describe.each(PLATFORMS)('$id (live capture)', ({ id, url, fields, fill }) => {
@@ -170,6 +86,13 @@ describe('hosted listing', () => {
     expect(await a.fill(f, 'Company Website', 200)).toBe('filled');
     expect(click).toHaveBeenCalledOnce();
   });
+  it('paylocity: a field is read under its group title, a work entry\'s Start Date in its work entry', () => {
+    load('paylocity');
+    const a = pickAdapter(new URL('https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4675098'))!;
+    const fields = a.extract(document);
+    expect(fields.find((x) => /^First Name/.test(x.label))!.section).toBe('Information');
+    expect(fields.find((x) => /^Start Date/.test(x.label))!.section).toBe('Work History 1');
+  });
   it('jazzhr: picks "Attach resume", which shows the file box; never once the applicant chose to paste', async () => {
     const a = pickAdapter(new URL('https://h2oai.applytojob.com/apply/QwA3SV58KB/Software-Engineer'))!;
     load('jazzhr');
@@ -190,6 +113,289 @@ describe('hosted listing', () => {
   it('is not picked on a job list without a form', () => {
     document.body.innerHTML = '<form role="search"><input name="q" placeholder="Search jobs"></form><a href="/jobs/1">Engineer</a>';
     expect(pickAdapter(new URL('https://ensek.teamtailor.com/jobs'))!.isFormPage(document)).toBe(false);
+  });
+  it('picks the untested listings by their URLs, and the content script runs there', () => {
+    const urls: Array<[string, string]> = [
+      ['https://acme.taleo.net/careersection/careersection/candidateacquisition/flow.jsf', 'taleo'],
+      ['https://acme.taleo.net/careersection/application.jss?lang=en&type=1&csNo=2&reqNo=1', 'taleo'],
+      ['https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=1&siteid=5', 'brassring'],
+      ['https://acme.avature.net/careers/ApplicationMethods?jobId=1', 'avature'],
+      ['https://acme.csod.com/ux/ats/careersite/4/requisition/3300/application?c=acme&jobboardid=0', 'cornerstone'],
+      ['https://acme.zohorecruit.com/jobs/Careers/1/Engineer', 'zohorecruit'],
+      ['https://smartapply.indeed.com/beta/indeedapply/form/questions/1', 'indeed'],
+    ];
+    for (const [url, id] of urls) {
+      expect(pickAdapter(new URL(url))?.id).toBe(id);
+      expect(CONTENT_MATCHES.some((p) => covers(p, new URL(url)))).toBe(true);
+    }
+    // Their job lists, job pages and sign-in pages have fields of their own; no banner there.
+    for (const url of ['https://acme.taleo.net/home', 'https://acme.taleo.net/careersection/2/jobsearch.ftl',
+      'https://acme.taleo.net/careersection/iam/accessmanagement/login.jsf', 'https://acme.csod.com/ux/ats/careersite/4/home/requisition/3300']) {
+      expect(pickAdapter(new URL(url)), url).toBeNull();
+    }
+  });
+  it("taleo: its privacy agreement shows the banner, and Auto-fill's one press there is I Accept", () => {
+    document.body.innerHTML = '<h1>Privacy Agreement</h1><p>Please read…</p>'
+      + '<input type="button" id="dialogTemplate-dialogForm-legalDisclaimerPage-legalDisclaimerContinueButton" value="I Accept">'
+      + '<input type="button" id="dialogTemplate-LegalDisclaimerPage-CancelButton" value="I Decline">';
+    const a = pickAdapter(new URL('https://cu.taleo.net/careersection/application.jss?lang=en&type=1&csNo=2&reqNo=1'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect((a.gate!(document) as HTMLInputElement).value).toBe('I Accept');
+    load('taleo');
+    expect(a.gate!(document)).toBeNull();
+  });
+  it('avature: its resume-only first step shows the banner and reads the resume box', () => {
+    load('avature-resume');
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationMethods?jobId=46368'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).map((f) => [f.label, f.kind, f.profileKey])).toEqual([['Resume', 'file', 'resumeFile']]);
+    expect(a.nextButton!(document)?.id).toBe('uploadFileResume'); // in the panel "From Device" opens, hidden until then
+    load('avature');
+    expect(a.isFormPage(document)).toBe(true);
+    // Named by its group, not the page's job title: the mapper reads a work entry's dates only in "Work Experience".
+    const section = (label: string) => a.extract(document).find((f) => f.label === label)?.section;
+    expect([section('Start Date'), section('Graduation Month/Year'), section('Legal First Name')])
+      .toEqual(['Work Experience', 'Education History', 'Personal Information']);
+  });
+  it('jobvite: reads the resume behind "Select" > File, sends it to that menu\'s file input, and waits for it to be listed', async () => {
+    document.body.innerHTML = `<form><label for="fn">First Name</label><input id="fn"><label for="em">Email</label><input id="em" type="email">
+      <h3>Add Resume*</h3><div id="attachResume"><button type="button" aria-required="true">Select</button><ul class="jv-file-list"></ul></div></form>
+      <div class="jv-add-attachment" id="attachmentDropdown"><div class="jv-add-attachment-item">Dropbox</div><div class="jv-add-attachment-item">File<input type="file" id="c" style="position:absolute;width:1px"></div><div class="jv-add-attachment-item">Type or Paste Cover Letter</div></div>
+      <div class="jv-add-attachment" id="attachmentDropdown"><div class="jv-add-attachment-item">Dropbox</div><div class="jv-add-attachment-item">File<input type="file" id="r" style="position:absolute;width:1px"></div><div class="jv-add-attachment-item">Type or Paste Resume</div></div>`;
+    const a = pickAdapter(new URL('https://jobs.jobvite.com/nlight/job/oYw3AfwR/apply'))!;
+    const resume = a.extract(document).find((f) => f.profileKey === 'resumeFile')!;
+    expect([resume.label, resume.required]).toEqual(['Resume', true]);
+    document.getElementById('r')!.addEventListener('change', () => { document.querySelector('.jv-file-list')!.innerHTML = '<li>cv.pdf</li>'; });
+    expect(await a.fillFile(resume, new File(['x'], 'cv.pdf'))).toBe('filled');
+    expect(await a.fillFile(resume, new File(['x'], 'cv.pdf'))).toBe('skipped_nonempty');
+  });
+  it('bamboohr: reads its resume by the text above it and picks State in the list its button opens (live 2026-12-04)', async () => {
+    document.body.innerHTML = `<form><div><label for="fn">First Name</label><input id="fn"></div><div><label for="em">Email</label><input id="em" type="email"></div>
+      <div data-fabric-component="SelectField InputWrapper"><div><label for="fab-select80">State<span aria-hidden="true"> *</span></label></div><div><div data-fabric-component="Select"><div><div>
+        <button data-menu-id="fab-menu59" aria-expanded="false" aria-haspopup="listbox" aria-label="State Select" type="button"><div></div><div>Select</div></button></div></div>
+        <select aria-hidden="true" id="fab-select80" readonly="" required="" tabindex="-1"></select></div></div></div>
+      <div data-fabric-component="Flex"><p>Resume*</p><div data-fabric-component="FileUpload"><div><button type="button"><span>Choose File*</span></button><p>No file selected</p></div>
+        <input aria-label="file-input" required="" tabindex="-1" type="file"></div></div></form>`;
+    const btn = document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
+    btn.addEventListener('keydown', (e) => { // it opens on ArrowDown only
+      if (e.key !== 'ArrowDown' || document.getElementById('fab-menu59')) return;
+      const m = Object.assign(document.createElement('div'), { id: 'fab-menu59' });
+      m.setAttribute('role', 'listbox');
+      for (const n of ['New Jersey', 'New York']) {
+        const o = Object.assign(document.createElement('div'), { textContent: n, onclick: () => { btn.lastElementChild!.textContent = n; m.remove(); } });
+        o.setAttribute('role', 'option');
+        m.append(o);
+      }
+      document.body.append(m);
+    });
+    const a = pickAdapter(new URL('https://semble.bamboohr.com/careers/216'))!;
+    const fields = a.extract(document);
+    expect(fields.map((f) => [f.label, f.kind, f.required])).toEqual([['First Name', 'text', false], ['Email', 'text', false], ['State', 'select', true], ['Resume', 'file', true]]);
+    expect(await a.fill(fields[2]!, 'NY', 300, [])).toBe('filled');
+    expect(btn.textContent).toBe('New York');
+  });
+  it('jobscore: its "Add Resume or CV" link, which opens an import page, is the resume field, left to the applicant', async () => {
+    document.body.innerHTML = `<form><label for="fn">First Name</label><input id="fn"><label for="em">Email</label><input id="em" type="email">
+      <div><a id="resume" class="js-btn" href="/apply_flow/resume_import/new">Add Resume or CV</a></div></form>`;
+    const a = pickAdapter(new URL('https://careers.jobscore.com/apply_flow/standard_applications/apply?job_id=1'))!;
+    const resume = a.extract(document).find((f) => f.profileKey === 'resumeFile')!;
+    expect(resume.required).toBe(true);
+    expect(await a.fillFile(resume, new File(['x'], 'cv.pdf'))).toBe('no_match');
+  });
+  it('paylocity: the resume goes in the form\'s own box, even under "Apply with resume", and the site does not refill the form from it', async () => {
+    document.body.innerHTML = `<form><label for="fn">First Name</label><input id="fn"><label for="em">Email</label><input id="em" type="email">
+      <div class="rounded-box"><div><div><input id="btn-resume" type="file" style="display: none"><button type="button">Select Resume to Upload</button></div></div>
+      <div><input id="useAttachedResumeToFillOutApplication" type="checkbox" checked><label for="useAttachedResumeToFillOutApplication">Fill out application with my resume</label></div></div></form>
+      <div aria-hidden="true" class="modal" id="forceUploadResumeModal" role="dialog"><div class="modal-footer"><div><input id="btn-forceResume" type="file" style="display: none"><button type="button">Upload Resume</button></div></div></div>`;
+    const a = pickAdapter(new URL('https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4642525'))!;
+    const fields = a.extract(document);
+    expect(fields.map((f) => [f.label, f.kind])).toEqual([['Resume', 'file'], ['First Name', 'text'], ['Email', 'text']]);
+    expect(fields[0]!.container.closest('.modal')).not.toBeNull(); // the panel on screen is where it is seen
+    const sent: string[] = [];
+    document.getElementById('btn-resume')!.addEventListener('change', () => sent.push('btn-resume'));
+    expect(await a.fillFile(fields[0]!, new File(['x'], 'cv.pdf'))).toBe('filled');
+    expect(sent).toEqual(['btn-resume']);
+    expect((document.getElementById('useAttachedResumeToFillOutApplication') as HTMLInputElement).checked).toBe(false);
+  });
+  it('rippling: its resume is named by the label past the upload status, not its help text (live 2026-12-05)', () => {
+    document.body.innerHTML = `<form><div data-testid="field"><div><label for="fn">First name</label><input id="fn" type="text"></div></div>
+      <div data-testid="field"><div><label for="em">Email</label><input id="em" type="email"></div></div>
+      <div data-testid="field"><div><span id="field-4-label">Résumé</span><span>*</span></div><div><div id="file-input-6">Total 0 file selected</div>
+        <label data-testid="resume" aria-labelledby="file-input-6 field-4-label" aria-describedby="field-4-helptext"><input accept=".pdf" type="File"><button type="button"><span>Drop or select (.doc / .docx / .pdf)</span></button></label>
+        <span id="field-4-helptext">The résumé will be parsed to fill in the application details</span></div></div></form>`;
+    const a = pickAdapter(new URL('https://ats.rippling.com/skillable-careers/jobs/84e7de11-6932-40d7-b900-b0f03415d339/apply'))!;
+    expect(a.extract(document).find((f) => f.kind === 'file')?.label).toBe('Résumé');
+  });
+  it('avature: its Questions step, with no name or email, still shows the banner', () => {
+    document.body.innerHTML = '<form class="form form--step2 tpt_wizard"><label for="q">Tell us how you first discovered this job</label>'
+      + '<select id="q"><option></option><option>LinkedIn</option></select></form>';
+    expect(pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationForm?jobId=46368'))!.isFormPage(document)).toBe(true);
+    document.body.innerHTML = '<form class="form"><label for="q">Keyword</label><select id="q"><option>All</option></select></form>';
+    expect(pickAdapter(new URL('https://bloomberg.avature.net/careers/SearchJobs'))!.isFormPage(document)).toBe(false);
+  });
+  it('avature: a question about "the above requirement" is read with it', () => {
+    document.body.innerHTML = '<form class="form tpt_wizard"><div class="fieldSpec JobVariableField">This role requires a: Bachelor\'s Degree or Equivalent Experience<input type="hidden"></div>'
+      + '<div class="fieldSpec RadioButtonListFormField"><fieldset><legend>Do you meet the above experience requirement for this role?</legend>'
+      + '<label><input type="radio" name="e" value="1">Yes</label><label><input type="radio" name="e" value="0">No</label></fieldset></div>'
+      + '<div class="fieldSpec"><label for="n">First name</label><input id="n"></div></form>';
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/ApplicationForm?jobId=46368'))!;
+    expect(a.extract(document).map((f) => f.label)).toEqual([
+      "This role requires a: Bachelor's Degree or Equivalent Experience Do you meet the above experience requirement for this role?", 'First name']);
+  });
+  it('avature: an existing account on the email: its Login link is the gate, the login page signs in (live Bloomberg)', async () => {
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=45248'))!;
+    document.body.innerHTML = '<div class="error" style="display:none">There\'s an existing record with that email.</div>'
+      + '<a href="/careers/Login?jobId=45248">Login</a><form class="tpt_wizard"><label for="n">First name</label><input id="n"></form>';
+    expect(a.gate!(document)).toBeNull(); // a hidden message template is no refusal
+    document.querySelector<HTMLElement>('.error')!.style.display = '';
+    expect(a.gate!(document)?.getAttribute('href')).toBe('/careers/Login?jobId=45248');
+    // The Register form's own password and confirmation boxes are not a login page.
+    expect(a.accountPage!(document)).toBeNull();
+    history.pushState({}, '', '/careers/Login?jobId=45248');
+    onTestFinished(() => history.pushState({}, '', '/'));
+    document.body.innerHTML = '<form id="f"><label for="u">Email</label><input id="u" name="username" type="text">'
+      + '<label for="p">Password</label><input id="p" type="password"><button type="submit">Login</button></form>';
+    expect(a.accountPage!(document)).toBe('signin');
+    const onAttempt = vi.fn();
+    document.getElementById('f')!.addEventListener('submit', (e) => { e.preventDefault(); document.body.innerHTML = '<p>Welcome</p>'; });
+    expect(await a.account!(document, 'ada@example.com', 'pw', onAttempt)).toBeNull();
+    expect(onAttempt).toHaveBeenCalledTimes(1);
+  });
+  it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
+    load('avature');
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=46368'))!;
+    const phone = a.extract(document).find((f) => f.label === 'Primary Phone Number')!;
+    expect(await a.fill(phone, '(555) 010-0199')).toBe('filled');
+    expect(phone.container.querySelector('input')!.value).toBe('5550100199');
+    phone.container.querySelector('input')!.value = '(555) 010-0199'; // as its own resume reading fills it
+    await a.fill(phone, '(555) 010-0199');
+    expect(phone.container.querySelector('input')!.value).toBe('5550100199');
+  });
+  it("indeed: the overview before the first section shows the banner, and Auto-fill's press goes on", () => {
+    document.body.innerHTML = '<main><h1>Complete your application</h1><ul><li>Contact information</li><li>Resume</li></ul>'
+      + '<button type="button">Continue to contact information</button></main>';
+    const a = pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/preflight-check'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.gate!(document)?.textContent).toBe('Continue to contact information');
+    for (const [label, pressed] of [['Review details', true], ['Continue', true], ['Submit your application', false]] as const) {
+      document.body.innerHTML = `<main><h1>Step</h1><button type="button">Go back</button><button type="button">${label}</button></main>`;
+      expect(a.gate!(document)?.textContent ?? null).toBe(pressed ? label : null);
+    }
+    load('indeed');
+    expect(a.gate!(document)).toBeNull();
+  });
+  it('indeed: its resume step reads the hidden upload box behind "Upload a resume" as the resume', () => {
+    (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL('https://smartapply.indeed.com/beta/indeedapply/form/resume-selection-module/resume-selection');
+    load('indeed-resume');
+    const a = pickAdapter(new URL(location.href))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).find((f) => f.kind === 'file')).toMatchObject({ label: 'Resume', profileKey: 'resumeFile' });
+  });
+  it("taleo: Required Documents ticks a resume the account holds, else attaches it (live 2026-11-30)", async () => {
+    const a = pickAdapter(new URL('https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf'))!;
+    const page = (rows: string) => {
+      document.body.innerHTML = `<form><label for="up">Select the file to attach</label><input type="file" id="up">
+        <input type="button" id="x-AttachedFilesBlock-attachFileCommand" value="Attach">${rows}</form>`;
+    };
+    page(`<table><tr><td><input type="checkbox" id="b:0:selectionid" title="Select the file: Ada.docx"></td>
+      <td><input type="checkbox" id="b:0:resumeselectionid" title="Document is a resume"></td><td>Ada.docx</td></tr></table>`);
+    await a.prepare!(document);
+    expect([...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((b) => b.checked)).toEqual([true, true]);
+    const f = { id: 'wf-0', label: 'Select the file to attach', kind: 'file', required: false, groupIndex: 0, container: document.querySelector('form')! } as never;
+    expect(await a.fillFile(f, new File(['x'], 'Ada.docx'))).toBe('skipped_nonempty');
+    page('');
+    const attach = vi.fn();
+    document.getElementById('x-AttachedFilesBlock-attachFileCommand')!.addEventListener('click', attach);
+    expect(await a.fillFile({ ...(f as object), container: document.querySelector('form')! } as never, new File(['x'], 'Ada.docx'))).toBe('filled');
+    expect(attach).toHaveBeenCalledOnce();
+    expect(a.resumeReloadsPage).toBe(true); // Attach reloads the page; the rows are ticked after it
+  });
+  it('cornerstone: a later step without name or email still shows the banner', () => {
+    load('cornerstone-questions');
+    const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;
+    expect(a.isFormPage(document)).toBe(true);
+    expect(a.extract(document).find((f) => /legally authorized to work/.test(f.label))?.kind).toBe('select');
+    // Its resume box is aria-hidden itself, behind the "Upload Resume/CV" label.
+    expect(a.extract(document).filter((f) => f.kind === 'file').map((f) => f.label)[0]).toMatch(/resume/i);
+  });
+  it("brassring: the resume goes in through its pop-up's file box", async () => {
+    load('brassring');
+    const a = pickAdapter(new URL('https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539&siteid=5313'))!;
+    const f = a.extract(document).find((x) => x.profileKey === 'resumeFile')!;
+    expect(f.container.id).toBe('resumewidget');
+    // "Add résumé/CV" opens the frame; its file box takes the file, and the form then shows the file's name.
+    let sent: File | undefined;
+    // happy-dom 21 loads no frame page, about:blank included, unless asked; only this test needs one.
+    const settings = (window as unknown as { happyDOM: { settings: { enableIframePageLoading: boolean } } }).happyDOM.settings;
+    settings.enableIframePageLoading = true;
+    onTestFinished(() => { settings.enableIframePageLoading = false; });
+    document.getElementById('AddResumeLink')!.addEventListener('click', () => {
+      const frame = Object.assign(document.createElement('iframe'), { id: 'profileBuilder' });
+      document.body.append(frame);
+      const input = frame.contentDocument!.createElement('input');
+      input.type = 'file';
+      input.addEventListener('change', () => {
+        sent = input.files?.[0];
+        document.getElementById('resumewidget')!.insertAdjacentHTML('beforeend', '<div class="fileHolder">resume.pdf</div>');
+      });
+      frame.contentDocument!.body.append(input);
+    });
+    expect(await a.fillFile(f, new File(['x'], 'resume.pdf'))).toBe('filled');
+    expect(sent?.name).toBe('resume.pdf');
+    // Attached: the step no longer asks for it.
+    document.getElementById('AddResumeLink')!.remove();
+    expect(a.extract(document).some((x) => x.profileKey === 'resumeFile')).toBe(false);
+  });
+  it('brassring: a work or school row per profile entry, none where its account holds some; later steps are the form', async () => {
+    load('brassring');
+    const a = pickAdapter(new URL('https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539&siteid=5313'))!;
+    const rows = (sec: string) => document.querySelectorAll(`${sec} .widgetinner`).length;
+    // Each press of Add opens one empty row (live 2026-12-01).
+    for (const [add, sec] of [['addExp', '.experiencesection'], ['addEdu', '.educationsection']] as const) {
+      document.getElementById(add)!.addEventListener('click', () =>
+        document.querySelector(sec)!.insertAdjacentHTML('beforeend', '<div class="widgetinner"><input type="text"></div>'));
+    }
+    const p = { ...emptyProfile(), work: [{}, {}], education: [{}] } as unknown as Profile;
+    await a.ensureGroups(document, p);
+    expect([rows('.experiencesection'), rows('.educationsection')]).toEqual([2, 1]);
+    // A saved entry shows as a read-only card: that section is left as it is.
+    load('brassring');
+    document.querySelector('.educationsection')!.insertAdjacentHTML('beforeend', '<div class="widgetinner readOnly">Saved school</div>');
+    document.getElementById('addEdu')!.addEventListener('click', () => { throw new Error('pressed Add'); });
+    await a.ensureGroups(document, { ...p, work: [] });
+    expect(rows('.educationsection')).toBe(1);
+    // Additional Questions asks no name or email; it is a step of the apply form all the same. The job list is not.
+    document.body.innerHTML = '<form id="applyForm"><h1 id="ApplyPageHead">Additional Questions</h1>'
+      + '<label for="q">Are you a U.S. Citizen?</label><select id="q"><option>Choose...</option><option>Yes</option></select></form>';
+    expect(a.isFormPage(document)).toBe(true);
+    document.querySelector('#ApplyPageHead')!.remove();
+    expect(a.isFormPage(document)).toBe(false);
+  });
+  it('cornerstone: the resume upload ends once its own parse is done (the parse writes over the form)', async () => {
+    load('cornerstone-questions');
+    const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;
+    const f = a.extract(document).find((x) => x.kind === 'file')!;
+    const input = f.container.querySelector('input[type="file"]')!;
+    let done = false;
+    const run = a.fillFile(f, new File(['x'], 'resume.pdf', { type: 'application/pdf' })).then((r) => { done = true; return r; });
+    // The site swaps the box for the file's name and shows its spinner while it reads the resume.
+    const spinner = Object.assign(document.createElement('div'), { className: 'p-preloader' });
+    document.body.append(spinner);
+    input.parentElement!.replaceChildren('resume.pdf');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(done).toBe(false);
+    spinner.remove();
+    expect(await run).toBe('filled');
+  });
+  it('a sign-in form is not the application, a long one with a password box is (Avature)', () => {
+    document.body.innerHTML = '<form><label for="u">Email</label><input id="u" type="email"><label for="p">Password</label><input id="p" type="password"></form>';
+    expect(notApplication(document.forms[0]!)).toBe(true);
+    load('avature');
+    expect(notApplication(document.querySelector<HTMLFormElement>('form.tpt_wizard')!)).toBe(false);
+  });
+  it('Indeed: a questions step with no name or email is still the form', () => {
+    document.body.innerHTML = '<main><form><label for="q1">Years of Python experience</label><input id="q1" type="text"></form></main>';
+    expect(pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/questions/1'))!.isFormPage(document)).toBe(true);
   });
   it('BambooHR only on its careers pages, not the app', () => {
     expect(pickAdapter(new URL('https://acme.bamboohr.com/home'))).toBeNull();

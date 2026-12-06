@@ -5,6 +5,7 @@ import { discoverFields, headingBefore } from '../generic/extract';
 import { fillGeneric, fillFileGeneric } from '../generic/fill';
 import { adaptForLabel } from '../fill/dateParts';
 import { matchOption } from '../fill/matchOption';
+import { employerHint } from '../tracker/company';
 import { waitFor } from '../fill/dom';
 import { shown } from '../autofill/advance';
 
@@ -84,7 +85,7 @@ export async function fillSelect(t: HTMLElement, text: string, timeoutMs = 3000)
   toggle(t);
   if (!(await waitFor(() => (rows().length ? true : null), timeoutMs))) return 'error';
   const list = rows();
-  const i = matchOption(text, list.map(rowText));
+  const i = matchOption(text, list.map(rowText), { employer: employerHint(t.ownerDocument.URL) });
   if (i === -1) { toggle(t); return 'no_match'; } // and close it again
   const pick = rowText(list[i]!);
   list[i]!.click();

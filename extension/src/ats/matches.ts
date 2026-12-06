@@ -5,7 +5,9 @@ export const MATCHES = {
   greenhouse: ['https://*.greenhouse.io/*'],
   icims: ['https://*.icims.com/*'],
   oracle: ['https://*.oraclecloud.com/hcmUI/CandidateExperience/*'],
-  successfactors: ['https://*.successfactors.com/career*', 'https://*.successfactors.eu/career*', 'https://*.sapsf.com/career*', 'https://*.sapsf.eu/career*'],
+  // /career (the older UI) and /portalcareer (the newer wizard, live Teck 2026-12-02).
+  successfactors: ['https://*.successfactors.com/career*', 'https://*.successfactors.eu/career*', 'https://*.sapsf.com/career*', 'https://*.sapsf.eu/career*',
+    'https://*.successfactors.com/portalcareer*', 'https://*.successfactors.eu/portalcareer*', 'https://*.sapsf.com/portalcareer*', 'https://*.sapsf.eu/portalcareer*'],
   ashby: ['https://jobs.ashbyhq.com/*'],
   adp: ['https://recruiting.adp.com/*', 'https://recruiting2.adp.com/*'],
   adpTax: ['https://tcs.adp.com/*'],
@@ -39,6 +41,13 @@ export const MATCHES = {
   homerun: ['https://*.homerun.co/*'],
   manatal: ['https://*.careers-page.com/*', 'https://www.careers-page.com/*'],
   comeet: ['https://www.comeet.co/jobs/*'],
+  // Untested listings (src/hosted).
+  taleo: ['https://*.taleo.net/careersection/*'],
+  brassring: ['https://*.brassring.com/*'],
+  avature: ['https://*.avature.net/*'],
+  cornerstone: ['https://*.csod.com/ux/ats/*'],
+  zohorecruit: ['https://*.zohorecruit.com/*', 'https://*.zohorecruit.eu/*', 'https://*.zohorecruit.in/*'],
+  indeed: ['https://smartapply.indeed.com/*'],
 } as const;
 
 export const CONTENT_MATCHES: string[] = Object.values(MATCHES).flat();

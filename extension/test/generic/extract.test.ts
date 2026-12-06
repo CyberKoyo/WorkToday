@@ -46,6 +46,13 @@ describe('extractGeneric', () => {
       <div style="overflow:hidden;height:40px"><label for=v2>Email*</label><input id=v2></div></form>`;
     expect(discoverFields(document.getElementById('apply')!).map((d) => d.label)).toEqual(['First Name', 'Email']);
   });
+  it('leaves out near-transparent fields, and a box cut away beside its own visible label (audit run-2 #1)', () => {
+    document.body.innerHTML = `<form id=apply><div><label for=v1>First name</label><input id=v1></div>
+      <div style="opacity:0.01"><label for=h1>Phone</label><input id=h1></div>
+      <div><label for=v2>Email</label><input id=v2><label for=h2>Street Address</label><input id=h2 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
+        <label for=h3>City</label><input id=h3 style="transform:scale(0)"></div></form>`;
+    expect(discoverFields(document.getElementById('apply')!).map((d) => d.label)).toEqual(['First name', 'Email']);
+  });
   it('finds labelled controls, kinds, sections, groups', () => {
     document.body.innerHTML = FORM;
     const f = extractGeneric(document.getElementById('f')!);
@@ -76,6 +83,14 @@ describe('extractGeneric', () => {
     expect(f[2]!.container.tagName).toBe('TR');
     expect(f[0]!.container.querySelectorAll('input').length).toBe(1);
     expect(f[0]!.container.dataset.wfId).toBe('wf-0');
+  });
+  it('a widget\'s required="false" is not required; a native box\'s is, as the browser reads it', () => {
+    // Live Avature: select2 copies the hidden select's flags onto its combobox as text.
+    document.body.innerHTML = `<form id="f"><div><label id="l1" for="s1">Language</label>
+      <select id="s1" class="select2-hidden-accessible" aria-hidden="true"><option></option></select>
+      <span role="combobox" aria-labelledby="l1" required="false" aria-required="false" tabindex="0">Select an option</span></div>
+      <div><label for="t1">Notes</label><input id="t1" type="text" required="false"></div></form>`;
+    expect(discoverFields(document.getElementById('f')!).map((d) => [d.label, d.required])).toEqual([['Language', false], ['Notes', true]]);
   });
   it('numbered sections set groupIndex; custom sectionOf wins', () => {
     document.body.innerHTML = '<form id="f"><div class="g"><label for="a">School</label><input id="a"></div><div class="g"><label for="b">School</label><input id="b"></div></form>';

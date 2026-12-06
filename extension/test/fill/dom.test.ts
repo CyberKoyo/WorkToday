@@ -22,7 +22,7 @@ describe('safeClick', () => {
 describe('placeholderOption', () => {
   it('a blank or "-- No answer --" / "Please select" entry; never a real answer', () => {
     const opt = (text: string, value = text) => Object.assign(document.createElement('option'), { text, value });
-    expect(['-- No answer --', 'Please select', 'Select...', 'Select One', 'Choose an option'].map((t) => placeholderOption(opt(t, 'x')))).toEqual([true, true, true, true, true]);
+    expect(['-- No answer --', 'Please select', 'Select...', 'Select One', 'Choose an option', 'Not Specified'].map((t) => placeholderOption(opt(t, 'x')))).toEqual([true, true, true, true, true, true]);
     expect(placeholderOption(opt('Anything', ''))).toBe(true);
     expect(['Choose not to disclose', 'No', 'Decline to answer', 'Selected by recruiter'].map((t) => placeholderOption(opt(t)))).toEqual([false, false, false, false]);
   });

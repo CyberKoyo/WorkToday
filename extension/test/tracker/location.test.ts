@@ -74,6 +74,11 @@ describe('jobLocation', () => {
       { items: [{ PrimaryLocation: 'Lake Zurich, IL, United States', secondaryLocations: [{ Name: 'Winnetka, IL, United States' }], WorkplaceType: '' }] } });
     expect(await jobLocation(blank, 'https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210699819/apply/section/1', f))
       .toBe('Lake Zurich, IL, United States; Winnetka, IL, United States');
+    // The employer's own domain serves the same API (careers.inl.gov, live).
+    const inl = routes({ 'https://careers.inl.gov/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%222412%22,siteNumber=intern':
+      { items: [{ PrimaryLocation: 'Idaho Falls, ID, United States', WorkplaceType: 'On-site' }] } });
+    expect(await jobLocation(blank, 'https://careers.inl.gov/hcmUI/CandidateExperience/en/sites/intern/job/2412/apply/email', inl))
+      .toBe('Idaho Falls, ID, United States; On-site');
   });
 
   it("Dayforce: the site's job board id, then the posting", async () => {
@@ -110,7 +115,17 @@ describe('jobLocation', () => {
     expect(await jobLocation(here, 'https://cmegroup.wd1.myworkdayjobs.com/en-US/cme_careers/job/Chicago/Intern_1/apply', down)).toBe('Chicago');
     expect(await jobLocation(blank, 'https://jobs.lever.co/palantir/6ed76ce8/apply', down)).toBe('');
     expect(await jobLocation(blank, 'https://jobs.dayforcehcm.com/en-US/lwcc/CANDIDATEPORTAL/jobs/595', routes({}))).toBe('');
+    // Cornerstone's job page is never fetched: it ends a guest application's session.
+    const csod = vi.fn(routes({})) as unknown as typeof fetch;
+    expect(await jobLocation(blank, 'https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm', csod)).toBe('');
+    expect(csod).not.toHaveBeenCalled();
     expect(await jobLocation(blank, 'not a url', down)).toBe('');
     expect(await jobLocation(blank, 'https://acme.com/careers', routes({}))).toBe(''); // no API, no posting address to try
+  });
+  it("Avature: the job page's Location field, from any step's ?jobId=", async () => {
+    const detail = '<div class="article__content__view__field"><div class="article__content__view__field__value">Account Manager</div></div>'
+      + '<div class="article__content__view__field"><div class="article__content__view__field__label"> Location </div><div class="article__content__view__field__value"> Hong Kong </div></div>';
+    const f = routes({ 'https://acme.avature.net/careers/JobDetail?jobId=46368': detail });
+    expect(await jobLocation(blank, 'https://acme.avature.net/careers/ApplicationForm?jobId=46368&continue=continue', f)).toBe('Hong Kong');
   });
 });

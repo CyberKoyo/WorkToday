@@ -1,6 +1,6 @@
 # Job Application Filler — Privacy Policy
 
-Last updated: 2026-11-21
+Last updated: 2026-11-29
 
 Job Application Filler is a browser extension that fills job application forms from a profile you build and review
 yourself. This policy says what data the extension handles, where it goes, and why.
@@ -12,14 +12,15 @@ Everything you give the extension is kept in the browser's extension storage on 
 - your profile (name, contact details, address, education, work history, skills, and the answers you choose to enter for
   work authorization, sponsorship, salary, demographic/EEO questions and date of birth);
 - the resume files you add;
-- your Google Gemini API key;
+- your Google Gemini or Anthropic Claude API key;
 - answers you type into highlighted fields, saved so the same question can be answered again;
 - the log of applications you filled (job title, company, date, link, and the status you set);
 - if you save them, a job-site account password and the job loop's sign-in email and password (stored unencrypted unless you
   set a passphrase under Settings, which encrypts them and your Gemini API key);
 - a cache of which form labels map to which profile fields.
 
-None of this is sent to the developer. **Delete all my data** on the setup page, or uninstalling the extension, deletes it.
+None of this is sent to the developer. **Export backup** under Settings saves a copy to a file on your computer, encrypted with a
+passphrase you choose; it goes nowhere else. **Delete all my data** on the setup page, or uninstalling the extension, deletes it.
 
 ## What leaves your browser, and to whom
 
@@ -27,14 +28,20 @@ None of this is sent to the developer. **Delete all my data** on the setup page,
 When a form asks a question no profile field covers, the question, its answer options and your profile are sent, except
 the answers you enter by hand for work authorization, sponsorship, salary, demographic/EEO questions and date of birth,
 which are never sent. To draft an answer to an open question ("Why do you want to work here?"), your profile, your
-stored resume files, the page title and up to 8,000 characters of the job page's text are sent. When a job page says
+stored resume files, the page title and up to 8,000 characters of the job posting (from the job sites' public APIs
+below, else the posting's data on the page, else the job page's text) are sent; the same job text goes along with a
+question asking whether you are based near the job's location. When a job page says
 nowhere in its data where the job is, up to 8,000 characters of its text (nothing from your profile) are sent to ask
 for the location, which the application log marks "(guessed)". These requests go
-directly from your browser to Google under your key and are governed by Google's Gemini API terms. On Google's free tier,
+directly from your browser to Google under your key and are governed by Google's Gemini API terms. If you enter a
+Claude API key instead, the same requests go directly from your browser to Anthropic's API under that key, governed by
+Anthropic's commercial terms, and none go to Google. On Google's free tier,
 Google may use submitted content to improve its products.
 
 **The mapping server (operated by the developer on Cloudflare Workers).** To decide which profile field each form box
-wants, the extension sends the form's field labels, field types, section headings and answer option texts. It never
+wants, the extension sends the form's field labels, field types, section headings and answer option texts. When a
+list words a fixed answer its own way ("I am not a protected veteran"), it sends that question, its options and the
+extension's built-in list of possible answers (such as yes, no, veteran, decline), and picks yours itself. It never
 sends your profile values, your resume or anything you typed. Cloudflare processes your IP address to apply a rate
 limit. The server keeps no record of requests; if the AI model fails, an error message without the request content is
 written to the server's error log.
@@ -44,7 +51,8 @@ description. The request contains only the employer's board name and the job id 
 
 **Job locations, from the job sites' public APIs.** When it logs an application, the extension asks where the job is:
 the application site's own public job API (Workday, Oracle, Dayforce, ADP), Greenhouse's or SmartRecruiters' public
-API, or the job's posting page. Each request contains only the employer and job id from the page address.
+API, or the job's posting page (on Avature, the job's page on the same site). Each request contains only the employer and
+job id from the page address.
 
 **The job sites you apply to.** When you press Auto-fill (and on the steps it moves to, or while the job loop runs), your profile
 values, the answers above and your selected resume file are entered into the application form on that site. A saved

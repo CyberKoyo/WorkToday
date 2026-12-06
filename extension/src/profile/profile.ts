@@ -114,10 +114,15 @@ export function resolveProfileValue(p: Profile, key: ProfileKey, groupIndex: num
 // Standard yes/no questions, known by their wording; the mapper tends to miss or misplace them (live UL Solutions, PwC).
 const STANDARD: Array<[ScalarKey, RegExp]> = [
   ['over18', /\b(18|eighteen)\b.*\b(years?|age|older)\b|\bat least (18|eighteen)\b/i],
-  ['backgroundCheckConsent', /\bbackground (check|screen(ing)?|investigation)\b/i],
+  // Live Taleo: "willing and able to successfully pass a national criminal background and sex offender registry check?"
+  ['backgroundCheckConsent', /\bbackground (check|screen(ing)?|investigation)\b|\b(pass|undergo|submit to|consent to)\b.*\bbackground\b/i],
+  // Live Workday NVIDIA: "Will you require employer support to obtain or maintain authorization to work …? e.g. (work permit)".
+  ['requiresSponsorship', /\b(require|need)\b.*\b(sponsor\w*|support)\b.*\b(authori[sz]ation|work permit|visa|immigration)\b/i],
   ['relatedToEmployee', /\brelated to\b.*\b(employees?|works?|working|employed)\b|\b(family|relatives?)\b.*\b(work(s|ing)?|employed)\b/i],
   // Defense contractors ask both (live RTX); one answer covers "CURRENT ..." and "FORMER ... employee?".
   ['usCitizen', /\bcitizen of the (u\.?\s?s\.?a?|united states)\b|\b(u\.?\s?s\.?|united states|american) citizen\b/i],
+  // The mapper leaves out "Tell us how you first discovered this job" (live Avature).
+  ['referralSource', /\bhow (did )?you (first )?discover(ed)?\b/i],
   ['disabilityStatus', /^disability status$/i], // the name the generic reader gives the federal form's unlabelled choices
   ['governmentEmployee', /\b(federal|government)\b.*\b(civilian|military)\b.*\bemployee\b/i],
   // "by / at / here": "Have you ever worked with Python?" is not about this company.
@@ -131,7 +136,7 @@ export const standardKey = (label: string): ScalarKey | null => STANDARD.find(([
 // government ... employee?" to one of these and answer it Yes (live RTX).
 const YES_NO_TOPIC: Partial<Record<ScalarKey, RegExp>> = {
   workAuthorized: /authori[sz]|eligib|legally|permit|right to work/i,
-  requiresSponsorship: /sponsor|visa|h-?1b|immigration/i,
+  requiresSponsorship: /sponsor|visa|h-?1b|immigration|work permit|employer support/i,
   over18: /\b(18|eighteen)\b|\bage\b|\bminor\b/i,
   under40: /\b(40|forty)\b|\bage\b/i,
   willingToRelocate: /relocat|\bmove\b/i,
@@ -140,10 +145,16 @@ const YES_NO_TOPIC: Partial<Record<ScalarKey, RegExp>> = {
   backgroundCheckConsent: /background|screen|check/i,
   usCitizen: /citizen/i,
   governmentEmployee: /\b(federal|government|military)\b/i,
+  // Not yes/no, but a cached mapping can be as wrong (live Greenhouse: "Do you identify as part of the LGBTQ+ community?").
+  gender: /\b(gender|sex|male|female)\b/i,
 };
 /** The mapper's key, unless it is a yes/no key the question is not about. */
 export const plausibleKey = (key: ProfileKey | null, label: string): ProfileKey | null =>
-  key && YES_NO_TOPIC[key as ScalarKey] && !YES_NO_TOPIC[key as ScalarKey]!.test(label) ? null : key;
+  (key && YES_NO_TOPIC[key as ScalarKey] && !YES_NO_TOPIC[key as ScalarKey]!.test(label))
+  // A school's date box is never its field of study (live Greenhouse: a cached "End date month" mapping).
+  || (key === 'edu.fieldOfStudy' && /\b(date|month|year)\b/i.test(label))
+  // The highest level achieved is a degree held: the degree in progress is not (live BrassRing: "Bachelor's" for a BS due 2028).
+  || (key === 'edu.degree' && /\bhighest\b/i.test(label) && /\b(achieved|completed|attained|obtained|earned|held)\b/i.test(label)) ? null : key;
 
 // A yes/no "are you Hispanic or Latino?" question (not a race/ethnicity list that includes it), answered from the ethnicity.
 export const asksHispanicYesNo = (label: string) => /hispanic|latin[oa]/i.test(label) && !/\b(race|ethnic\w*)\b/i.test(label);

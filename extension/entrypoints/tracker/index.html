@@ -23,8 +23,9 @@
         <div class="row"><label for="date">Date applied</label><input id="date" type="date" required /></div>
         <div class="row"><label for="salary">Salary</label><input id="salary" type="text" /></div>
         <div class="row"><label for="location">Location</label><input id="location" type="text" /></div>
-        <div class="row"><label for="status">Status</label><input id="status" type="text" list="statuses" /></div>
-        <datalist id="statuses"><option>Applied</option><option>Assessment</option><option>Interview Scheduled</option><option>Interview Completed</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></datalist>
+        <div class="row"><label for="status">Status</label><select id="status"></select></div>
+        <div class="row"><label for="followUp">Follow up on</label><input id="followUp" type="date" /></div>
+        <p class="note">Open applications (Applied, Screen, Interview) come up under Follow up in the toolbar popup on this day; the toolbar icon counts them. Leave it empty for no reminder.</p>
         <p class="inline"><button id="submit" class="primary" type="submit">Add</button> <button id="cancel" type="button" hidden>Cancel</button></p>
       </form>
     </div>
@@ -37,10 +38,13 @@
       <header>
         <h2>Applications</h2>
         <label class="search"><span class="muted">Search</span> <input id="search" type="search" placeholder="Title, company, status…" /></label>
+        <label class="search"><span class="muted">Status</span> <select id="onlyStatus"></select></label>
+        <label class="search"><span class="muted">Hide</span> <select id="hideStatus"></select></label>
+        <button id="deleteSelected" type="button" disabled>Delete selected</button>
       </header>
       <p class="muted" id="count"></p>
       <div class="scroll"><table class="log">
-        <thead><tr><th scope="col">Title</th><th scope="col">Company</th><th scope="col">Date</th><th scope="col">Salary</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col"><span class="muted">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col"><input id="selectAll" type="checkbox" aria-label="Select all shown" /></th><th scope="col">Title</th><th scope="col">Company</th><th scope="col">Date</th><th scope="col">Salary</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Follow up</th><th scope="col"><span class="muted">Actions</span></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
       <p class="muted" id="empty">No applications logged yet.</p>

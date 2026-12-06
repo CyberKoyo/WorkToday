@@ -11,7 +11,9 @@ const STEP_MAX_MS = 120_000; // a frame that navigates mid-fill may never answer
 // Runs inside each frame of the job tab, in the extension's isolated world, where mount.ts left `__wfMounted`.
 // Self-contained: executeScript sends its source, not its imports.
 function step(clickApply: boolean, since: number): Promise<Step> | 'inject' | null {
-  const m = (globalThis as { __wfMounted?: { loopStep(clickApply: boolean, since: number): Promise<Step> } }).__wfMounted;
+  // Own property only: in Chrome a page element id="__wfMounted" shows up on this global too.
+  const g = globalThis as { __wfMounted?: { loopStep(clickApply: boolean, since: number): Promise<Step> } };
+  const m = Object.hasOwn(g, '__wfMounted') && typeof g.__wfMounted?.loopStep === 'function' ? g.__wfMounted : undefined;
   return m ? m.loopStep(clickApply, since) : window === window.top ? 'inject' : null;
 }
 

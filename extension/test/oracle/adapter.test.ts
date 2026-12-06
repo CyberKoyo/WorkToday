@@ -72,10 +72,11 @@ const EXPECTED_ORACLE_APPLY: Array<[string, string, boolean]> = [
 beforeEach(() => load(`${CX}/apply/section/1`));
 
 describe('oracle adapter', () => {
-  it('detects Oracle Recruiting Cloud only', () => {
+  it('detects Oracle Recruiting Cloud by its path, on the employer\'s own domain too', () => {
     expect(oracle.detect(new URL(`https://abcd.fa.us2.oraclecloud.com${CX}/apply/section/1`))).toBe(true);
+    expect(oracle.detect(new URL('https://careers.inl.gov/hcmUI/CandidateExperience/en/sites/intern/job/2412/apply/email'))).toBe(true);
     expect(oracle.detect(new URL('https://abcd.fa.us2.oraclecloud.com/fscmUI/faces/FuseWelcome'))).toBe(false);
-    expect(oracle.detect(new URL(`https://oraclecloud.com.evil.example${CX}`))).toBe(false);
+    expect(oracle.detect(new URL('https://example.com/careers/hcmUI/CandidateExperience/'))).toBe(false); // the path must start with it
   });
   it('form page only on apply routes', () => {
     expect(oracle.isFormPage(document)).toBe(true);
@@ -93,6 +94,11 @@ describe('oracle adapter', () => {
       ['Start Date', 'text', false, 'Education'],
     ]);
     expect(f[4]!.options).toEqual(['Yes', 'No']);
+  });
+  it('the postal code is filled before city, county and state, which it narrows (live JPMC: City first hid the zip)', () => {
+    document.body.innerHTML = `<div class="apply-flow-block"><h2>Address</h2>
+      ${['City', 'County', 'State', 'Postal Code'].map((l, i) => `<div class="input-row"><label for="a${i}" class="input-row__label">${l}</label><input id="a${i}" type="text"></div>`).join('')}</div>`;
+    expect(oracle.extract(document).map((x) => x.label)).toEqual(['Postal Code', 'City', 'County', 'State']);
   });
   it('step key follows the route and first section', () => {
     expect(oracle.stepKey(document)).toBe(`${CX}/apply/section/1|Contact Information`);
@@ -128,9 +134,9 @@ describe('oracle adapter', () => {
       ['Country', 'select', true],
       ['Address Line 1', 'select', true],
       ['Address Line 2', 'text', false],
+      ['Postal Code', 'select', true], // ahead of the city and state it narrows
       ['City', 'select', true],
       ['State', 'select', true],
-      ['Postal Code', 'select', true],
       ['ns, affray or disturbance of the peace.)', 'radio', true],
       ['ave you ever been convicted of a felony?', 'radio', true],
       ['Are you 18 years or older?', 'radio', true],

@@ -14,6 +14,8 @@ function setDom() {
     <button id="loopAllow" type="button"></button>
     <input id="loopEmail" /><input id="loopPassword" type="password" /><input id="loopSubmit" type="checkbox" /><button id="saveLoop" type="button"></button>
     <button id="wipe" type="button"></button>
+    <select id="persona"></select><button id="personaDelete" type="button"></button><input id="personaName" /><button id="personaAdd" type="button"></button>
+    <input id="backupPass" type="password" /><button id="backupExport" type="button"></button><input id="backupFile" type="file" /><button id="backupImport" type="button"></button>
     <p id="vaultState"></p><input id="passphrase" type="password" /><button id="vaultSet" type="button"></button><button id="vaultUnlock" type="button"></button>
     <button id="vaultLock" type="button"></button><button id="vaultOff" type="button"></button><button id="vaultForget" type="button"></button>
     <input id="resume" type="file" />
@@ -24,8 +26,8 @@ function setDom() {
     <p id="status"></p>
     <b id="statApps"></b><b id="statWeek"></b><b id="statAnswers"></b><b id="statProfile"></b>
     <div id="setup"><ol id="setupSteps"></ol></div>
-    <a id="sheetLink"></a><button id="sheetBtn" type="button"></button>
-    <table><tbody id="apps"></tbody></table><p id="appsEmpty"></p><p id="sheetNote"></p>
+    <a id="sheetLink"></a><button id="sheetBtn" type="button"></button><button id="gmailBtn" type="button"></button>
+    <table><tbody id="apps"></tbody></table><p id="appsEmpty"></p><p id="sheetNote"></p><p id="gmailNote"></p>
   `;
 }
 
@@ -158,7 +160,7 @@ describe('options main', () => {
     await vi.waitFor(() => expect($('statApps').textContent).toBe('4'));
   });
 
-  it('keeps several resume versions: all are read together, one is attached, any can be removed', async () => {
+  it('keeps several resume versions: all are read together, any can be removed', async () => {
     await saveApiKey('k');
     await loadMain();
     expect($('resumeName').textContent).toBe('No resume stored.');
@@ -171,11 +173,7 @@ describe('options main', () => {
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body).contents[0].parts).toHaveLength(3); // both files and the prompt
     const rows = () => [...$('resumes').children].map((li) => li.textContent);
     const up = `, uploaded ${new Date().toLocaleDateString('en-CA')}`; // each file shows the day it was added
-    expect(rows()).toEqual([`swe.pdf${up} (attached to applications) Remove`, `data.pdf${up} Attach this one Remove`]);
-    expect((await getResume())!.name).toBe('swe.pdf');
-    $('resumes').querySelector<HTMLButtonElement>('[aria-label="Attach data.pdf to applications"]')!.click();
-    await vi.waitFor(async () => expect((await getResume())!.name).toBe('data.pdf'));
-    await vi.waitFor(() => expect(rows()[0]).toBe(`data.pdf${up} (attached to applications) Remove`));
+    expect(rows()).toEqual([`swe.pdf${up} Remove`, `data.pdf${up} Remove`]);
     // Adding a file again replaces its older copy; with nothing chosen, the stored ones are read again.
     Object.defineProperty(input, 'files', { configurable: true, value: [] });
     $('resumes').querySelector<HTMLButtonElement>('[aria-label="Remove swe.pdf"]')!.click();

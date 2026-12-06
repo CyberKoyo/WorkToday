@@ -1,5 +1,6 @@
 import type { FieldKind } from '@wf/shared';
 import { clean, type ExtractedField } from '../ats/field';
+import { COMBOBOX } from './combobox';
 
 // Oracle's single-choice pills: a role="list" of aria-pressed buttons, no radiogroup (live 2026-10-13).
 const PILLS = '.cx-select-pills-container';
@@ -13,11 +14,20 @@ export type Skip = (el: HTMLElement) => boolean;
 
 export interface Discovered { container: HTMLElement; label: string; kind: FieldKind; required: boolean; options?: string[]; members?: HTMLElement[] }
 
+/** The button jQuery UI's selectmenu shows for a <select> it hides. */
+export const selectMenu = (el: Element) => (el instanceof HTMLSelectElement
+  ? el.parentElement?.querySelector<HTMLElement>(':scope > .ui-selectmenu-button') ?? null : null);
+
 function isControl(el: HTMLElement, skip?: Skip, hiddenFileOk = false, ariaHidden = false): boolean {
-  if (el.closest(ariaHidden ? '[hidden]' : '[hidden],[aria-hidden="true"]') || skip?.(el)) return false;
+  // A file input may carry aria-hidden itself, its styled <label> being the button (live Cornerstone); only a hidden box
+  // around it hides it.
+  const hiddenSel = ariaHidden ? '[hidden]' : '[hidden],[aria-hidden="true"]';
+  const own = el.matches('input[type="file"]') && !el.hidden ? el.parentElement : el;
+  if (own?.closest(hiddenSel) || skip?.(el)) return false;
   // Sites keep a helper input in the markup and toggle it with an inline display:none. A drop zone's file input is hidden
   // that way too (live Gem, Breezy): taken when it is the form's only way to attach a file.
-  if (el.style.display === 'none' && !(hiddenFileOk && el.matches('input[type="file"]'))) return false;
+  // jQuery UI's selectmenu hides its <select> so, and shows a button in its place (live BrassRing: "Choose...").
+  if (el.style.display === 'none' && !(hiddenFileOk && el.matches('input[type="file"]')) && !selectMenu(el)) return false;
   if ((el as HTMLInputElement).disabled) return false;
   // A read-only box that only shows the chosen file's name stands in for the file input beside it (live Manatal).
   if (el instanceof HTMLInputElement && el.readOnly && FILE_PROXY.test(`${el.placeholder} ${el.getAttribute('aria-label') ?? ''}`)) return false;
@@ -57,9 +67,10 @@ const groupKey = (el: HTMLElement): unknown => {
 };
 
 // Sites spell the flag out in the label: "Email (required)", "Phone (optional)", or a screen-reader "Required" glued to
-// the end ("First nameRequired", live Teamtailor). Only glued or bracketed: "Is sponsorship required" is a question.
-const FLAG = /\s*\((?:required|optional)\)\s*|(?<=[a-z?.:)*])Required\s*$/gi;
-const flaggedRequired = (raw: string) => /\(required\)|(?<=[a-z?.:)*])required\s*$/i.test(raw);
+// the end ("First nameRequired", live Teamtailor; "First Name . Required", live Taleo). Only glued, after a full stop,
+// or bracketed: "Is sponsorship required" is a question.
+const FLAG = /\s*\((?:required|optional)\)\s*|(?<=[a-z?.:)*])Required\s*$|\s*\.\s*Required\s*$/gi;
+const flaggedRequired = (raw: string) => /\(required\)|(?<=[a-z?.:)*])required\s*$|\.\s*required\s*$/i.test(raw);
 const unflag = (raw: string) => raw.replace(FLAG, ' ');
 
 // Ids resolve inside the element's own tree: a form in a shadow root (live UKG) labels its fields there.
@@ -97,11 +108,14 @@ function textOf(el: Element | null | undefined): string {
   [...outside.children].forEach((c) => { if (c.querySelector('input,select,textarea,[role="combobox"],[role="radiogroup"]')) c.remove(); });
   if (outside.children.length < copy.children.length && clean(outside.textContent)) return outside.textContent ?? '';
   copy.querySelectorAll('input,select,textarea').forEach((e) => e.remove());
+  // A select2 inside the label shows its placeholder ("Select an option", live Avature): not part of the question.
+  copy.querySelectorAll('*').forEach((e) => { if (!e.children.length && PROMPT.test(clean(e.textContent))) e.remove(); });
   return copy.textContent ?? '';
 }
 
 // Words a widget uses for itself, not the question it asks (live Rippling: aria-label="Select"; Paylocity: "--").
-const PROMPT = /^(select|search|choose|please select|select an option|--+)\.*$/i;
+// …and a developer's name for the box (live BambooHR: aria-label="file-input" on the resume upload).
+const PROMPT = /^(select|search|choose|please select|select an option|--+|file[-_ ]?input|input|file|no files? (selected|chosen))\.*$/i;
 const meaningful = (s: string | null | undefined) => (s && clean(s) && !PROMPT.test(clean(s)) ? s : '');
 
 const choiceLabel = (el: HTMLElement) => clean(textOf(labelFor(el))) || clean(el.getAttribute('aria-label')) || clean(el.textContent);
@@ -112,6 +126,9 @@ function boxLabel(box: HTMLElement): string {
   return legendOf(box)?.textContent ?? (byIds(box, 'aria-labelledby') || box.getAttribute('aria-label') || '');
 }
 
+// A widget copies its select's flags as text (live Avature select2: required="false" on the combobox); a native control
+// is required by the attribute alone, as the browser reads it.
+const REQUIRED = ':is(input,select,textarea)[required],[required]:not([required="false"]),[aria-required="true"]';
 /** Sites like Oracle mark required with a class on the label (or a child of it), not with a star. */
 const REQUIRED_CLASS = '[class*="required" i]';
 // aria-labelledby often points at a span inside the <label> that carries the class.
@@ -158,7 +175,7 @@ const DROP_PROMPT = /^(click|tap) to upload|drag (and|&) drop|^drop or select|^t
 function kindOf(el: HTMLElement): FieldKind {
   // The property, not the attribute: live Rippling writes type=File.
   if (el instanceof HTMLInputElement && el.type === 'file') return 'file';
-  if (el.matches('select,[role="combobox"]')) return 'select';
+  if (el.matches(`select,${COMBOBOX}`)) return 'select';
   if (el.matches(`input[type="radio"],${CHOICES}`)) return 'radio';
   if (el.matches('input[type="checkbox"]')) return 'checkbox';
   if (el.matches('textarea')) return 'textarea';
@@ -174,7 +191,7 @@ export function wrapperField(w: HTMLElement, rawLabel: string, optionText: (el: 
   const kind = kindOf(first);
   const d: Discovered = {
     container: w, label: clean(unflag(rawLabel)), kind,
-    required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches('[required],[aria-required="true"]')),
+    required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches(REQUIRED)),
   };
   if (kind === 'radio' || (kind === 'checkbox' && members.length > 1)) { d.options = members.map(optionText); d.members = members; }
   return d;
@@ -182,7 +199,7 @@ export function wrapperField(w: HTMLElement, rawLabel: string, optionText: (el: 
 
 // The applicant must be able to see a field for it to be filled: hidden fields would take profile data, EEO answers
 // and the resume unseen. The container is tested, not the control: sites hide styled radios and file inputs behind a label.
-const rendered = (c: HTMLElement): boolean => {
+export const rendered = (c: HTMLElement): boolean => {
   if (c.checkVisibility && !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   if (clippedAway(c)) return false;
   const r = c.getBoundingClientRect(); // page coordinates, so a field scrolled past still counts
@@ -190,14 +207,33 @@ const rendered = (c: HTMLElement): boolean => {
     || (r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left + scrollX < innerWidth); // not pushed off either side
 };
 
+const CTL = 'input,select,textarea';
+const TYPED = 'textarea,input:not([type="radio"]):not([type="checkbox"]):not([type="file"])';
+/** Whether a field may be written, whichever adapter found it: shown, not cut or faded away, and not locked.
+ *  A control that is its own container (an sr-only radio, a file input) is judged by its label or parent, as discovery
+ *  does; one typed into must also show itself. */
+export function seen(c: HTMLElement): boolean {
+  if (c.closest('[inert]')) return false;
+  if (c.checkVisibility && !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  const own = c.matches(CTL);
+  if (!rendered(own ? ((c as HTMLInputElement).labels?.[0] ?? c.parentElement ?? c) : c)) return false;
+  if (own && c.matches(TYPED) && !rendered(c)) return false;
+  const controls = own ? [c] : [...c.querySelectorAll<HTMLElement>('input:not([type="hidden"]),select,textarea')];
+  return !(controls.length && controls.every((e) => (e as HTMLInputElement).disabled));
+}
+
 // What checkVisibility misses: the field or a box around it that clips its overflow at 0-1px (height: 0, max-height: 0,
-// the sr-only 1px box), or cuts it away with clip, clip-path or scale(0). A page can hide EEO questions that way.
-// shortcut: a field pushed far below the form, or faded to near-zero opacity, still counts; ask before filling
-// self-identification answers on unlisted sites if that is ever seen.
+// the sr-only 1px box), or cuts it away with clip, clip-path or scale(0), or fades it to near nothing (checkVisibility
+// counts only opacity 0; 0.01 is as unseen). A page can hide EEO questions that way.
+// shortcut: a field pushed far below the form still counts; ask before filling self-identification answers on unlisted
+// sites if that is ever seen.
 const TINY = /^[01](\.\d+)?px$/;
 function clippedAway(el: Element): boolean {
+  let opacity = 1;
   for (let a: Element | null = el; a; a = a.parentElement ?? ((a.getRootNode() as Partial<ShadowRoot>).host ?? null)) {
     const s = getComputedStyle(a);
+    const o = parseFloat(s.opacity);
+    if (!Number.isNaN(o) && (opacity *= o) < 0.1) return true;
     if (s.overflowY !== 'visible' && (TINY.test(s.height) || TINY.test(s.maxHeight))) return true;
     if (s.overflowX !== 'visible' && (TINY.test(s.width) || TINY.test(s.maxWidth))) return true;
     if (/^rect\((\s*0(px)?\s*,?){4}\)$/.test(s.clip) || /inset\(\s*(50|[5-9]\d|100)(\.\d+)?%|circle\(\s*0(px|%)?\s*[)a]/.test(s.clipPath)) return true;
@@ -246,8 +282,11 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
       }
       container = c === root ? first : c;
     }
-    if (!keepHidden && !rendered(container === first ? (lab ?? first.parentElement ?? first) : container)) continue;
     const kind = kindOf(first);
+    // The box typed into must show too: a clipped or scale(0) input beside a visible label is the label's alone. Lists are
+    // not (a styled dropdown hides its <select>), nor radios, ticks and file inputs (hidden behind a label or drop zone).
+    const typed = kind === 'text' || kind === 'textarea' || kind === 'date';
+    if (!keepHidden && (!rendered(container === first ? (lab ?? first.parentElement ?? first) : container) || (typed && !rendered(first)))) continue;
     const isGroup = members.length > 1 || kind === 'radio';
     // Last resort before the placeholder: the nearest text beside the control, in a wrapper that holds only this field
     // (live Gem: a <span> above the box, tied to it by nothing).
@@ -256,9 +295,17 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     // A drop zone's <label> is often just its prompt ("Drop or select", live Rippling); the question is beside it.
     // Then the <label for> if the zone has one (live Homerun: aria-labelledby names the prompt, the <label> the question).
     const forLabel = () => (first.id ? scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`) : null);
-    const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
-    const rawLabel = (ownBox && boxLabel(ownBox)) || labText || meaningful(first.getAttribute('aria-label')) || meaningful(near)
+    // Or the other names its aria-labelledby gives, past the upload's status (live Rippling: "Total 0 file selected", "Résumé").
+    const named = () => (lab?.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)
+      .map((id) => clean(scopeOf(lab!).getElementById(id)?.textContent)).filter((t) => t && !DROP_PROMPT.test(t)).join(' ');
+    const labText = kind === 'file' && DROP_PROMPT.test(clean(textOf(lab))) ? named() || textOf(forLabel() === lab ? null : forLabel()) : textOf(lab);
+    // A lone box or dropdown with its own <label for> in a fieldset is named by that label, not the legend: Taleo's
+    // "Place of Residence" holds Country alone until it is picked (State then unlocks), live 2026-11-30.
+    const ownFor = ownBox && !isGroup && (kind === 'text' || kind === 'select') && first.id
+      ? clean(textOf(scopeOf(first).querySelector(`label[for="${CSS.escape(first.id)}"]`))) : '';
+    const rawLabel = ownFor || (ownBox && boxLabel(ownBox)) || labText || meaningful(first.getAttribute('aria-label')) || meaningful(near)
       || meaningful(first.getAttribute('placeholder')) || (kind === 'file' ? fileName(first) : '');
+    const flagText = ownFor && ownBox ? `${ownFor} ${boxLabel(ownBox)}` : rawLabel; // the legend carries the required mark
     // Name parts under one "Name" label say only "First" / "Last" (live Personio). The federal disability form (CC-305)
     // labels only its choices; the question sits above them in text tied to nothing (live JazzHR).
     const label = clean(unflag(rawLabel)).replace(/^(first|last|middle|given|family)$/i, '$1 name')
@@ -266,7 +313,7 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
     if (!label) continue;
     const d: Discovered = {
       container, label, kind,
-      required: rawLabel.includes('*') || flaggedRequired(rawLabel) || members.some((m) => m.matches('[required],[aria-required="true"]')) || container.matches('[aria-required="true"]')
+      required: flagText.includes('*') || flaggedRequired(flagText) || members.some((m) => m.matches(REQUIRED)) || container.matches('[aria-required="true"]')
         || requiredLabel(first, members, ownBox, lab, groupsIn, root),
     };
     if (kind === 'radio') {
@@ -276,7 +323,7 @@ export function discoverFields(root: ParentNode, skip?: Skip, reach: Reach = {})
         : members;
       d.options = items.map(choiceLabel);
       d.members = items;
-      if (items.some((m) => m.matches('[required],[aria-required="true"]'))) d.required = true; // live Eightfold: aria-required radios
+      if (items.some((m) => m.matches(REQUIRED))) d.required = true; // live Eightfold: aria-required radios
     } else if (kind === 'checkbox' && members.length > 1) {
       d.options = members.map(choiceLabel);
       d.members = members;
@@ -313,7 +360,9 @@ export function extractGeneric(root: ParentNode, opts: GenericOptions = {}): Ext
     if (d.options) f.options = d.options;
     if (d.members) f.members = d.members;
     // react-select marks the box that holds several choices (live Greenhouse: "Which locations are you open to").
-    if (d.kind === 'select' && d.container.querySelector('[class*="is-multi"],[aria-multiselectable="true"]')) f.multi = true;
+    // BrassRing's: a <select multiple> stores what its combobox picks (live 2026-12-01).
+    if (d.kind === 'select' && (d.container.querySelector('[class*="is-multi"],[aria-multiselectable="true"]')
+      || (d.container.querySelector('select[multiple]') && d.container.querySelector('[role="combobox"]')))) f.multi = true;
     return f;
   });
 }

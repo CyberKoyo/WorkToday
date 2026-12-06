@@ -1,7 +1,9 @@
 import { browser } from 'wxt/browser';
-import { getAccountRefused, getApplications, getLoopSettings, getProfile, LOOP_BEAT_MS, LOOP_STATUS, saveLoopStatus, type LoopStatus } from '../storage/store';
+import { getAccountRefused, getApplications, getLoopSettings, getProfile, getResumes, LOOP_BEAT_MS, LOOP_STATUS, saveLoopStatus, type LoopStatus } from '../storage/store';
+import { resumeChoice, setResumeChoice } from './resumeChoice';
 import { askSecret } from './secret';
 import type { AtsAdapter } from '../ats/types';
+import { atsAt } from '../ats/matches';
 import { showBanner } from './banner';
 import { startWatcher } from './watcher';
 import { fillCurrentPage } from './fillCurrentPage';
@@ -13,6 +15,8 @@ import type { AutofillReport } from './runAutofill';
 import { asksIdentity } from '../generic/adapter';
 import { getApplications as getTracked, today } from '../tracker/store';
 import { alreadyApplied, likelyApplied } from '../tracker/seen';
+import { confirmsSubmit } from '../tracker/sent';
+import type { BgMessage } from '../messages';
 
 // Past applications this job may be, as a line for the banner. Read once per page: the steps after it reuse it.
 async function seenNotice(): Promise<string> {
@@ -21,12 +25,10 @@ async function seenNotice(): Promise<string> {
   return hits.length ? `You may have applied here before:\n${hits.map((h) => `• ${h.title}${h.company ? ` at ${h.company}` : ''} (${[h.date, h.status].filter(Boolean).join(', ')})`).join('\n')}` : '';
 }
 
-export type Start = 'fill' | 'loop';
-
 export interface Mounted {
   adapter: AtsAdapter;
-  /** `start`: run Auto-fill or the job loop at once (the toolbar popup's buttons). */
-  show: (start?: Start) => Promise<void>;
+  /** `auto`: run Auto-fill now; `loop`: start Loop jobs now (the toolbar popup's buttons, the shortcut). */
+  show: (auto?: boolean, loop?: boolean) => Promise<void>;
   /** The job loop's poll of this frame (background/loop.ts, or the board itself for an application in its own page). */
   /** `since`: when the background started this job (its tabs only; the board's in-page applications pass none). */
   loopStep: (clickApply: boolean, since?: number) => Promise<Step>;
@@ -38,7 +40,8 @@ const KEY = '__wfMounted';
 // Reading another origin's location throws, from a content script too.
 const crossOrigin = () => { try { return window.top!.location.origin !== location.origin; } catch { return true; } };
 const holder = globalThis as { [KEY]?: Mounted };
-export const mounted = (): Mounted | undefined => holder[KEY];
+// Own property only: in Chrome a page element with this id shows up here too (see manual.ts).
+export const mounted = (): Mounted | undefined => (Object.hasOwn(holder, KEY) ? holder[KEY] : undefined);
 
 function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   let banner: { remove(): void } | null = null;
@@ -69,7 +72,7 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
     finally { looping = false; clearInterval(beat); browser.storage.onChanged.removeListener(onChange); }
     await save(result, false);
   };
-  const show = async (start?: Start) => {
+  const show = async (auto = false, loop = false) => {
     if (looping) return; // an application opening inside the board must not replace the banner that runs the loop
     const n = ++shows;
     const profile = await getProfile();
@@ -81,14 +84,20 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
       && (step === 'create' || (!accountTried() && !(await getAccountRefused()).includes(location.host)));
     const seen = await (notice ??= seenNotice().catch(() => ''));
     if (n !== shows) return;
-    banner?.remove();
-    if (start === 'loop' && top && profile?.reviewed) { banner = null; void loopFromPopup(); return; }
+    if (loop && top && profile?.reviewed) { banner?.remove(); banner = null; void loopFromPopup(); return; }
+    const resumes = (await getResumes()).map((r) => r.name);
+    const picked = resumes.length > 1 ? await resumeChoice() : null;
+    if (n !== shows) return;
+    banner?.remove(); // after the awaits, so two quick calls still leave one banner
     banner = showBanner({
       needsSetup: !profile?.reviewed,
       framed: !top,
       notice: seen,
+      resumes,
+      resume: picked,
+      onResume: setResumeChoice,
       // The loop, back from the resume upload's reload, on the step Auto-fill moved to, or a page that fills itself (tax opt-out).
-      autoFill: start === 'fill' || (!!adapter.resumeReloadsPage && resumeReloadPending()) || advancePending() || !!adapter.autoStart || account,
+      autoFill: auto || (!!adapter.resumeReloadsPage && resumeReloadPending()) || advancePending() || !!adapter.autoStart || account,
       onFill: fill,
       onSetup: () => { browser.runtime.sendMessage({ type: 'open-options' }); },
       onLog: () => { browser.runtime.sendMessage({ type: 'open-tracker', title: document.title }); },
@@ -101,7 +110,7 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   const loopFill = async (): Promise<Filled> => {
     if (!filling) {
       report = null;
-      if (looping) void fill().catch(() => {}); else await show('fill');
+      if (looping) void fill().catch(() => {}); else await show(true);
     }
     if (!filling) return null; // profile not reviewed: nothing ran
     try { await filling; } catch { return 'attention'; }
@@ -118,8 +127,11 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
   const loopStep = async (clickApply: boolean, since?: number) =>
     // The loop's password comes from the background, and only when a supported site shows a password box to type it in.
     step({ adapter, settings: { ...(await getLoopSettings()), password: adapter.id !== 'generic' && document.querySelector('input[type="password"]') ? await askSecret('loop') : '' }, fill: loopFill, applied: since === undefined ? undefined : applied(since), top, clickApply, inPage: looping, asksIdentity: () => asksIdentity(document),
-      signInHere: adapter.id !== 'generic', foreign: adapter.id === 'generic' && !top && crossOrigin() });
-  return { show, loopStep };
+      signInHere: adapter.id !== 'generic',
+      // Where the frame comes from, not which reader it got: Oracle's is picked by path on any host, so an ad framed at
+      // an Oracle-looking path is still not the application. A cross-origin frame is the loop's only at a supported ATS.
+      foreign: !top && crossOrigin() && !atsAt(location.href) });
+  return { show: (auto?: boolean, loop?: boolean) => show(auto, loop), loopStep };
 }
 
 /** Show the banner now (if a form is on screen) and on each later step of the application. */
@@ -128,5 +140,8 @@ export function mountBanner(adapter: AtsAdapter): Mounted {
   holder[KEY] = m;
   watchManualNext(document);
   startWatcher(document, adapter, () => { void m.show(); });
+  // A confirmation after Submit dates the application to the day it was sent; the background checks it was just filled.
+  startWatcher(document, { isFormPage: (d) => !adapter.isFormPage(d) && confirmsSubmit(d.body.innerText), stepKey: () => location.href },
+    () => { browser.runtime.sendMessage({ type: 'submitted', url: location.href } satisfies BgMessage).catch(() => {}); });
   return m;
 }
