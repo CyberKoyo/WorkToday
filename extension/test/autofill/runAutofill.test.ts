@@ -210,6 +210,15 @@ describe('runAutofill', () => {
     await runAutofill(d as never);
     expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Desired salary (USD)']);
   });
+  it('a question is never filled with a job description, whatever the mapper says (live Zoho)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.description'], ['wf-1', 'work.description']])) });
+    d.profile = { ...d.profile, work: [{ ...emptyWork(), company: 'AFRL', description: 'Ran tests' }] };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>What motivates you to apply for this role?</label><textarea></textarea></div>
+      <div data-automation-id="formField-b"><label>Responsibilities</label><textarea></textarea></div>`;
+    d.fill = vi.fn().mockResolvedValue('filled');
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => ((c as unknown[])[0] as { label: string }).label)).toEqual(['Responsibilities']);
+  });
   it('a Location outside any work entry is the city, whatever the mapper says (live Rippling: work.location)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.location'], ['wf-1', 'work.location']])) });
     d.profile = { ...d.profile, city: 'New York City', work: [{ ...emptyWork(), company: 'AFRL', location: 'Rome, NY' }] };

@@ -169,6 +169,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     }
     // "Location" asks where the applicant is: the city, never the street (live Gem, Rippling).
     if (key === 'addressLine1' && /\blocation\b/i.test(f.label) && !/\b(address|street)\b/i.test(f.label)) key = 'city';
+    // A question is no job's description (live Zoho: "What motivates you to apply…?" got the last job's duties).
+    if (key === 'work.description' && /\?/.test(f.label)) key = null;
     // …nor a job's: a "Location" outside any work entry (live Rippling: the mapper said work.location).
     if (key === 'work.location' && /^\W*location\W*$/i.test(f.label) && !/\b(work|employ|experience|job|position)/i.test(f.section ?? '')) key = 'city';
     // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary).
