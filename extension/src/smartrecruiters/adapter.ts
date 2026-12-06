@@ -78,7 +78,14 @@ async function pickOptions(host: HTMLElement, value: ProfileValue, timeoutMs: nu
   const multi = host.matches('spl-multiselect-autocomplete');
   if (!multi && input.value.trim()) return 'skipped_nonempty';
   let picked = 0;
+  // A space shows the list. Read once: an answer a short list lacks is not searched for (a skills answer was dozens of
+  // searches, live). shortcut: a list of 50 or more may show only some, so each answer is still searched there.
+  type(input, ' ');
+  await waitFor(() => (deepAll(host, SQ.option).length ? true : null), Math.min(timeoutMs, 1500));
+  const listed = deepAll(host, SQ.option).map((o) => clean(o.textContent)).filter((t) => !NOTHING.test(t));
+  const whole = listed.length > 0 && listed.length < 50;
   for (const want of Array.isArray(value) ? value : [asText(value)]) {
+    if (whole && matchOption(want, listed) === -1) { missed?.push(want); continue; }
     const words = want.split(/\s+/).filter((w) => w.length >= 4);
     let hit: HTMLElement | null = null;
     for (const q of new Set([' ', want, degreeWord(want) ?? '', ...(words.length > 1 ? words : [])].filter(Boolean))) {

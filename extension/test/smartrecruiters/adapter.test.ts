@@ -130,6 +130,11 @@ describe('smartrecruiters screening questions', () => {
     const missed: string[] = [];
     expect(await sr.fill(gpa, 'Pass', 200, missed)).toBe('no_match');
     expect(missed).toEqual(['Pass']);
+    const major = sr.extract(document)[2]!;
+    const start = Date.now();
+    expect(await sr.fill(major, ['Basket Weaving', 'Computer Engineering', 'Juggling'], 1500, missed)).toBe('filled');
+    expect(Date.now() - start).toBeLessThan(2500); // the missing two are not searched for, 1.5 s each
+    expect(missed).toEqual(['Pass', 'Basket Weaving', 'Juggling']);
     expect(root.querySelector('spl-autocomplete')!.shadowRoot!.querySelector('spl-input')!.shadowRoot!.querySelector('input')!.value).toBe('');
   });
 });
