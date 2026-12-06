@@ -6,6 +6,11 @@ import { clean } from '../ats/field';
 const MAX_ENTRIES = 10;
 
 /** First match inside the host's shadow tree, however many roots down. */
+// The option's click() is the page's own method, which a content script does not see; its item's spl-select event
+// is what runs it.
+export const choose = (o: HTMLElement) =>
+  (o.shadowRoot?.querySelector('spl-dropdown-item') ?? o).dispatchEvent(new Event('spl-select', { bubbles: true, composed: true }));
+
 export function deep<T extends HTMLElement>(host: Element | null, sel: string): T | null {
   const root = host?.shadowRoot;
   if (!root) return null;
@@ -44,9 +49,7 @@ async function setAuto(ed: Editor, label: string, value: string, timeoutMs: numb
     return i === -1 ? null : opts[i]!;
   };
   const hit = await waitFor(pick, timeoutMs);
-  // The option's click() is the page's own method, which a content script does not see; its item's spl-select event
-  // is what runs it.
-  if (hit) { (hit.shadowRoot?.querySelector('spl-dropdown-item') ?? hit).dispatchEvent(new Event('spl-select', { bubbles: true, composed: true })); return; }
+  if (hit) { choose(hit); return; }
   console.warn('[workday-filler] no option for', label, JSON.stringify(value));
   rawSet(el, '');
   el.dispatchEvent(new Event('input', { bubbles: true }));

@@ -5,7 +5,7 @@ import { fillGeneric, fillFileGeneric } from '../generic/fill';
 import { asText, waitFor } from '../fill/dom';
 import { matchOption } from '../fill/matchOption';
 import { degreeWord } from '../fill/degree';
-import { addEntries, deep } from './entries';
+import { addEntries, choose, deep } from './entries';
 
 // SmartRecruiters' "oneclick" apply page (live Wellmark, 2026-11-17). Every field is a web component in the page whose
 // real input sits in an open shadow root (the phone's is two roots down), so the generic reader sees none of them.
@@ -19,8 +19,7 @@ const SR = {
 const form = (doc: Document) => doc.querySelector<HTMLElement>(SR.form);
 
 // The "Preliminary questions" step after Next (live Western Digital, 2026-12-05): its questions sit in one shadow root,
-// each labelled by a slotted span. Lists are autocompletes whose options exist only once something is typed; the
-// privacy-notice box below them (oc-consent) is left to the applicant.
+// each labelled by a slotted span. Lists are autocompletes whose options exist only once something is typed.
 const SQ = {
   root: 'sr-screening-questions-form',
   question: 'sr-question-field-text,sr-question-field-select,sr-question-field-radio',
@@ -29,6 +28,16 @@ const SQ = {
   option: 'spl-select-option',
 } as const;
 const screening = (doc: Document) => doc.querySelector(SQ.root)?.shadowRoot ?? null;
+
+// The required privacy-notice box below them ("You declare that you have read and agree to the privacy notice of …"):
+// ticked as a required consent, agreed for the applicant (their choice, 2026-12-06).
+function consentField(doc: Document): ExtractedField[] {
+  const host = doc.querySelector<HTMLElement>('oc-consent spl-checkbox[required]');
+  const label = clean(host?.querySelector('[slot="label-content"]')?.textContent);
+  if (!host || !label) return [];
+  host.dataset.wfId = 'wf-consent';
+  return [{ id: 'wf-consent', label, kind: 'checkbox', groupIndex: 0, container: host, required: true }];
+}
 
 function deepAll(root: Element | ShadowRoot, sel: string, out: HTMLElement[] = []): HTMLElement[] {
   if (root instanceof Element && root.shadowRoot) deepAll(root.shadowRoot, sel, out);
@@ -79,7 +88,7 @@ async function pickOptions(host: HTMLElement, value: ProfileValue, timeoutMs: nu
       }, Math.min(timeoutMs, 1500));
       if (hit) break;
     }
-    if (hit) { hit.click(); picked++; } else missed?.push(want);
+    if (hit) { choose(hit); picked++; } else missed?.push(want);
   }
   if (!picked) type(input, '');
   return picked ? 'filled' : 'no_match';
@@ -118,7 +127,7 @@ export const smartrecruiters: AtsAdapter = {
     };
     if (file) f.profileKey = 'resumeFile';
     return [f];
-  }).concat(screeningFields(doc)),
+  }).concat(screeningFields(doc), consentField(doc)),
   fill: (f, value, timeoutMs = 3000, missed) => (f.container.matches('spl-radio-group') ? Promise.resolve(pickRadio(f.container, value))
     : f.container.matches('spl-autocomplete,spl-multiselect-autocomplete') ? pickOptions(f.container, value, timeoutMs, missed)
       : fillGeneric(inner(f), value, timeoutMs, missed)),

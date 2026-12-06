@@ -76,12 +76,17 @@ function screeningStep() {
       box.replaceChildren(...(shown.length || !input.value ? shown : ['No matches']).map((o) => {
         const el = document.createElement('spl-select-option');
         el.textContent = o;
-        el.addEventListener('click', () => { input.value = tag === 'spl-autocomplete' ? o : ''; host.setAttribute('data-picked', `${host.getAttribute('data-picked') ?? ''}${o};`); box.replaceChildren(); });
+        // Picked by its item's spl-select event, as live: click() is the page's own method.
+        shadow(el, '<spl-dropdown-item></spl-dropdown-item>').querySelector('spl-dropdown-item')!.addEventListener('spl-select', () => { input.value = tag === 'spl-autocomplete' ? o : ''; host.setAttribute('data-picked', `${host.getAttribute('data-picked') ?? ''}${o};`); box.replaceChildren(); });
         return el;
       }));
     });
   }
   for (const r of root.querySelectorAll('spl-radio')) r.addEventListener('click', () => r.setAttribute('aria-checked', 'true'));
+  const consent = document.createElement('oc-consent');
+  consent.innerHTML = '<spl-checkbox required><spl-typography-label slot="label-content">You declare that you have read and agree to the privacy notice of Western Digital.</spl-typography-label></spl-checkbox>';
+  document.body.append(consent);
+  shadow(consent.querySelector('spl-checkbox')!, '<input type="checkbox" aria-required="true">');
   return root;
 }
 
@@ -94,6 +99,7 @@ describe('smartrecruiters screening questions', () => {
       ['What is your current cumulative GPA?', 'select', true, false, null],
       ['What is your major?', 'select', true, true, null],
       ['Have you ever been employed by WD?', 'radio', true, false, ['Yes', 'No']],
+      ['You declare that you have read and agree to the privacy notice of Western Digital.', 'checkbox', true, false, null],
     ]);
   });
   it('fills text, picks from the typed-for list and clicks the radio', async () => {
@@ -109,6 +115,12 @@ describe('smartrecruiters screening questions', () => {
     expect(await sr.fill(wd!, 'No')).toBe('filled');
     expect([...root.querySelectorAll('spl-radio')].map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     expect(await sr.fill(wd!, 'Yes')).toBe('skipped_nonempty');
+  });
+  it('ticks the required privacy-notice box when told to', async () => {
+    screeningStep();
+    const consent = sr.extract(document).at(-1)!;
+    expect(await sr.fill(consent, true)).toBe('filled');
+    expect(document.querySelector('oc-consent spl-checkbox')!.shadowRoot!.querySelector('input')!.checked).toBe(true);
   });
   it('a list with no fitting option is left empty and reported', async () => {
     const root = screeningStep();
