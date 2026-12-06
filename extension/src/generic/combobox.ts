@@ -4,8 +4,11 @@ import { PLACEHOLDER, pressKey, rawSet, safeClick, waitFor } from '../fill/dom';
 import { US_STATES } from '../fill/usStates';
 import { degreeWord } from '../fill/degree';
 
+/** A combobox, or a text box that names its suggestion list without the role (live Rippling: Location). */
+export const COMBOBOX = '[role="combobox"],input[aria-autocomplete="list"][aria-controls]';
+
 // The extractor may hand us the combobox element itself as the container.
-const findBox = (c: HTMLElement) => (c.matches('[role="combobox"]') ? c : c.querySelector<HTMLElement>('[role="combobox"]'));
+const findBox = (c: HTMLElement) => (c.matches(COMBOBOX) ? c : c.querySelector<HTMLElement>(COMBOBOX));
 
 /** The combobox's current choice as shown ('' when empty). */
 export function comboboxValue(c: HTMLElement): string {
@@ -19,7 +22,7 @@ export function comboboxValue(c: HTMLElement): string {
     // …or "Select..." (live Rippling: Gender, Veteran Status and its screening lists were counted as answered).
     return /^-*\s*none\s*-*$/i.test(t) || PLACEHOLDER.test(t) || box.querySelector('.select2-selection__placeholder') ? '' : t;
   }
-  const el = c.matches('input[role="combobox"]') ? c : c.querySelector('input[role="combobox"],[role="combobox"] input');
+  const el = c.matches(`input:is(${COMBOBOX})`) ? c : c.querySelector(`input:is(${COMBOBOX}),[role="combobox"] input`);
   return (el as HTMLInputElement | null)?.value.trim() ?? '';
 }
 

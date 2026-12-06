@@ -207,6 +207,23 @@ describe('fillCombobox', () => {
     const [none, picked] = document.querySelectorAll<HTMLElement>('[role="combobox"]');
     expect([comboboxValue(none!), comboboxValue(picked!)]).toEqual(['', 'Graduate']);
   });
+  it('a text box naming its suggestion list is read and filled as one (live Rippling: Location)', async () => {
+    document.body.innerHTML = `<div><label id="loc-label" for="loc">Location</label>
+      <input id="loc" aria-labelledby="loc-label" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="loc-list" aria-required="true">
+      <ul id="loc-list"></ul></div>`;
+    const input = document.querySelector<HTMLInputElement>('#loc')!;
+    const list = document.getElementById('loc-list')!;
+    input.addEventListener('input', () => list.replaceChildren(...(input.value.trim() ? ['New York City, NY, USA', 'Mount Vernon, New York, USA'] : []).map((t) => {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option'); li.textContent = t;
+      li.addEventListener('click', () => { input.value = t; list.replaceChildren(); });
+      return li;
+    })));
+    const [f] = extractGeneric(document);
+    expect([f!.label, f!.kind]).toEqual(['Location', 'select']);
+    expect(await fillGeneric(f!, 'New York City', 200)).toBe('filled');
+    expect(input.value).toBe('New York City, NY, USA');
+  });
   it('finds a list opened outside the popup it names (live Zoho Lyte)', async () => {
     document.body.innerHTML = '<lyte-dropdown id="d1"><div role="combobox" tabindex="0" aria-controls="d1"><span>None</span></div></lyte-dropdown>';
     const box = document.querySelector<HTMLElement>('[role="combobox"]')!;

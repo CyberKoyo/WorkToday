@@ -1,5 +1,6 @@
 import type { FieldKind } from '@wf/shared';
 import { clean, type ExtractedField } from '../ats/field';
+import { COMBOBOX } from './combobox';
 
 // Oracle's single-choice pills: a role="list" of aria-pressed buttons, no radiogroup (live 2026-10-13).
 const PILLS = '.cx-select-pills-container';
@@ -174,7 +175,7 @@ const DROP_PROMPT = /^(click|tap) to upload|drag (and|&) drop|^drop or select|^t
 function kindOf(el: HTMLElement): FieldKind {
   // The property, not the attribute: live Rippling writes type=File.
   if (el instanceof HTMLInputElement && el.type === 'file') return 'file';
-  if (el.matches('select,[role="combobox"]')) return 'select';
+  if (el.matches(`select,${COMBOBOX}`)) return 'select';
   if (el.matches(`input[type="radio"],${CHOICES}`)) return 'radio';
   if (el.matches('input[type="checkbox"]')) return 'checkbox';
   if (el.matches('textarea')) return 'textarea';
