@@ -71,6 +71,12 @@ footer button:hover { background: var(--muted); }
 footer svg { width: 14px; height: 14px; }
 #persona { width: 100%; margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); color: var(--foreground); padding: 4px 6px; font-size: 12px; }
 
+#unlock { margin-top: 8px; }
+#passphrase { flex: 1; }
+#profileView { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 12px; }
+#profileView dt { color: var(--muted-foreground); }
+#profileView dd { margin: 0; overflow-wrap: anywhere; }
+
 /* The applications log (src/tracker/page.ts fills it). */
 input, select { font: inherit; font-size: 12px; color: var(--foreground); background: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
 .log-head { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; }

@@ -4,6 +4,9 @@ import { mountTracker } from '@/src/tracker/page';
 import { getLoopStatus, getProfile, LOOP_BEAT_MS, LOOP_STATUS, profileNames, saveLoopStatus, switchProfile, type LoopStatus } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
 import { flagged, injectManual } from '@/src/background/injectManual';
+import { FIELD_LABELS } from '@/src/options/profileForm';
+import { SCALAR_KEYS } from '@/src/profile/profile';
+import { unlock, vaultState } from '@/src/storage/vault';
 import { countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, rates, statusCounts } from '@/src/popup/stats';
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -16,7 +19,28 @@ const openPage = (path: string) => { void browser.tabs.create({ url: browser.run
 // The log's own table and form (the log page's code); the tiles and follow-ups above it are the popup's.
 const renderLog = mountTracker(new URLSearchParams(), () => { ($('addBox') as HTMLDetailsElement).open = true; });
 
+// The active profile, read-only: only the fields that hold something. Editing stays on the Profile page.
+async function renderProfile() {
+  const p = await getProfile();
+  const rows = !p ? [['', 'No profile yet.']] : [
+    ...SCALAR_KEYS.map((k) => [FIELD_LABELS[k], p[k]]),
+    ['Work', p.work.map((w) => [w.title, w.company].filter(Boolean).join(' at ')).join('; ')],
+    ['Education', p.education.map((e) => [e.degree, e.school].filter(Boolean).join(', ')).join('; ')],
+    ['Skills', p.skills.join(', ')],
+  ].filter(([, v]) => v);
+  $('profileView').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]));
+}
+
+// The dot: red with no profile, or while the saved secrets wait for the passphrase (typed in the box under the buttons).
+async function renderReady(note?: string) {
+  const [profile, vault] = await Promise.all([getProfile(), vaultState()]);
+  ($('unlock') as HTMLFormElement).hidden = vault !== 'locked';
+  $('ready').classList.toggle('off', !profile || vault === 'locked');
+  $('ready-text').textContent = note ?? (!profile ? 'No profile yet' : vault === 'locked' ? 'Secrets locked' : 'Ready');
+}
+
 async function render() {
+  void renderProfile();
   const today = new Date();
   const apps = await getApplications();
   const counts = statusCounts(apps);
@@ -84,10 +108,15 @@ async function init() {
     await injectManual(tab!.id!, flagged('__wfLoop'));
   };
 
-  if (!(await getProfile())) {
-    $('ready').classList.add('off');
-    $('ready-text').textContent = 'No profile yet';
-  }
+  await renderReady();
+  const pass = $('passphrase') as HTMLInputElement;
+  $('unlock').onsubmit = async (e) => {
+    e.preventDefault();
+    const ok = await unlock(pass.value);
+    pass.value = '';
+    await renderReady(ok ? undefined : 'Wrong passphrase');
+    if (!ok) pass.focus();
+  };
   $('settings').onclick = () => openPage('/options.html#settings');
   $('profile').onclick = () => openPage('/options.html#profile');
   $('tracker').onclick = () => openPage('/tracker.html');
