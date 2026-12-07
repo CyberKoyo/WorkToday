@@ -64,6 +64,19 @@ async function request(fetchImpl: typeof fetch, apiBase: string, fields: FieldDe
   return data;
 }
 
+// The mapping server's slips, seen live (UKG 2026-12-07): "Former Name" read as the preferred name, an education
+// entry's Description as a job's, "Secondary Phone" as the phone. Checked on cached answers too, so a stored slip stops as well.
+const FORMER = /\b(former|maiden|previous|prior|other|alias|birth)\b/i;
+export function plausible(f: FieldDescriptor, key: ProfileKey | null): ProfileKey | null {
+  const section = f.section ?? '';
+  if (key === 'preferredName' && FORMER.test(f.label)) return null;
+  // A second number box wants a second number; the profile has one (live UKG "Secondary Phone" got it twice).
+  if (key === 'phone' && /\b(secondary|alternate|alternative|other|second|additional)\b|\bphone\s*2\b/i.test(f.label)) return null;
+  if (key?.startsWith('work.') && /educat|school/i.test(section) && !/experience|employ|work/i.test(section)) return null;
+  if (key?.startsWith('edu.') && /experience|employ|work/i.test(section) && !/educat|school/i.test(section)) return null;
+  return key;
+}
+
 export async function mapFields(
   fields: FieldDescriptor[],
   // onFail: the server could not be reached or answered badly. With it, the cached mappings are kept and the rest read
@@ -77,7 +90,7 @@ export async function mapFields(
   const misses: FieldDescriptor[] = [];
   for (const f of fields) {
     const hit = cacheable(f) && cache[cacheKey(f)];
-    if (hit) out.set(f.id, hit); else misses.push(f);
+    if (hit) out.set(f.id, plausible(f, hit)); else misses.push(f);
   }
   if (!misses.length) return out;
 
@@ -97,7 +110,7 @@ export async function mapFields(
   }
 
   for (const f of misses) {
-    const key = byId.get(reps.get(repKey(f))!.id) ?? null;
+    const key = plausible(f, byId.get(reps.get(repKey(f))!.id) ?? null);
     out.set(f.id, key);
     if (key && cacheable(f)) cache[cacheKey(f)] = key;
   }

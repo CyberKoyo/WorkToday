@@ -191,6 +191,17 @@ describe('runAutofill', () => {
       expect(r.attention).toEqual([]); // optional and nothing in the profile: quiet
     }
   });
+  it('a required middle name box takes N/A: the profile has none (live UKG); a prefix or one already filled does not', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map()) });
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>Middle name*</label><input type="text" required></div>
+      <div data-automation-id="formField-b"><label>Middle Initial*</label><input type="text" required value="Q"></div>
+      <div data-automation-id="formField-c"><label>Prefix*</label><input type="text" required></div>`;
+    await runAutofill(d as never);
+    expect(d.fill).toHaveBeenCalledTimes(1);
+    const [f, v] = d.fill.mock.calls[0] as unknown as [{ label: string }, unknown];
+    expect(v).toBe('N/A');
+    expect(f.label).toMatch(/^Middle name/);
+  });
   it('the mapper key gives way to what the label says: GitHub link, current salary, who referred (live Ashby, Teamtailor, Personio)', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'linkedinUrl'], ['wf-1', 'desiredSalary'], ['wf-2', 'referralSource']])) });
     d.profile = { ...d.profile, linkedinUrl: 'https://linkedin.com/in/ada', githubUrl: 'https://github.com/ada', desiredSalary: '90000', referralSource: 'LinkedIn', addressLine1: '1 Main St', city: 'Boston' };
@@ -1043,5 +1054,19 @@ describe('runAutofill fixed answers in a list worded its own way', () => {
     expect(meanings).toHaveBeenCalledWith('Veteran status', expect.arrayContaining(['I am not a protected veteran']), ['not a veteran', 'veteran', 'decline']);
     expect(filled.at(-1)).toBe('I am not a protected veteran');
     expect(r.attention).toHaveLength(0);
+  });
+  it('a Yes/No protected-veteran question: not a veteran is No; a veteran is left to the applicant (live UKG)', async () => {
+    const page = '<label for="v">Are you a protected veteran?</label><select id="v"><option value=""></option><option>Yes</option><option>No</option></select>';
+    for (const [status, want] of [['not a veteran', 'No'], ['veteran', 'veteran']] as const) {
+      const base = deps(); // sets its own page: replaced below
+      document.body.innerHTML = page;
+      const filled: unknown[] = [];
+      const fill = vi.fn(async (_f: unknown, v: unknown) => { filled.push(v); return v === 'Yes' || v === 'No' ? 'filled' : 'no_match'; });
+      await runAutofill({
+        ...base, profile: { ...emptyProfile(), veteranStatus: status, reviewed: true },
+        extract: () => extractGeneric(document.body), map: vi.fn().mockResolvedValue(new Map([['wf-0', 'veteranStatus']])), fill,
+      } as never);
+      expect(filled[0]).toBe(want);
+    }
   });
 });

@@ -315,7 +315,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       const box = f.container.matches('input') ? f.container as HTMLInputElement : f.container.querySelector<HTMLInputElement>('input');
       const left = box?.value.trim().toLowerCase();
       if (box && left && [d.profile.firstName, d.profile.preferredName].some((n) => n?.trim().toLowerCase() === left)) setNativeValue(box, '');
-      result = 'skipped_nonempty';
+      // Required all the same (live UKG): the applicant has none, so "N/A", as they write it.
+      result = f.required && /\bmiddle\b/i.test(f.label) && box && !box.value.trim() ? await d.fill(f, 'N/A', undefined, missed) : 'skipped_nonempty';
     } else if (key === 'resumeFile') {
       if (d.resumeDone) result = 'skipped_nonempty';
       else if (d.resume) result = await d.fillFile(f, d.resume);
@@ -344,6 +345,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       if (raceList) value = racesAnswer(d.profile);
       if (raceChoice) { const r = racesAnswer(d.profile); value = r?.length === 1 ? r[0]! : r?.length ? 'Two or More Races' : value; }
       if (value === null && key === 'previouslyEmployed') value = 'no'; // unset: most applicants never worked there; not Gemini's guess
+      // "Are you a protected veteran?" Yes/No (live UKG): no veteran is a protected one. A veteran may not be: theirs to say.
+      if (key === 'veteranStatus' && value === 'not a veteran' && /^\s*(are|is|were) you\b/i.test(f.label)) value = 'no';
       if (typeof value === 'string' && /^(yes|no)$/.test(value)) value = value === 'yes' ? 'Yes' : 'No'; // as a person types it
       if (key === 'postalCode' && d.profile.city) f.tieBreak = d.profile.city; // one zip can list several towns
       if (key === 'addressLine1' && d.profile.postalCode) f.tieBreak = d.profile.postalCode; // one street, many states

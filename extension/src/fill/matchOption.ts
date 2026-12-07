@@ -58,6 +58,8 @@ function candidatesFor(value: string): string[] {
   return [...new Set(out)];
 }
 
+const MONTH = /^(january|february|march|april|may|june|july|august|september|october|november|december)$/;
+
 // Picks one index from equally good hits, or -1.
 type Pick = (hits: number[]) => number;
 const onlyOne: Pick = (hits) => (hits.length === 1 ? hits[0]! : -1);
@@ -95,6 +97,12 @@ export function matchOption(value: string, options: string[], { ties = 'none', e
   if (ranged !== -1) return ranged;
   const degree = matchDegree(value, options);
   if (degree !== null) return degree;
+  // A month the profile spells out is its short name in a list of short ones (live UKG: "Sep", "Sept").
+  const v = norm(value);
+  if (MONTH.test(v)) {
+    const short = onlyOne(options.flatMap((o, i) => (norm(o).length >= 3 && v.startsWith(norm(o)) ? [i] : [])));
+    if (short !== -1) return short;
+  }
   const strict = matchWith(value, options, onlyOne, employer);
   if (strict !== -1) return strict;
   // "No" in a list of statements is the one that says never or not (live Greenhouse: "I have never worked at

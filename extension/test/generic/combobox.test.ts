@@ -60,6 +60,31 @@ function fakeCxSelect(name: string, options: string[], { searchOnly = false } = 
   return c;
 }
 
+// twitter-typeahead (live UKG Level of Education, 2026-12-07): the input is a combobox naming no popup; typing shows a
+// menu of role-less .tt-suggestion items, matched by prefix; a click puts the item's text in the input.
+function fakeTypeahead(options: string[]) {
+  document.body.insertAdjacentHTML('beforeend', `<div class="form-group"><label id="l-deg" for="deg">Level of Education / Degree</label>
+    <span class="twitter-typeahead"><input id="deg" class="form-control tt-input" role="combobox" aria-autocomplete="list"
+      aria-expanded="false" aria-labelledby="l-deg" placeholder="Choose..."></span></div>`);
+  const input = document.getElementById('deg') as HTMLInputElement;
+  input.addEventListener('input', () => {
+    document.querySelector('.tt-menu')?.remove();
+    const q = input.value.toLowerCase();
+    const menu = document.createElement('div');
+    menu.className = 'tt-menu';
+    for (const o of options.filter((x) => q && x.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)))) {
+      const d = document.createElement('div');
+      d.className = 'tt-suggestion tt-selectable';
+      d.textContent = o;
+      d.addEventListener('click', () => { input.value = o; menu.remove(); });
+      menu.append(d);
+    }
+    input.parentElement!.append(menu);
+    input.setAttribute('aria-expanded', 'true');
+  });
+  return input.closest<HTMLElement>('.form-group')!;
+}
+
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('fillCombobox: Oracle cx-select grid', () => {
@@ -163,6 +188,11 @@ describe('fillCombobox', () => {
     const c = fakeSelect(["Bachelor's Degree", "Master's Degree"]);
     expect(await fillCombobox(c, 'Masters', 200)).toBe('filled');
     expect(comboboxValue(c)).toBe("Master's Degree");
+  });
+  it("searches a typeahead's role-less suggestions: BS is Bachelors (live UKG)", async () => {
+    const c = fakeTypeahead(['Associates', 'Bachelors', 'Doctorate', 'High School', 'Masters', 'PHD', 'Some college', 'Some post college', 'Technical/other training']);
+    expect(await fillCombobox(c, 'BS', 200)).toBe('filled');
+    expect(comboboxValue(c)).toBe('Bachelors');
   });
   it('types to search when the list only appears after typing', async () => {
     const c = fakeSelect(['Stanford University', 'University of Toronto'], { searchOnly: true });

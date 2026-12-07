@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { mapFields, MapError, cacheKey } from '../../src/api/mapClient';
+import { mapFields, MapError, cacheKey, plausible } from '../../src/api/mapClient';
 import { DEFAULT_API_BASE } from '../../src/api/apiBase';
 import { getMapCache, saveMapCache } from '../../src/storage/store';
 import { MAX_FIELDS, MAX_LABEL_LEN, MAX_OPTIONS, type FieldDescriptor } from '@wf/shared';
@@ -101,5 +101,21 @@ describe('mapFields', () => {
     expect(onFail).toHaveBeenCalledWith(expect.objectContaining({ code: 'server' }));
     expect([...out]).toEqual([['wf-0', 'city'], ['wf-1', 'email'], ['wf-2', null]]);
     expect(Object.keys(await getMapCache())).toHaveLength(1);
+  });
+});
+
+describe('plausible', () => {
+  const f = (label: string, section?: string): FieldDescriptor => ({ id: 'x', label, kind: 'text', required: false, section });
+  it("drops the mapping server's live UKG slips, and keeps the right ones", () => {
+    expect(plausible(f('Former Name'), 'preferredName')).toBeNull();
+    expect(plausible(f('Preferred Name'), 'preferredName')).toBe('preferredName');
+    expect(plausible(f('Description', 'Education'), 'work.description')).toBeNull();
+    expect(plausible(f('Description', 'Work Experience'), 'work.description')).toBe('work.description');
+    expect(plausible(f('Major', 'Employment History'), 'edu.fieldOfStudy')).toBeNull();
+    expect(plausible(f('Major', 'Education 2'), 'edu.fieldOfStudy')).toBe('edu.fieldOfStudy');
+    expect(plausible(f('Secondary Phone'), 'phone')).toBeNull();
+    expect(plausible(f('Phone 2'), 'phone')).toBeNull();
+    expect(plausible(f('Primary Phone'), 'phone')).toBe('phone');
+    expect(plausible(f('Mobile phone number'), 'phone')).toBe('phone');
   });
 });
