@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { bytesToBase64 } from './fileCodec';
 
 // Optional passphrase lock for the saved secrets (Gemini key, account password, job loop password). Locked, they sit in
 // storage.local as AES-GCM ciphertext. The key, derived from the passphrase (PBKDF2), lives only in storage.session:
@@ -13,7 +14,8 @@ const KEY = 'vaultKey';
 const CHECK = 'job-application-filler'; // sealed with the key, so a wrong passphrase is told apart from a right one
 const ITERATIONS = 600_000; // OWASP's figure for PBKDF2-HMAC-SHA256
 
-const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b)));
+// In chunks: a backup holds the resumes, too big to spread into one call ("too many function arguments", Firefox).
+const b64 = (b: ArrayBuffer | Uint8Array) => bytesToBase64(new Uint8Array(b));
 const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const isSealed = (v: unknown): v is Sealed =>
   !!v && typeof v === 'object' && typeof (v as Sealed).iv === 'string' && typeof (v as Sealed).ct === 'string';

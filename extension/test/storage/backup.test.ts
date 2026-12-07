@@ -44,6 +44,14 @@ describe('backup', () => {
     expect(await getSheet()).toEqual({ id: 's1' });
   });
 
+  it('exports a backup holding a resume of several MB (Firefox: "too many function arguments")', async () => {
+    const big = 'A'.repeat(3_000_000);
+    await browser.storage.local.set({ resumes: [{ name: 'r.pdf', type: 'application/pdf', dataBase64: big }] });
+    const file = await exportBackup(PASS);
+    fakeBrowser.reset();
+    await importBackup(file, PASS);
+    expect(((await browser.storage.local.get('resumes')).resumes as Array<{ dataBase64: string }>)[0]!.dataBase64).toBe(big);
+  });
   it('seals the secrets under the importing browser\'s own lock, and keeps that lock', async () => {
     const file = await exportBackup(PASS);
     fakeBrowser.reset();
