@@ -136,6 +136,16 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 - Optional host permission `<all_urls>`: requested only when the user presses "Allow on all sites" on the setup page, so
   the banner appears on employers' own careers sites.
 
+**Host permission justification** (one box, max 1000 characters; this is 849):
+
+> worktoday.keikoyoter-ui.workers.dev: the extension's mapping server. It receives form field labels and option texts (never the user's answers) and returns which profile field each one asks for.
+>
+> generativelanguage.googleapis.com: Google Gemini, called with the user's own API key to read their resume and answer or draft application questions.
+>
+> Content script hosts: job application sites (Workday, Greenhouse, Lever, iCIMS, Oracle, SuccessFactors, SmartRecruiters, Ashby, ADP, UKG, Taleo, BrassRing, Avature, Cornerstone, Indeed Apply and the others in the manifest). The script shows the Auto-fill banner on their application pages and fills the form only after the user starts Auto-fill.
+>
+> Optional <all_urls>: requested only when the user presses "Allow on all sites" on the setup page, so the banner also appears on employers' own careers sites.
+
 **Remote code:** No, I am not using remote code.
 
 **Data usage (check these):**
