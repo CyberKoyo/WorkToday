@@ -317,13 +317,15 @@ describe('fillCombobox', () => {
     const degree = box('Degree', ["Associate's degree", "Bachelor's degree", "Master's degree"]);
     expect(await fillGeneric({ id: 'wf-0', label: 'Degree', kind: 'select', required: false, groupIndex: 0, container: degree.c } as never, 'BS', 300)).toBe('filled');
     expect(degree.input.value).toBe("Bachelor's degree");
-    const skills = box('Add skills', ['Python - Errors and Exceptions in Python', 'Programming Languages - Python', 'Scripting Languages - Bash'], true);
+    const skills = box('Add skills', ['Python - Errors and Exceptions in Python', 'Programming Languages - Python', 'Scripting Languages - Bash',
+      'Enterprise Services - VPN', 'VPN Technologies - IPSec', 'Unix Network-Related Software - Metasploit Project', 'Microsoft SQL Server - SQL Server Agent'], true);
     const f = extractGeneric(document.body).find((x) => x.label === 'Add skills')!;
     expect(f.multi).toBe(true);
     const missed: string[] = [];
-    expect(await fillGeneric(f, ['Python', 'Wazuh', 'Bash Scripting'], 300, missed)).toBe('filled');
-    expect(skills.picked).toEqual(['Programming Languages - Python']);
-    expect(missed).toEqual(['Wazuh', 'Bash Scripting']); // "Bash Scripting" is no entry; "Scripting Languages - Bash" is a near miss
+    expect(await fillGeneric(f, ['Python', 'Wazuh', 'Bash Scripting', 'VPNs', 'Metasploit', 'SQL'], 300, missed)).toBe('filled');
+    // Near misses on the entry itself: the singular, and the one entry the answer starts (live 2026-12-06). Not "SQL".
+    expect(skills.picked).toEqual(['Programming Languages - Python', 'Enterprise Services - VPN', 'Unix Network-Related Software - Metasploit Project']);
+    expect(missed).toEqual(['Wazuh', 'Bash Scripting', 'SQL']); // "Bash Scripting" is no entry; "Scripting Languages - Bash" is a near miss
     // "No matches" is an answer, not a wait: at the real timeout, a miss ends well before the 6s search limit.
     const t0 = Date.now();
     expect(await fillCombobox(skills.c, 'Wazuh', 3000, undefined, true)).toBe('no_match');

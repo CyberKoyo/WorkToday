@@ -117,6 +117,16 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
         let i = texts.findIndex((x) => norm(x) === norm(want) || norm(x.split(' - ').at(-1)!) === norm(want)
           || (set === named && norm(x.split(',')[0]!) === norm(want)));
         if (i === -1 && !append) i = matchOption(want, texts);
+        // A list of several choices takes two near misses, judged on the part after the category (live BrassRing):
+        // the singular ("VPNs": "Enterprise Services - VPN"), or the one option the answer starts ("Metasploit":
+        // "Unix Network-Related Software - Metasploit Project"). Never a short answer: "SQL" starts "SQL Server".
+        if (i === -1 && append) {
+          const leaf = texts.map((x) => norm(x.split(' - ').at(-1)!));
+          const w = norm(want);
+          if (/[^s]s$/.test(w)) i = leaf.indexOf(w.slice(0, -1));
+          const starts = leaf.flatMap((x, j) => (w.length >= 5 && x.startsWith(`${w} `) ? [j] : []));
+          if (i === -1 && starts.length === 1) i = starts[0]!;
+        }
         if (i !== -1) return set[i]!;
       }
     }
@@ -141,6 +151,8 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
     return found === 'none' ? null : found;
   };
   if (!hit) hit = await search(state || value);
+  // The list is searched for the singular too: "VPNs" finds nothing, "VPN" finds "Enterprise Services - VPN".
+  if (!hit && append && /[^s]s$/i.test(value.trim())) hit = await search(value.trim().slice(0, -1));
   // "BS" is in no option's text; "Bachelor" is (live BrassRing: "Bachelor's degree").
   const degree = degreeWord(value);
   if (!hit && degree && norm(degree) !== norm(value)) hit = await search(degree);
