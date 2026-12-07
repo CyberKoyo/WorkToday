@@ -23,7 +23,7 @@ export function derivedAnswer(label: string, options: string[] | undefined, p: P
   // "This role requires a: Master's Degree or Equivalent Experience. Do you meet the above experience requirement?"
   const need = /\brequire/i.test(label) && /\bmeet\b/i.test(label) ? parseDegree(label) : null;
   if (need) {
-    const held = p.education.filter((e) => e.endDate && e.endDate <= month).map((e) => parseDegree(e.degree)).filter((d) => !!d);
+    const held = p.education.filter((e) => e.endDate && e.endDate.slice(0, 7) <= month).map((e) => parseDegree(e.degree)).filter((d) => !!d);
     if (held.some((d) => RANK[d.level] >= RANK[need.level])) return 'Yes';
     // Equivalent experience is years of full-time work: internships alone are not it.
     if (p.work.every((w) => /\bintern(ship)?\b/i.test(w.title))) return 'No';

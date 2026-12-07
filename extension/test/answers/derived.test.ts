@@ -39,6 +39,7 @@ describe('derivedAnswer', () => {
     const ms = { ...p, education: [{ ...p.education[0]!, degree: 'MS', endDate: '2025-05' }] };
     expect(derivedAnswer(degree, yn, ms, '2026-12')).toBe('Yes');
     expect(derivedAnswer(degree.replace("Master's", "Bachelor's"), yn, { ...p, education: [{ ...p.education[0]!, endDate: '2026-05' }] }, '2026-12')).toBe('Yes');
+    expect(derivedAnswer(degree, yn, { ...ms, education: [{ ...ms.education[0]!, endDate: '2026-12-15' }] }, '2026-12')).toBe('Yes'); // ends this month, a full date
   });
 });
 

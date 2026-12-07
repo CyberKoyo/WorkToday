@@ -46,12 +46,15 @@ export async function vaultState(): Promise<'off' | 'locked' | 'unlocked'> {
   return !(await vault()) ? 'off' : (await sessionKey()) ? 'unlocked' : 'locked';
 }
 
-/** A stored secret as text: '' while locked, and in any content script. */
-export async function open(v: unknown): Promise<string> {
+/** A stored secret as text: '' while locked, and in any content script. `strict`: throws for a sealed one it cannot
+ * read instead (a backup, which would carry the '' over the real secret). */
+export async function open(v: unknown, strict = false): Promise<string> {
   if (typeof v === 'string') return v;
   if (!isSealed(v)) return '';
   const key = await sessionKey();
-  return key ? decrypt(key, v).catch(() => '') : '';
+  const text = key ? await decrypt(key, v).catch(() => null) : null;
+  if (text === null && strict) throw new Error('This secret cannot be read.');
+  return text ?? '';
 }
 
 /** A secret as it is to be stored: sealed when there is a passphrase. Refuses while locked, so a box that shows empty

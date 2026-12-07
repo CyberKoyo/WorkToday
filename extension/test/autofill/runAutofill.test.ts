@@ -765,6 +765,11 @@ describe('runAutofill', () => {
       profile: { ...emptyProfile(), education: [{ ...inSchool, endDate: '2020-05' }], reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => c[1])).not.toContain('N/A'); // a degree held is not "none"
     fill.mockClear();
+    await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['N/A', "Bachelor's"],
+      profile: { ...emptyProfile(), education: [{ ...inSchool, endDate: `${new Date().toISOString().slice(0, 7)}-01` }], reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).not.toContain('N/A'); // a full date this month is a degree held
+    fill.mockClear();
     // ADP: "highest level of completed education" with an abbreviated high-school choice.
     await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
       options: async () => ['Less than HS Graduate', 'HS Graduate or equivalent', "Bachelor's level degree"],

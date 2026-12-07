@@ -22,6 +22,9 @@ export function withDial(dial: string, phone: string, country = ''): string {
   return `${(nanp && (home || !dial.trim()) ? '+1' : dial.trim())} ${phone.trim()}`.trim();
 }
 
+/** A signature's date box ("Date signed", "Today's date", a bare "Date"): today is its answer. */
+export const SIGN_DATE = /^(today'?s\s+)?date$|\bdate\s+signed\b|\bsignature\s+date\b|\bsigned\s+(on|date)\b/i;
+
 const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
 
 // select2 hides the real <select> and lists its choices from a search as you type (live Avature: School, Language): the
@@ -124,8 +127,10 @@ export async function fillGeneric(f: ExtractedField, value: ProfileValue, timeou
         const el = own<HTMLInputElement>(c, 'input');
         if (!el) return 'error';
         // A site's own default (live Tesla: today's date) is no answer; a freely typed start date is read as a date.
+        // On a signature's date ("Date signed", "Today's date", a bare "Date") today is the answer, so it stays.
         const iso = /^\d{4}-\d{2}(-\d{2})?$/.test(text) ? text : normalizeDate(text);
-        if (el.value && !(el.value === today() && iso)) return 'skipped_nonempty';
+        const signDate = SIGN_DATE.test(f.label.trim());
+        if (el.value && !(el.value === today() && iso && !signDate)) return 'skipped_nonempty';
         if (!iso) return 'no_match';
         setNativeValue(el, el.type === 'month' ? iso.slice(0, 7) : iso.length === 7 ? `${iso}-01` : iso);
         return 'filled';
