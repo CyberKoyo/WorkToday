@@ -188,6 +188,8 @@ const setVault = vaultAction(async () => {
 $('vaultSet').onclick = () => (passphrase().value.length < 10 ? status('Use a passphrase of at least 10 characters.') : setVault());
 $('vaultUnlock').onclick = vaultAction(async () => ((await unlock(passphrase().value)) ? 'Unlocked.' : 'Wrong passphrase.'));
 $('vaultLock').onclick = vaultAction(async () => { await lock(); return 'Locked.'; });
+// Enter in the passphrase box presses its button: Unlock when locked, else Set/Change passphrase.
+passphrase().onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ($('vaultUnlock').hidden ? $('vaultSet') : $('vaultUnlock')).click(); } };
 const vaultOff = vaultAction(async () => {
   if (!confirm('Remove the passphrase? Your key and passwords will be stored unencrypted again.')) return;
   await setPassphrase('');
