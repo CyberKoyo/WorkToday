@@ -251,4 +251,10 @@ describe('smartrecruiters experience and education', () => {
     expect(cards(again)).toEqual([]);
     expect(again.querySelector('oc-experience-edit-form')).not.toBeNull();
   });
+  it("counts an entry saved only when one card names its company and title, as whole words", async () => {
+    const { exp } = load();
+    exp.insertAdjacentHTML('afterbegin', '<div data-test="experience-entry">Help Desk Acme</div><div data-test="experience-entry">SOC Analyst Initechx</div>');
+    await sr.ensureGroups(document, profile());
+    expect(cards(exp)).toHaveLength(4); // Acme / SOC Analyst span two cards; Initech is not Initechx
+  });
 });

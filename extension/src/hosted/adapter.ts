@@ -231,17 +231,28 @@ const taleoAccept = (doc: Document) => doc.querySelector<HTMLElement>('[id$="leg
 // application only once its row's "Select the file" and "Document is a resume" boxes are ticked. A resume the account
 // already holds is ticked, not uploaded again ("This file has already been attached. Overwrite?").
 const taleoFiles = (doc: Document) => [...doc.querySelectorAll<HTMLInputElement>('input[type="checkbox"][id$=":selectionid"]')];
+// Several documents (a cover letter too): the one named as the resume is ticked by taleoAttach, which knows the name.
+const taleoNamed = (b: HTMLInputElement, name: string) =>
+  b.title.endsWith(`: ${name}`) || [...(b.closest('tr')?.querySelectorAll('td') ?? [])].some((c) => clean(c.textContent) === name);
+function taleoTick(pick: HTMLInputElement) {
+  safeClick(pick);
+  const resume = pick.ownerDocument.getElementById(pick.id.replace(/:selectionid$/, ':resumeselectionid')) as HTMLInputElement | null;
+  if (resume && !resume.checked) safeClick(resume);
+}
 async function taleoTickResume(doc: Document) {
   const files = taleoFiles(doc);
-  if (!files.length || files.some((b) => b.checked)) return;
-  const pick = files[0]!;
-  safeClick(pick);
-  const resume = doc.getElementById(pick.id.replace(/:selectionid$/, ':resumeselectionid')) as HTMLInputElement | null;
-  if (resume && !resume.checked) safeClick(resume);
+  if (files.length === 1 && !files[0]!.checked) taleoTick(files[0]!);
 }
 async function taleoAttach(f: ExtractedField, file: File) {
   const doc = f.container.ownerDocument;
-  if (taleoFiles(doc).length) return 'skipped_nonempty' as const; // ticked by prepare
+  const files = taleoFiles(doc);
+  if (files.some((b) => b.checked)) return 'skipped_nonempty' as const; // ticked by prepare, or by the applicant
+  if (files.length) {
+    const mine = files.find((b) => taleoNamed(b, file.name));
+    if (!mine) return 'no_match' as const; // none named as the resume: flagged for the applicant to tick
+    taleoTick(mine);
+    return 'skipped_nonempty' as const; // on the page, so no reload to wait for
+  }
   const r = await fillFileGeneric(f, file);
   if (r === 'filled') doc.querySelector<HTMLElement>('[id$="AttachedFilesBlock-attachFileCommand"]')?.click();
   return r;

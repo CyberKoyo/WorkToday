@@ -107,9 +107,10 @@ async function addSection<T>(doc: Document, name: 'experience' | 'education', en
   const editor = () => sec.querySelector<HTMLElement>(`oc-${name}-edit-form`);
   for (const e of entries.slice(0, MAX_ENTRIES)) {
     if (editor()) return; // the applicant's, or one the site would not save
-    const saved = norm([...sec.querySelectorAll(`[data-test="${name}-entry"]`)].map((c) => c.textContent).join(' '));
+    // Saved when one card holds every key as whole words: "IBM" is not "IBMX", nor a company and a title on two cards.
+    const saved = [...sec.querySelectorAll(`[data-test="${name}-entry"]`)].map((c) => ` ${norm(c.textContent ?? '')} `);
     const k = keys(e).map(norm).filter(Boolean);
-    if (!k.length || k.every((x) => saved.includes(x))) continue;
+    if (!k.length || saved.some((c) => k.every((x) => c.includes(` ${x} `)))) continue;
     sec.querySelector<HTMLElement>(`spl-button[aria-label="Add ${name} entry"]`)?.click();
     const ed = await waitFor(editor, timeoutMs);
     if (!ed) return;
