@@ -12,7 +12,7 @@ import { renderProfileForm, readProfileForm } from '@/src/options/profileForm';
 import { saveProfileForm } from '@/src/options/saveProfileForm';
 import { keepManualAnswers } from '@/src/options/mergeManual';
 import { emptyProfile } from '@/src/profile/profile';
-import { lock, unlock, vaultState } from '@/src/storage/vault';
+import { lock, MIN_PASSPHRASE, unlock, vaultState } from '@/src/storage/vault';
 import { PAID } from '@/src/plan';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -138,7 +138,10 @@ async function init() {
   void autoGmail();
   window.addEventListener('hashchange', route);
   await renderDashboard();
-  browser.storage.onChanged.addListener(() => { void renderDashboard(); }); // an application logged in another tab shows up live
+  browser.storage.onChanged.addListener((changes) => {
+    if (changes.personas) location.reload(); // another tab switched profiles: every box here shows the old one
+    else void renderDashboard(); // an application logged in another tab shows up live
+  });
   await fillSecrets();
   await renderAllowed();
   await renderVault();
@@ -189,7 +192,7 @@ const setVault = vaultAction(async () => {
   return 'Passphrase set. Your key and passwords are stored encrypted.';
 });
 // Checked before vaultAction, whose re-render would close the box being typed in.
-$('vaultSet').onclick = () => (passphrase().value.length < 10 ? status('Use a passphrase of at least 10 characters.') : setVault());
+$('vaultSet').onclick = () => (passphrase().value.length < MIN_PASSPHRASE ? status(`Use a passphrase of at least ${MIN_PASSPHRASE} characters.`) : setVault());
 $('vaultUnlock').onclick = vaultAction(async () => ((await unlock(passphrase().value)) ? 'Unlocked.' : 'Wrong passphrase.'));
 $('vaultLock').onclick = vaultAction(async () => { await lock(); return 'Locked.'; });
 // Enter in the passphrase box presses its button: Unlock when locked, else Set/Change passphrase.
@@ -210,8 +213,10 @@ $('vaultForget').onclick = vaultAction(async () => {
   return 'Cleared. Enter your Gemini key and passwords again.';
 });
 
+let shownProfile = ''; // the select's own value is already the new choice in onchange
 async function renderPersonas() {
   const { active, names } = await profileNames();
+  shownProfile = active;
   $('persona').replaceChildren(...names.map((n) => Object.assign(document.createElement('option'), { value: n, textContent: n })));
   $<HTMLSelectElement>('persona').value = active;
   $<HTMLButtonElement>('personaDelete').disabled = names.length < 2;
@@ -220,10 +225,10 @@ async function renderPersonas() {
 const personaChange = (change: () => Promise<void>) => async () => {
   try { await change(); location.reload(); } catch (e) { status(errorMessage(e)); }
 };
-$('persona').onchange = personaChange(() => switchProfile($<HTMLSelectElement>('persona').value));
+$('persona').onchange = personaChange(() => switchProfile($<HTMLSelectElement>('persona').value, shownProfile));
 $('personaAdd').onclick = personaChange(() => addProfile($<HTMLInputElement>('personaName').value));
 $('personaDelete').onclick = async () => {
-  if (confirm(`Delete the profile ${$<HTMLSelectElement>('persona').value} and its resumes?`)) await personaChange(deleteProfile)();
+  if (confirm(`Delete the profile ${shownProfile} and its resumes?`)) await personaChange(() => deleteProfile(shownProfile))();
 };
 
 // The stored resume versions. One is attached to every application; with several, the banner asks which, once per application.

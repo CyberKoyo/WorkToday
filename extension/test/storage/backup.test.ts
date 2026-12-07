@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { browser } from 'wxt/browser';
 import { exportBackup, importBackup } from '../../src/storage/backup';
@@ -74,5 +74,22 @@ describe('backup', () => {
     await expect(importBackup(file, PASS)).rejects.toThrow(/Unlock/);
     await unlock('lock');
     expect(await getApiKey()).toBe('k-new');
+  });
+
+  it('wants a passphrase of 10 characters to export; imports a file made under a shorter one', async () => {
+    await expect(exportBackup('short')).rejects.toThrow(/at least 10/);
+    const old = JSON.stringify({ format: 'job-application-filler-backup', version: 1, ...(await sealWith('short', JSON.stringify({ profile: { ...emptyProfile(), firstName: 'Old' } }))) });
+    await importBackup(old, 'short');
+    expect((await getProfile())?.firstName).toBe('Old');
+    expect(await getApiKey()).toBe(''); // not in the file: gone
+  });
+  it('a failed import write loses nothing', async () => {
+    const file = await exportBackup(PASS);
+    await saveProfile({ ...emptyProfile(), firstName: 'Kept', reviewed: true });
+    vi.spyOn(browser.storage.local, 'set').mockRejectedValueOnce(new Error('quota'));
+    await expect(importBackup(file, PASS)).rejects.toThrow(/quota/);
+    vi.restoreAllMocks();
+    expect((await getProfile())?.firstName).toBe('Kept');
+    expect(await getApiKey()).toBe('k-123');
   });
 });

@@ -13,6 +13,9 @@ describe('classify', () => {
     ['Acme coding challenge', 'Please complete the HackerRank assessment', 'Screen'],
     ['Offer letter', 'We are pleased to offer you the position', 'Offer'],
     ['Weekly newsletter', 'Top stories', null],
+    ['Interview update', 'Unfortunately we need to reschedule your interview', 'Interview Scheduled'],
+    ['Update', 'Unfortunately, we have decided to go another way.', 'Rejected'],
+    ['Your interview', 'Unfortunately, after your interview we have decided to go another way.', 'Rejected'],
   ])('%s -> %s', (subject, snippet, want) => expect(classify({ subject, snippet })).toBe(want));
 });
 
@@ -30,6 +33,13 @@ describe('applyReplies', () => {
     const apps = [app('a', 'Globex', '2026-11-05', 'Interview Completed')];
     expect(applyReplies(apps, [mail('Globex Talent <talent@globex.com>', 'Update', 'Unfortunately…', '2026-11-20')])[0]?.status).toBe('Rejected');
     expect(applyReplies(apps, [mail('Globex Talent <talent@globex.com>', 'Offer', 'pleased to offer', '2026-11-01')])).toEqual([]);
+  });
+  it('the company as whole words or a domain label, never inside a word', () => {
+    const hit = (company: string, from: string) => applyReplies([app('a', company, '2026-11-01')], [mail(from, 'Interview', 'Pick a time', '2026-11-03')]).length === 1;
+    expect(hit('Ace', 'Grace Hopper <grace@x.com>')).toBe(false);
+    expect(hit('Meta', 'Careers <jobs@metalworks.com>')).toBe(false);
+    expect(hit('Meta', 'Recruiting <jobs@meta.com>')).toBe(true);
+    expect(hit('Acme Corp', 'Careers <jobs@acmecorp.com>')).toBe(true);
   });
   it('a sender domain names the company too; withdrawn rows stay', () => {
     expect(applyReplies([app('a', 'Initech', '2026-11-01')], [mail('Careers <careers@initech.io>', 'Your candidacy', 'not selected', '2026-11-03')])[0]?.status).toBe('Rejected');

@@ -13,6 +13,7 @@ const VAULT = 'vault';
 const KEY = 'vaultKey';
 const CHECK = 'job-application-filler'; // sealed with the key, so a wrong passphrase is told apart from a right one
 const ITERATIONS = 600_000; // OWASP's figure for PBKDF2-HMAC-SHA256
+export const MIN_PASSPHRASE = 10; // the lock's and a backup file's
 
 // In chunks: a backup holds the resumes, too big to spread into one call ("too many function arguments", Firefox).
 const b64 = (b: ArrayBuffer | Uint8Array) => bytesToBase64(new Uint8Array(b));
@@ -73,12 +74,18 @@ export async function unlock(passphrase: string): Promise<boolean> {
 }
 export const lock = () => browser.storage.session.remove(KEY);
 
-/** A new passphrase (a new salt and key, unlocked), or '' for none. The caller re-seals the secrets (setPassphrase). */
-export async function replaceVault(passphrase: string): Promise<void> {
-  if (!passphrase) { await browser.storage.local.remove(VAULT); await lock(); return; }
+/** A new passphrase (a new salt and key, unlocked), or '' for none, stored with the secrets `sealAll` seals under it
+ * (setPassphrase). One write: a crash in between would leave the secrets sealed under a key that is gone. */
+export async function replaceVault(passphrase: string, sealAll: (seal: (text: string) => Promise<string | Sealed>) => Promise<Record<string, unknown>>): Promise<void> {
+  if (!passphrase) {
+    await browser.storage.local.set(await sealAll(async (t) => t)); // plain first: the lock goes once nothing needs it
+    await browser.storage.local.remove(VAULT);
+    await lock();
+    return;
+  }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await derive(passphrase, salt);
-  await browser.storage.local.set({ [VAULT]: { salt: b64(salt), check: await encrypt(key, CHECK) } satisfies Vault });
+  await browser.storage.local.set({ ...(await sealAll((t) => encrypt(key, t))), [VAULT]: { salt: b64(salt), check: await encrypt(key, CHECK) } satisfies Vault });
   await keep(key);
 }
 

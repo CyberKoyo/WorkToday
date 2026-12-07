@@ -75,4 +75,14 @@ describe('vault', () => {
     expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: '', submit: true });
     expect(await getApiKey()).toBe('');
   });
+
+  it('a failed passphrase change keeps the old lock and secrets (one write)', async () => {
+    await setPassphrase(PASS);
+    vi.spyOn(browser.storage.local, 'set').mockRejectedValueOnce(new Error('disk full'));
+    await expect(setPassphrase('a newer passphrase')).rejects.toThrow(/disk full/);
+    vi.restoreAllMocks();
+    await lock();
+    expect(await unlock(PASS)).toBe(true);
+    expect([await getApiKey(), await getAccountPassword(), (await getLoopSettings()).password]).toEqual(['k-123', 'pw-acct', 'pw-loop']);
+  });
 }, 60_000);
