@@ -295,6 +295,21 @@ describe('hosted listing', () => {
     expect(a.gate!(document)).toBeNull(); // once
     expect(a.isFormPage(document)).toBe(false);
   });
+  it('avature: a sign-in given up is not gone back to: too old, or on another posting (live Bloomberg)', () => {
+    const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Profile'))!;
+    const RETURN = 'wf:avature-return';
+    const url = 'https://bloomberg.avature.net/careers/ApplicationForm?jobId=45248';
+    onTestFinished(() => { sessionStorage.clear(); history.pushState({}, '', '/'); });
+    document.body.innerHTML = '<p>Welcome</p>';
+    history.pushState({}, '', '/careers/Profile');
+    sessionStorage.setItem(RETURN, JSON.stringify({ url, at: Date.now() - 16 * 60 * 1000 }));
+    expect(a.gate!(document)).toBeNull();
+    expect(sessionStorage.getItem(RETURN)).toBeNull();
+    sessionStorage.setItem(RETURN, JSON.stringify({ url, at: Date.now() }));
+    history.pushState({}, '', '/careers/ApplicationForm?jobId=99999');
+    expect(a.gate!(document)).toBeNull();
+    expect(sessionStorage.getItem(RETURN)).toBeNull();
+  });
   it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
     load('avature');
     const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=46368'))!;
@@ -311,7 +326,8 @@ describe('hosted listing', () => {
     const a = pickAdapter(new URL('https://smartapply.indeed.com/beta/indeedapply/form/preflight-check'))!;
     expect(a.isFormPage(document)).toBe(true);
     expect(a.gate!(document)?.textContent).toBe('Continue to contact information');
-    for (const [label, pressed] of [['Review details', true], ['Continue', true], ['Submit your application', false]] as const) {
+    for (const [label, pressed] of [['Review details', true], ['Continue', true], ['Submit your application', false],
+      ['Continue to submit', false], ['Continue to apply', false], ['Continue to send your application', false], ['Continue to 2/3', false]] as const) {
       document.body.innerHTML = `<main><h1>Step</h1><button type="button">Go back</button><button type="button">${label}</button></main>`;
       expect(a.gate!(document)?.textContent ?? null).toBe(pressed ? label : null);
     }

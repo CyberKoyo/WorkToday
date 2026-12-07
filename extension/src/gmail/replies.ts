@@ -5,9 +5,10 @@ import { bucket } from '../popup/stats';
 export interface Mail { id: string; from: string; subject: string; snippet: string; at: number }
 
 // Strongest first: "Thank you for applying… unfortunately…" is a rejection; "…we'd like to schedule an interview" an interview.
+// A bare "unfortunately" only when nothing is being scheduled: "Unfortunately we need to reschedule your interview" is not one.
 const KINDS: Array<[string, RegExp]> = [
   ['Offer', /\b(offer letter|pleased to (offer|extend)|extend(ing)? (you )?an? (job )?offer|your offer)\b/i],
-  ['Rejected', /\bunfortunately\b|\bregret to inform\b|\bnot (to )?(be )?mov(e|ing) forward\b|\bdecided to (pursue|proceed|move forward) with other\b|\bno longer (under consideration|being considered)\b|\bwill not be (proceeding|moving)\b|\bposition has been filled\b|\bnot (been )?selected\b/i],
+  ['Rejected', /^(?![^]*\b(re)?schedul)[^]*\bunfortunately\b|\bregret to inform\b|\bnot (to )?(be )?mov(e|ing) forward\b|\bdecided to (pursue|proceed|move forward) with other\b|\bno longer (under consideration|being considered)\b|\bwill not be (proceeding|moving)\b|\bposition has been filled\b|\bnot (been )?selected\b/i],
   ['Screen', /\b(phone|recruiter|initial) (screen|call)\b|\b(online |technical |coding )?assessment\b|\bcoding challenge\b|\bhackerrank\b|\bcodesignal\b|\bcodility\b/i],
   ['Interview Scheduled', /\binterview\b|\bschedule (a|an|your) (call|time|chat|conversation)\b|\byour availability\b/i],
   ['Applied', /\bthank(s| you) for (applying|your application|your interest)\b|\bapplication (has been )?(received|submitted)\b|\bwe('ve| have) received your application\b/i],
@@ -26,11 +27,14 @@ const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const SUFFIX = /\b(inc|llc|ltd|corp|corporation|co|company|plc|gmbh|group|holdings|technologies|the)\b/g;
 const named = (company: string) => words(company).replace(SUFFIX, ' ').replace(/\s+/g, ' ').trim();
 
-/** Whether the email is about this company: its name in the sender, the sender's address or the subject. */
+/** Whether the email is about this company: its name as whole words in the sender or the subject, or as one label of
+ * the sender's domain ("Acme Corp" and careers@acmecorp.com). Never inside a word: "Ace" is not "Grace". */
 function about(m: Mail, company: string): boolean {
   const name = named(company);
   if (name.length < 3) return false;
-  return ` ${words(`${m.from} ${m.subject}`)} `.includes(` ${name} `) || words(m.from).replace(/ /g, '').includes(name.replace(/ /g, ''));
+  const labels = (/@([^\s>]+)/.exec(m.from)?.[1] ?? '').toLowerCase().split('.');
+  return ` ${words(`${m.from} ${m.subject}`)} `.includes(` ${name} `)
+    || [name, words(company)].some((n) => labels.includes(n.replace(/ /g, '')));
 }
 
 /**

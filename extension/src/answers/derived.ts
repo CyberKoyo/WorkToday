@@ -18,8 +18,8 @@ export function derivedAnswer(label: string, options: string[] | undefined, p: P
   // must change it, which is why it is purple (to check); ask in the profile if one says it went wrong.
   if (SANCTIONED.test(label) && /\b(national|citizen)(s|ship)?\s+of\b/i.test(label) && p.usCitizen === 'yes') return 'No';
   // "Are you currently bound by a non-compete agreement?": hardly anyone applying is; No, to check (applicant's choice
-  // 2026-12-06, not in the profile).
-  if (/\bnon-?compete\b/i.test(label)) return 'No';
+  // 2026-12-06, not in the profile). Not "Are you willing to sign one?": a No there refuses it.
+  if (/\bnon-?compete\b/i.test(label) && /\b(bound|subject|party|signed|under)\b/i.test(label) && !/\b(willing|agree)\b/i.test(label)) return 'No';
   // "This role requires a: Master's Degree or Equivalent Experience. Do you meet the above experience requirement?"
   const need = /\brequire/i.test(label) && /\bmeet\b/i.test(label) ? parseDegree(label) : null;
   if (need) {

@@ -87,18 +87,14 @@ export const saveLoopSubmit = async (submit: boolean) => set('loop', { ...(await
 export async function setPassphrase(passphrase: string): Promise<void> {
   if ((await vaultState()) === 'locked') throw new Error('Unlock your saved secrets first.');
   const [api, account, loop] = [await getApiKey(), await getAccountPassword(), await getLoopSettings()];
-  await replaceVault(passphrase);
-  await set(K.apiKey, await seal(api));
-  await set(K.accountPassword, await seal(account));
-  await set('loop', { ...loop, password: await seal(loop.password) });
+  await replaceVault(passphrase, async (seal) =>
+    ({ [K.apiKey]: await seal(api), [K.accountPassword]: await seal(account), loop: { ...loop, password: await seal(loop.password) } }));
 }
 
 /** Forgotten passphrase: drop the lock and the secrets it held (the key and passwords are entered again). */
 export async function forgetSecrets(): Promise<void> {
-  await replaceVault('');
-  await set(K.apiKey, '');
-  await set(K.accountPassword, '');
-  await set('loop', { ...(await getLoopSettings()), password: '' });
+  const loop = await getLoopSettings();
+  await replaceVault('', async () => ({ [K.apiKey]: '', [K.accountPassword]: '', loop: { ...loop, password: '' } }));
 }
 
 export const getSavedAnswers = async () => (await get<Record<string, ProfileValue>>(K.answers)) ?? {};
@@ -112,10 +108,17 @@ export const saveAnswer = (key: string, value: ProfileValue) =>
 interface Persona { profile?: Profile; resumes: StoredFile[] }
 interface Personas { active: string; others: Record<string, Persona> }
 const getPersonas = async (): Promise<Personas> => (await get<Personas>('personas')) ?? { active: 'Main', others: {} };
+// `shown`: the profile the page shows. Another tab may have switched since, and acting then would hit another profile.
+async function personasAsShown(shown?: string): Promise<Personas> {
+  const p = await getPersonas();
+  if (shown !== undefined && shown !== p.active) throw new Error('Profiles changed in another tab: reload this page.');
+  return p;
+}
 const current = async (): Promise<Persona> => ({ profile: await get<Profile>(K.profile), resumes: await getResumes() });
-async function use(p: Persona) {
-  if (p.profile) await saveProfile(p.profile); else await browser.storage.local.remove(K.profile);
-  await saveResumes(p.resumes);
+// The profile taken out and the list, in one write: a crash between them would lose the profile put away.
+async function use(p: Persona, personas: Personas) {
+  await browser.storage.local.set({ ...(p.profile && { [K.profile]: p.profile }), resumes: p.resumes, personas });
+  await browser.storage.local.remove(p.profile ? K.resume : [K.resume, K.profile]);
 }
 
 /** The profile names, the one in use first. */
@@ -125,14 +128,12 @@ export async function profileNames(): Promise<{ active: string; names: string[] 
 }
 
 /** Put the profile in use away under its name and take out `name`'s. */
-export async function switchProfile(name: string): Promise<void> {
-  const p = await getPersonas();
+export async function switchProfile(name: string, shown?: string): Promise<void> {
+  const p = await personasAsShown(shown);
   const next = p.others[name];
   if (name === p.active || !next) return;
   const { [name]: _taken, ...rest } = p.others;
-  const others = { ...rest, [p.active]: await current() };
-  await use(next);
-  await set('personas', { active: name, others });
+  await use(next, { active: name, others: { ...rest, [p.active]: await current() } });
 }
 
 /** A new profile named `name`, starting as a copy of the one in use, and switched to. */
@@ -146,11 +147,10 @@ export async function addProfile(name: string): Promise<void> {
 }
 
 /** Delete the profile in use and switch to another; the last one is never deleted. */
-export async function deleteProfile(): Promise<void> {
-  const p = await getPersonas();
+export async function deleteProfile(shown: string): Promise<void> {
+  const p = await personasAsShown(shown);
   const [name] = Object.keys(p.others).sort();
   if (!name) throw new Error('This is your only profile.');
   const { [name]: next, ...others } = p.others;
-  await use(next!);
-  await set('personas', { active: name, others });
+  await use(next!, { active: name, others });
 }

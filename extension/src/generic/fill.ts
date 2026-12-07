@@ -6,16 +6,20 @@ import { employerHint } from '../tracker/company';
 import { adaptForLabel, formatForPlaceholder, today } from '../fill/dateParts';
 import { comboboxOptions, comboboxValue, fillCombobox } from './combobox';
 import { selectMenu } from './extract';
+import { getProfile } from '../storage/store';
 
 const own = <T extends Element>(c: HTMLElement, sel: string) => (c.matches(sel) ? c : c.querySelector(sel)) as T | null;
 const all = <T extends Element>(c: HTMLElement, sel: string) => [...(c.matches(sel) ? [c as unknown as T] : []), ...c.querySelectorAll<T>(sel)];
 
-/** The number after the box's dial code. A ten-digit number not starting with 0 is North American: "+1" replaces a
- * site's default ("+44" on a US number, live Teamtailor). shortcut: only +1 is known, add others when a profile needs them. */
-export function withDial(dial: string, phone: string): string {
+/** The number after the box's dial code. A ten-digit number not starting with 0 is North American ("+1") when the box
+ * has no code, or when the profile's country is the US or Canada: "+1" then replaces a site's default ("+44" on a US
+ * number, live Teamtailor). Otherwise a site's own code is kept, as an Indian or UK mobile is ten digits too. */
+export function withDial(dial: string, phone: string, country = ''): string {
   if (phone.trim().startsWith('+')) return phone.trim();
   const digits = phone.replace(/\D/g, '');
-  return `${digits.length === 10 && !digits.startsWith('0') ? '+1' : dial} ${phone.trim()}`;
+  const nanp = digits.length === 10 && !digits.startsWith('0');
+  const home = /^(us|usa|united states( of america)?|canada|ca)$/i.test(country.trim());
+  return `${(nanp && (home || !dial.trim()) ? '+1' : dial.trim())} ${phone.trim()}`.trim();
 }
 
 const isYes = (s: string) => /^(yes|true|y)$/i.test(s);
@@ -92,7 +96,7 @@ export async function fillGeneric(f: ExtractedField, value: ProfileValue, timeou
         // A phone box the site starts with its dial code ("+1"; live Teamtailor "+44") holds no number yet (live Recruitee).
         const dial = /^\+\d{1,4}$/.test(el.value.trim()) && (el.type === 'tel' || /phone|mobile|cell/i.test(f.label)) ? el.value.trim() : '';
         if (el.value.trim() && !dial) return 'skipped_nonempty';
-        setNativeValue(el, dial ? withDial(dial, text) : el instanceof HTMLInputElement ? formatForPlaceholder(el.placeholder, text) : text);
+        setNativeValue(el, dial ? withDial(dial, text, (await getProfile())?.country ?? '') : el instanceof HTMLInputElement ? formatForPlaceholder(el.placeholder, text) : text);
         return 'filled';
       }
       case 'select': {

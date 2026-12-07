@@ -132,7 +132,8 @@ const paylocity = genericWith({ sectionOf: (c) => {
 } });
 const indeed = genericWith({});
 const indeedOverview = (doc: Document) => (indeed.isFormPage(doc) ? null
-  : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^(continue( to\b.*)?|review details)$/i.test(clean(b.textContent))) ?? null);
+  : [...doc.querySelectorAll<HTMLElement>('button')].find((b) => /^(continue( to [a-z ]+)?|review details)$/i.test(clean(b.textContent))
+    && !/\b(submit|apply|send)\b/i.test(clean(b.textContent))) ?? null); // never a press that sends the application
 /** A resume box the reader can't see, opened by a styled button: read as the resume field in place of whatever the
  *  reader made of it. */
 function withResume(fields: ExtractedField[], input: HTMLElement | null): ExtractedField[] {
@@ -169,9 +170,10 @@ const avatureLogin = (doc: Document) => /\/login\b/i.test(doc.defaultView?.locat
 // Signing in lands on the account's profile, not the application (live Bloomberg 2026-12-06). The application's address
 // is kept when its Login link is pressed, and the page after the sign-in goes back to it.
 const RETURN = 'wf:avature-return';
+const RETURN_MS = 15 * 60 * 1000; // a sign-in left this long, or another posting opened, is given up
 function avatureGate(doc: Document): HTMLElement | null {
   const login = avatureLoginLink(doc);
-  if (login) { sessionStorage.setItem(RETURN, doc.defaultView!.location.href); return login; }
+  if (login) { sessionStorage.setItem(RETURN, JSON.stringify({ url: doc.defaultView!.location.href, at: Date.now() })); return login; }
   const url = avatureReturnTo(doc);
   if (!url) return null;
   sessionStorage.removeItem(RETURN);
@@ -183,8 +185,15 @@ function avatureGate(doc: Document): HTMLElement | null {
   return back;
 }
 const avatureReturnTo = (doc: Document) => {
-  const url = sessionStorage.getItem(RETURN);
-  return url && !avatureLogin(doc) && doc.defaultView?.location.href !== url ? url : null;
+  let saved: { url?: string; at?: number } | null = null;
+  try { saved = JSON.parse(sessionStorage.getItem(RETURN) ?? 'null'); } catch { /* unreadable: dropped below */ }
+  const here = doc.defaultView?.location.href ?? '';
+  const job = (u: string) => { try { return new URL(u, here).searchParams.get('jobId'); } catch { return null; } };
+  if (!saved?.url || !(Date.now() - (saved.at ?? 0) < RETURN_MS) || (job(here) && job(here) !== job(saved.url))) {
+    sessionStorage.removeItem(RETURN);
+    return null;
+  }
+  return !avatureLogin(doc) && here !== saved.url ? saved.url : null;
 };
 async function avatureSignIn(doc: Document, email: string, password: string, onAttempt: () => void, timeoutMs = 8000): Promise<string | null> {
   const pass = [...doc.querySelectorAll<HTMLInputElement>('input[type="password"]')].find(shownEl);

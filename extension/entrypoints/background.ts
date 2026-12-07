@@ -3,13 +3,13 @@ import { handleMessage } from '@/src/background/handleMessage';
 import { ALL_SITES, type BgMessage } from '@/src/messages';
 import { CONTENT_MATCHES } from '@/src/ats/matches';
 import { flagged, injectManual } from '@/src/background/injectManual';
-import { getApplications } from '@/src/tracker/store';
+import { peekApplications } from '@/src/tracker/store';
 import { followUpDue } from '@/src/popup/stats';
 
 // The toolbar icon counts the applications to follow up on.
 // shortcut: recounted at startup and when the log changes, not at midnight; add the alarms permission if a stale count matters.
 async function badge() {
-  const n = followUpDue(await getApplications(), new Date()).length;
+  const n = followUpDue(await peekApplications(), new Date()).length;
   await (browser.action ?? browser.browserAction).setBadgeText({ text: n ? String(n) : '' });
 }
 

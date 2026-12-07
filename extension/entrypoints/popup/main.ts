@@ -25,12 +25,23 @@ const renderLog = mountTracker(new URLSearchParams(), () => { ($('addBox') as HT
 // Rendered fresh each time it opens, so it never shows a profile switched away from.
 async function toggleProfile() {
   const editing = $('profileEditor').hidden;
-  if (editing) renderProfileForm($('form'), (await getProfile()) ?? emptyProfile(), await getCertProofs());
+  if (editing) {
+    renderProfileForm($('form'), (await getProfile()) ?? emptyProfile(), await getCertProofs());
+    noFilePicker();
+    $('form').querySelector('[data-list="certifications"]')?.after(el('p', { className: 'hint' }, 'Proof files: save, then add them on the ',
+      el('a', { href: '#', textContent: 'Profile page', onclick: (e: Event) => { e.preventDefault(); openPage('/options.html#profile'); } }), '.'));
+  }
   $('profileEditor').hidden = !editing;
   $('main').hidden = editing;
   $('profile-text').textContent = editing ? 'Back' : 'Profile';
   $('profileMsg').hidden = true;
 }
+// Firefox closes the popup when a file picker opens, and the unsaved edits go with it: no picker here. The input stays,
+// hidden, since saving reads the proof already stored from it. Again after "Add certification" makes another.
+function noFilePicker() {
+  for (const f of $('form').querySelectorAll('input[type="file"]')) f.closest('label')!.hidden = true;
+}
+$('form').addEventListener('click', noFilePicker);
 $('saveProfile').onclick = async () => {
   const r = await saveProfileForm($('form'));
   Object.assign($('profileMsg'), { textContent: r.text, className: `alert ${r.ok ? 'ok' : 'bad'}`, hidden: false });
@@ -41,6 +52,7 @@ $('saveProfile').onclick = async () => {
 async function renderReady(note?: string) {
   const [profile, vault] = await Promise.all([getProfile(), vaultState()]);
   ($('unlock') as HTMLFormElement).hidden = vault !== 'locked';
+  if (vault !== 'unlocked') $('unlocked').hidden = true; // locked again (Settings, or the browser restarted)
   $('ready').classList.toggle('off', !profile || vault === 'locked');
   $('ready-text').textContent = note ?? (!profile ? 'No profile yet' : vault === 'locked' ? 'Secrets locked' : 'Ready');
 }
@@ -67,6 +79,7 @@ async function render() {
 }
 // An edit in the log, or one made elsewhere (a reply read from Gmail), moves the tiles and follow-ups too.
 browser.storage.onChanged.addListener((c) => {
+  if ('vault' in c || 'vaultKey' in c) void renderReady(); // locked or unlocked elsewhere (storage/vault)
   if (Object.keys(c).every((k) => k === LOOP_STATUS)) return; // the loop's 5s heartbeat changes no application
   void render(); void renderLog();
 });
@@ -93,7 +106,13 @@ async function init() {
   persona.hidden = !PAID || names.length < 2;
   persona.replaceChildren(...names.map((n) => el('option', { value: n, textContent: n })));
   persona.value = active;
-  persona.onchange = () => { void switchProfile(persona.value); };
+  let shown = active; // the profile this popup shows as in use: another tab's switch is refused, not undone
+  persona.onchange = async () => {
+    try { await switchProfile(persona.value, shown); shown = persona.value; } catch (err) {
+      persona.value = shown;
+      await renderReady(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   // The loop runs in the board's tab with no banner; its progress shows here, live while the popup is open.
   const loop = $('loop') as HTMLButtonElement;
@@ -118,11 +137,13 @@ async function init() {
   const pass = $('passphrase') as HTMLInputElement;
   $('unlock').onsubmit = async (e) => {
     e.preventDefault();
-    const ok = await unlock(pass.value);
+    const typed = pass.value;
     pass.value = '';
-    $('unlocked').hidden = !ok; // in the box's place
-    await renderReady(ok ? undefined : 'Wrong passphrase');
-    if (!ok) pass.focus();
+    let problem = '';
+    try { if (!(await unlock(typed))) problem = 'Wrong passphrase'; } catch (err) { problem = `Could not unlock: ${err instanceof Error ? err.message : String(err)}`; }
+    $('unlocked').hidden = !!problem; // in the box's place
+    await renderReady(problem || undefined);
+    if (problem) pass.focus();
   };
   $('settings').onclick = () => openPage('/options.html#settings');
   $('profile').onclick = () => { void toggleProfile(); };

@@ -8,6 +8,8 @@ export type BgMessage = { type: 'map-fields'; fields: FieldDescriptor[] } | { ty
   | { type: 'submitted'; url: string }
   // Before a fill: whether today's new applications are used up (plan.ts) and this page would start another.
   | { type: 'fill-allowed'; url: string; from?: string }
+  // A fill that filled nothing: the place fill-allowed held for this tab's address goes back.
+  | { type: 'fill-release' }
   // Job loop, sent by the board's tab. `known`: every tab open before this job's Apply was clicked; `url`: a link for the background to open.
   | { type: 'loop-start' } | { type: 'loop-job'; known: number[]; url?: string }
   // Which of a question's options means each fixed answer (never the applicant's own); see api/optionClient.

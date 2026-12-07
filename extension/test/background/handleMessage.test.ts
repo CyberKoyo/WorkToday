@@ -53,6 +53,16 @@ describe('handleMessage', () => {
     expect(await ask()).toBe('Austin, TX (guessed)');
     expect(guess).toHaveBeenCalledWith('Join us in Austin', 'K');
   });
+  it('fill-release gives back the place held for the tab\'s own address only', async () => {
+    const held = async () => Object.keys((await browser.storage.session.get('reservedFills')).reservedFills ?? {});
+    await handleMessage({ type: 'fill-allowed', url: 'https://evil.example/1' }, {}, { url: 'https://acme.com/jobs/77' });
+    expect(await held()).toEqual(['https://acme.com/jobs/77']);
+    await handleMessage({ type: 'fill-release' }, {}, {}); // no tab: nothing to go by
+    await handleMessage({ type: 'fill-release' }, {}, { url: 'https://other.com/jobs/77' });
+    expect(await held()).toEqual(['https://acme.com/jobs/77']);
+    await handleMessage({ type: 'fill-release' }, {}, { url: 'https://acme.com/jobs/77' });
+    expect(await held()).toEqual([]);
+  });
   it('submitted marks the tab, falling back to the frame that asked', async () => {
     const submitted = vi.fn().mockResolvedValue(undefined);
     await handleMessage({ type: 'submitted', url: 'https://boards.greenhouse.io/embed/job_app?token=1' }, { submitted }, { url: 'https://acme.com/careers/1' });

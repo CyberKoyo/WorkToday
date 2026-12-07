@@ -28,7 +28,8 @@ export async function matchMeanings(label: string, options: string[], meanings: 
     const m = ((await res.json()) as { matches?: unknown }).matches;
     if (!Array.isArray(m) || m.length !== meanings.length) return none;
     const matches = m.map((i) => (Number.isInteger(i) && (i as number) >= 0 && (i as number) < options.length ? i as number : null));
-    await saveOptionCache({ ...cache, [key]: matches });
+    // An all-null reply is not kept: the list is asked again next time. saveOptionCache keeps the newest 500.
+    if (matches.some((i) => i !== null)) await saveOptionCache({ ...cache, [key]: matches });
     return matches;
   } catch {
     return none; // the field stays highlighted, as before

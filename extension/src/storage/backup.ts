@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { open, openWith, seal, sealWith, vaultState, type Sealed } from './vault';
+import { MIN_PASSPHRASE, open, openWith, seal, sealWith, vaultState, type Sealed } from './vault';
 
 // Everything in storage.local, for another browser: one file, encrypted under a passphrase of the applicant's choosing.
 // The passphrase lock stays with each browser, so the secrets go in the file as plain text (inside its encryption) and
@@ -24,7 +24,8 @@ async function unlocked() {
 
 /** The backup file's text. */
 export async function exportBackup(passphrase: string): Promise<string> {
-  if (!passphrase) throw new Error('Choose a passphrase for the backup.');
+  // The file holds the key, passwords, profile and resumes. Import takes any passphrase: files made before this rule.
+  if (passphrase.length < MIN_PASSPHRASE) throw new Error(`Use a backup passphrase of at least ${MIN_PASSPHRASE} characters.`);
   await unlocked();
   const data: Data = await browser.storage.local.get(null);
   delete data.vault;
@@ -49,6 +50,8 @@ export async function importBackup(text: string, passphrase: string): Promise<vo
   if (data.loop) data.loop = { ...(data.loop as Data), password: await seal(String((data.loop as Data).password ?? '')) };
   delete data.vault;
   dropTransient(data);
-  await browser.storage.local.clear();
-  await browser.storage.local.set(vault ? { ...data, vault } : data);
+  // Written before anything goes, so a failed write loses nothing; this browser's lock stays.
+  const old = Object.keys(await browser.storage.local.get(null));
+  await browser.storage.local.set(data);
+  await browser.storage.local.remove(old.filter((k) => !(k in data) && k !== 'vault'));
 }

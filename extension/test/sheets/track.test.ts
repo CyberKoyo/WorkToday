@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { fillAllowed, markSubmitted, trackApplication, syncSheet } from '../../src/sheets/track';
+import { fillAllowed, fillReleased, markSubmitted, trackApplication, syncSheet } from '../../src/sheets/track';
 import { getApplications as getTracked } from '../../src/tracker/store';
 import { getApplications, getSheet, saveSheet } from '../../src/storage/store';
 import { HEADER } from '../../src/sheets/sheets';
@@ -108,6 +108,16 @@ describe('one application at several addresses', () => {
     expect((await getApplications())[0]!.seen).toEqual(['https://careers.acme.com/apply/form']);
   });
 
+  it('a full referrer joins only the job it names; an origin-only one, the latest filled on that site', async () => {
+    await trackApplication('A', 'https://www.acme.com/careers/jobs/11111', day);
+    await trackApplication('A', 'https://boards.greenhouse.io/acme/apply/form', later(5), 'https://www.acme.com/careers/jobs/11111');
+    await trackApplication('B', 'https://boards.greenhouse.io/acme/apply/other', later(10), 'https://www.acme.com/careers/jobs/22222');
+    expect((await getApplications()).map((a) => a.name)).toEqual(['A', 'B']); // B: a second job, its own row
+    expect((await getApplications())[0]!.seen).toEqual(['https://boards.greenhouse.io/acme/apply/form']);
+    await trackApplication('C', 'https://jobs.lever.co/acme/apply', later(15), 'https://www.acme.com/');
+    expect((await getApplications()).map((a) => a.name)).toEqual(['A', 'B']); // the referrer names only the site
+  });
+
   it('different jobs stay apart: other ids, a shared portal hash, one path for every job', async () => {
     await trackApplication('A', 'https://paycomonline.net/v4/ats/web.php/portal/ffa4c5ee7003c56e6918c33281b4ad02/jobs/140389', day);
     await trackApplication('B', 'https://paycomonline.net/v4/ats/web.php/portal/ffa4c5ee7003c56e6918c33281b4ad02/jobs/140911', day);
@@ -189,7 +199,9 @@ describe('fillAllowed (15 new applications a day)', () => {
     expect(await fillAllowed(job(16), undefined, day)).toMatchObject({ ok: false, message: expect.stringMatching(/15 applications today/) });
     expect(await fillAllowed(`${job(3)}#review`, undefined, day)).toEqual({ ok: true }); // a later step of the 3rd
     // Careers page's Apply led to another site: the same application, not a new one.
-    expect(await fillAllowed('https://boards.greenhouse.io/acme/jobs/9', 'https://acme.com/careers', day)).toEqual({ ok: true });
+    expect(await fillAllowed('https://boards.greenhouse.io/acme/jobs/9', job(3), day)).toEqual({ ok: true });
+    // Another job on that site led here: a new application.
+    expect(await fillAllowed('https://boards.greenhouse.io/acme/jobs/9', job(16), day)).toMatchObject({ ok: false });
     expect(await fillAllowed(job(16), undefined, new Date(2026, 10, 14, 0, 5))).toEqual({ ok: true });
   });
   it('does not give a fill back when a row is deleted, nor count a step of a logged application', async () => {
@@ -208,5 +220,15 @@ describe('fillAllowed (15 new applications a day)', () => {
     await trackApplication('Engineer', job(50), later); // its row: counted now, no longer reserved
     expect((await fakeBrowser.storage.local.get('dailyApplications')).dailyApplications).toEqual({ date: '2026-11-20', n: 15 });
     expect(await fillAllowed(job(51), undefined, later)).toMatchObject({ ok: false });
+  });
+  it('keeps reservations in storage.session, through a background restart; a fill that filled nothing gives its place back', async () => {
+    const later = new Date(2026, 10, 21, 12);
+    for (let n = 60; n < 74; n++) await trackApplication('Engineer', job(n), later); // 14 started
+    expect(await fillAllowed(job(80), undefined, later)).toEqual({ ok: true });
+    expect(Object.keys((await fakeBrowser.storage.session.get('reservedFills')).reservedFills as object)).toEqual([job(80)]);
+    expect(await fillAllowed(job(81), undefined, later)).toMatchObject({ ok: false });
+    await fillReleased(`${job(80)}#step-1`, later);
+    expect(await fillAllowed(job(81), undefined, later)).toEqual({ ok: true });
+    expect(await fillAllowed(job(82), undefined, new Date(later.getTime() + 11 * 60_000))).toEqual({ ok: true }); // 81's expired
   });
 });

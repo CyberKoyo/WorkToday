@@ -106,9 +106,11 @@ export function matchOption(value: string, options: string[], { ties = 'none', e
   const strict = matchWith(value, options, onlyOne, employer);
   if (strict !== -1) return strict;
   // "No" in a list of statements is the one that says never or not (live Greenhouse: "I have never worked at
-  // Robinhood"); a decline ("I do not wish to answer") is not a no.
+  // Robinhood"); a decline ("I do not wish to answer") or an unsure one ("Not sure") is not a no. "Not applicable" is,
+  // as "N/A" is in the strict match: with no "No" in the list, it is the one that does not apply (applicant's choice 2026-12-07).
   if (norm(value) === 'no') {
-    const i = onlyOne(options.flatMap((o, k) => (/^no\b|\b(never|not)\b/.test(norm(o)) && !/\b(wish|prefer|decline|disclose)\b/.test(norm(o)) ? [k] : [])));
+    const nonAnswer = /\b(wish|prefer|decline|disclose|unsure|not (sure|certain|known))\b/;
+    const i = onlyOne(options.flatMap((o, k) => (/^no\b|\b(never|not)\b/.test(norm(o)) && !nonAnswer.test(norm(o)) ? [k] : [])));
     if (i !== -1) return i;
   }
   if (ties === 'none') return -1;
@@ -131,19 +133,25 @@ const SITE_WORD = /\b(?:careers?|web ?site|site|page|com)\b/;
 // Someone else's site, or not a site: never the employer's own (live RTX: "Job Board - Indeed", "University Career Center").
 const NOT_OWN = /\b(?:job board|boards?|social|media|fairs?|events?|conference|universit(?:y|ies)|campus|college|school|agenc(?:y|ies)|recruiters?|referral|other|internet|search|diversity|linkedin|indeed|glassdoor|monster|dice|handshake|ziprecruiter|careerbuilder|google|facebook|twitter|instagram|youtube|reddit)\b/;
 
+// A domain ("Craigslist.com", "Lever.com") is some site's: the employer's only when it names the employer.
+const DOMAIN = /\b(?:com|net|org|io)\b/;
+const employerKey = (employer: string) => employer.toLowerCase().replace(/[^a-z0-9]/g, '');
+// The words before "Career Site" name whose site it is; an employer known only by a longer slug still contains them
+// (live ADP: ncsp=confidentialwwt beside "WWT Career Site" and "Softchoice Career Site").
+const lead = (o: string) => o.split(/ (?:careers?|web ?site|site|page|com)\b/)[0]!.replace(/ /g, '');
+const namesEmployer = (o: string, name: string) => !!name
+  && (o.replace(/ /g, '').includes(name) || (lead(o).length >= 3 && !/^(?:our|the|jobs?|web)$/.test(lead(o)) && name.includes(lead(o))));
+
 /** Index of the employer's own site among `opts` (normalized), best tier first: named for the employer, "company" or
- * "corporate", a careers page, then any website ("Website", live NVIDIA). -1 when a tier holds more than one. */
+ * "corporate", a careers page, then a bare "Website" (live NVIDIA). -1 when a tier holds more than one. */
 function ownSite(opts: string[], employer: string): number {
-  const name = employer.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const name = employerKey(employer);
   const site = opts.map((o) => SITE_WORD.test(o) && !NOT_OWN.test(o));
-  // The words before "Career Site" name whose site it is; an employer known only by a longer slug still contains them
-  // (live ADP: ncsp=confidentialwwt beside "WWT Career Site" and "Softchoice Career Site").
-  const lead = (o: string) => o.split(/ (?:careers?|web ?site|site|page|com)\b/)[0]!.replace(/ /g, '');
   const tiers: Array<(o: string) => boolean> = [
-    (o) => !!name && (o.replace(/ /g, '').includes(name) || (lead(o).length >= 3 && !/^(?:our|the|jobs?|web)$/.test(lead(o)) && name.includes(lead(o)))),
-    (o) => /\b(?:company|corporate|employer|our)\b/.test(o),
-    (o) => /\bcareers?\b/.test(o),
-    () => true,
+    (o) => namesEmployer(o, name),
+    (o) => /\b(?:company|corporate|employer|our)\b/.test(o), // a domain saying so too ("Bloomberg.com/company - Careers", live Avature)
+    (o) => !DOMAIN.test(o) && /\bcareers?\b/.test(o),
+    (o) => /^(?:web ?site|site|web ?page|page)$/.test(o), // never "Newspaper Website": that names another's
   ];
   for (const tier of tiers) {
     const hits = opts.flatMap((o, i) => (site[i] && tier(o) ? [i] : []));
@@ -206,7 +214,9 @@ function matchWith(value: string, rawOptions: string[], pick: Pick, employer = '
     // Without a career site, the employer's plain website ("Corewell Health website", live Workday) — never a job board's.
     if (/\bcareers?\b/.test(cands[0]!)) {
       const generic = /\b(?:careers?|job|jobs|board|posting|other|social|internet|diversity|search)\b/;
-      const j = uniqueIndex(opts, (o) => { const m = o.match(/^(.+) web ?site$/); return !!m && !generic.test(m[1]!); });
+      // With the employer known, only its own ("Newspaper Website" is the paper's).
+      const name = employerKey(employer);
+      const j = uniqueIndex(opts, (o) => { const m = o.match(/^(.+) web ?site$/); return !!m && !generic.test(m[1]!) && (!name || namesEmployer(o, name)); });
       if (j !== -1) return j;
     }
   }
