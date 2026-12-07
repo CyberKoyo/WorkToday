@@ -135,5 +135,5 @@ export const markSubmitted = (url: string, now = new Date()) => serial(async () 
   if (!app || app.date === date) return;
   await saveApplications(apps.map((a) => (a === app ? { ...a, date } : a)));
   const row = (await getTracked()).find((r) => r.url === app.url); // read after: it copies a new logged row in first
-  if (row) await updateApplication({ ...row, date });
+  if (row) await updateApplication({ id: row.id, date }); // only the date: an edit made meanwhile stays
 });

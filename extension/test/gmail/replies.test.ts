@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { applyReplies, classify, type Mail } from '../../src/gmail/replies';
 import type { Application } from '../../src/tracker/store';
 
-const app = (id: string, company: string, date: string, status = 'Applied'): Application => ({ id, title: 'SWE Intern', company, date, salary: '', location: '', status });
+const app = (id: string, company: string, date: string, status = 'Applied', title = 'SWE Intern'): Application => ({ id, title, company, date, salary: '', location: '', status });
 const mail = (from: string, subject: string, snippet: string, day: string, id = subject): Mail => ({ id, from, subject, snippet, at: new Date(`${day}T12:00`).getTime() });
 
 describe('classify', () => {
@@ -44,5 +44,19 @@ describe('applyReplies', () => {
   it('a sender domain names the company too; withdrawn rows stay', () => {
     expect(applyReplies([app('a', 'Initech', '2026-11-01')], [mail('Careers <careers@initech.io>', 'Your candidacy', 'not selected', '2026-11-03')])[0]?.status).toBe('Rejected');
     expect(applyReplies([app('a', 'Initech', '2026-11-01', 'Withdrawn')], [mail('Careers <careers@initech.io>', 'x', 'unfortunately', '2026-11-03')])).toEqual([]);
+  });
+  it('of several applications at the company, the one whose title the email names; the newest when none or several are', () => {
+    const apps = [app('a', 'Acme', '2026-10-01', 'Applied', 'Security Analyst'), app('b', 'Acme', '2026-11-01', 'Applied', 'Data Engineer')];
+    const reply = (subject: string) => applyReplies(apps, [mail('Acme <jobs@acme.com>', subject, 'Unfortunately…', '2026-11-10')]).map((a) => a.id);
+    expect(reply('Your Security Analyst application')).toEqual(['a']);
+    expect(reply('Your application')).toEqual(['b']);
+  });
+  it('fills `matched` with the emails that found an application, moved on or not', () => {
+    const matched = new Set<string>();
+    applyReplies([app('a', 'Acme', '2026-11-01', 'Rejected')], [
+      mail('Acme <jobs@acme.com>', 'Interview', 'Pick a time', '2026-11-03', 'm1'),
+      mail('Globex <jobs@globex.com>', 'Interview', 'Pick a time', '2026-11-03', 'm2'),
+    ], matched);
+    expect([...matched]).toEqual(['m1']);
   });
 });

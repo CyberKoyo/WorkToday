@@ -51,4 +51,12 @@ describe('tracker store', () => {
     const d = new Date();
     expect(today()).toBe(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   });
+  it('every page copies a logged row with the same id, so an update by id from any of them lands', async () => {
+    await fakeBrowser.storage.local.set({ applications: [{ name: 'Engineer', url: 'https://jobs.lever.co/globex/1', date: '2026-11-02' }] });
+    const [peeked] = await peekApplications(); // the row another page's copy makes
+    const [copy] = await getApplications();
+    expect(copy!.id).toBe(peeked!.id);
+    await updateApplication({ id: peeked!.id, date: '2026-11-05' });
+    expect(await getApplications()).toEqual([{ ...copy, date: '2026-11-05' }]);
+  });
 });
