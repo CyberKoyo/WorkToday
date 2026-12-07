@@ -38,8 +38,9 @@ const fill: AtsAdapter['fill'] = async (f, value, timeoutMs, missed) => {
 
 // Live Lockheed Martin: choosing the file first opens a privacy agreement ("I Agree"), and the resume is taken only
 // once it is agreed to. Agreed for the applicant (their choice, 2026-12-05) and reported on the banner as a consent.
+// Once agreed, the dialog stays in the page, hidden by visibility and opacity (live 2026-12-07): those count as closed.
 const agreement = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('[role="dialog"]')]
-  .find((d) => d.checkVisibility?.() !== false && /\bI agree\b/i.test(d.textContent ?? '')) ?? null;
+  .find((d) => d.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false && /\bI agree\b/i.test(d.textContent ?? '')) ?? null;
 async function attachResume(f: ExtractedField, file: File) {
   const doc = f.container.ownerDocument;
   const r = await fillFileGeneric(f, file);

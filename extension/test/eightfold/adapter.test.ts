@@ -51,4 +51,19 @@ describe('eightfold adapter (live ST Microelectronics apply form)', () => {
     expect(resume!.consented).toBe(true);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
+  it('an agreement hidden by visibility, not removed, counts as agreed (live Lockheed Martin 2026-12-07)', async () => {
+    load();
+    const [resume] = eightfold.extract(document);
+    const input = resume!.container.querySelector('input[type="file"]')!;
+    input.addEventListener('change', () => {
+      document.body.insertAdjacentHTML('beforeend', '<div role="dialog">Privacy Notice <button>Cancel</button><button> I Agree </button></div>');
+      const d = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      let agreed = false;
+      // jsdom has no checkVisibility: this one answers as Chrome does for visibility:hidden.
+      d.checkVisibility = (o?: CheckVisibilityOptions) => !(agreed && o?.visibilityProperty);
+      d.querySelectorAll<HTMLElement>('button')[1]!.onclick = () => { agreed = true; };
+    });
+    expect(await eightfold.fillFile(resume!, new File(['x'], 'r.pdf'))).toBe('filled');
+    expect(resume!.consented).toBe(true);
+  });
 });
