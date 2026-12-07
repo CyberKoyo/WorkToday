@@ -15,13 +15,15 @@ import type { AutofillReport } from './runAutofill';
 import { asksIdentity } from '../generic/adapter';
 import { getApplications as getTracked, today } from '../tracker/store';
 import { alreadyApplied, likelyApplied } from '../tracker/seen';
+import { pageJobTitle } from '../tracker/title';
 import { confirmsSubmit } from '../tracker/sent';
 import type { BgMessage } from '../messages';
 
 // Past applications this job may be, as a line for the banner. Read once per page: the steps after it reuse it.
 async function seenNotice(): Promise<string> {
   const logged = await getApplications(); // first and alone: it moves old tracker rows out, once
-  const hits = likelyApplied(document.title, location.href, today(), logged, await getTracked());
+  const text = `${document.title}\n${document.body?.innerText ?? ''}`;
+  const hits = likelyApplied(pageJobTitle(document) || document.title, location.href, today(), logged, await getTracked(), text);
   return hits.length ? `You may have applied here before:\n${hits.map((h) => `• ${h.title}${h.company ? ` at ${h.company}` : ''} (${[h.date, h.status].filter(Boolean).join(', ')})`).join('\n')}` : '';
 }
 

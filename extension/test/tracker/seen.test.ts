@@ -33,6 +33,23 @@ describe('likelyApplied', () => {
     const tracked = [{ title: 'SOC Analyst Intern', company: 'Tenet', date: '2026-03-01' }, { title: 'Data Analyst', company: 'Acme', date: '2026-03-02' }];
     expect(likelyApplied('SOC Analyst Intern - Tenet Careers', url, '2026-11-19', [], tracked).map((s) => s.title)).toEqual(['SOC Analyst Intern']);
   });
+  it('UKG: the same title at another company, or a longer title that merely contains it, is not this job', () => {
+    const url = 'https://recruiting2.ultipro.com/ACME1000ACME/JobBoard/abc/OpportunityDetail?opportunityId=1';
+    const tracked = [
+      { title: 'Cybersecurity Intern', company: 'Globex', date: '2026-12-02', status: 'Applied' },
+      { title: 'Cybersecurity Intern', company: 'Umbrella Labs', date: '2026-12-01', status: 'Rejected' },
+      { title: 'Cybersecurity Intern', company: 'Initrode', date: '2026-11-01', status: 'Applied' },
+    ];
+    const logged = [{ name: 'Enterprise Technology Intern (Computer Science, Cybersecurity, Information Systems/MIS) | Apply', url: 'https://x.fa.us2.oraclecloud.com/job/9', date: '2026-11-26' }];
+    expect(likelyApplied('Cybersecurity Intern', url, '2026-12-07', logged, tracked, 'Cybersecurity Intern\nInitrode Systems is hiring')
+      .map((s) => s.company)).toEqual(['Initrode']);
+  });
+  it('a company counts as named only as whole words, and a withheld one never', () => {
+    const url = 'https://recruiting2.ultipro.com/ACME1000ACME/JobBoard/abc/OpportunityDetail?opportunityId=1';
+    const tracked = ['Format', 'Dmar', 'Confidential', 'Initrode'].map((company) => ({ title: 'Cybersecurity Intern', company, date: '2026-10-01' }));
+    const text = 'Cybersecurity Intern at Initrode. Informative ad marketing. Your data is kept confidential.';
+    expect(likelyApplied('Cybersecurity Intern', url, '2026-12-07', [], tracked, text).map((s) => s.company)).toEqual(['Initrode']);
+  });
 });
 
 describe('alreadyApplied', () => {
