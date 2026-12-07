@@ -3,6 +3,7 @@ import { ALL_SITES, type LoopReply } from '../messages';
 import { drive } from '../autofill/loop';
 import { log, type Step } from '../autofill/loopPage';
 import { injectManual } from './injectManual';
+import { getApplications } from '../storage/store';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const tabIds = async () => (await browser.tabs.query({})).map((t) => t.id!);
@@ -15,6 +16,16 @@ function step(clickApply: boolean, since: number): Promise<Step> | 'inject' | nu
   const g = globalThis as { __wfMounted?: { loopStep(clickApply: boolean, since: number): Promise<Step> } };
   const m = Object.hasOwn(g, '__wfMounted') && typeof g.__wfMounted?.loopStep === 'function' ? g.__wfMounted : undefined;
   return m ? m.loopStep(clickApply, since) : window === window.top ? 'inject' : null;
+}
+
+/** A filled job's tab logs its row a moment after it reports (live Lever: half a second). Waited for, so the next job's
+ *  already-applied check counts that row as a past application rather than as the next job's own. */
+export async function rowLogged(since: number, read: () => Promise<Array<{ at?: number }>> = getApplications, wait = sleep): Promise<boolean> {
+  for (let i = 0; i < 10; i++) {
+    if ((await read()).some((a) => (a.at ?? 0) >= since)) return true;
+    await wait(500);
+  }
+  return false;
 }
 
 export async function loopStart(): Promise<LoopReply> {
@@ -45,6 +56,7 @@ export async function loopJob(msg: { known: number[]; url?: string }, boardId: n
     return steps;
   });
   log(`tab ${job} ended:`, outcome);
+  if (outcome === 'filled' || outcome === 'sent') await rowLogged(since);
   await browser.tabs.update(boardId, { active: true }).catch(() => {}); // board closed: its loop is gone with it
   return { ok: true, known: await tabIds(), outcome };
 }
