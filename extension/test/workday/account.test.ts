@@ -31,6 +31,18 @@ describe('workday account step', () => {
     expect([val('email'), val('password'), val('verifyPassword'), val('beecatcher')]).toEqual(['a@b.co', 'pw-1', 'pw-1', '']);
     expect(presses).toBe(0); // a scripted press is ignored live, and waiting on it sent the applicant to Sign In
   });
+  it('opens the email form from the sign-in chooser, then signs in once (live NVIDIA 2026-12-07)', async () => {
+    document.body.innerHTML = '<button data-automation-id="GoogleSignInButton">Sign in with Google</button>'
+      + '<button data-automation-id="SignInWithEmailButton">Sign in with email</button>';
+    expect(accountPage(document)).toBe('signin');
+    onPress('SignInWithEmailButton', () => {
+      document.body.innerHTML = SIGNIN;
+      onPress('signInSubmitButton', () => { document.body.dataset.sent = `${val('email')}/${val('password')}`; document.body.innerHTML = ''; });
+    });
+    let attempts = 0;
+    expect(await fillAccount(document, 'a@b.co', 'pw-1', () => { attempts++; }, 500)).toBeNull();
+    expect([document.body.dataset.sent, attempts]).toEqual(['a@b.co/pw-1', 1]);
+  });
   it('signs in on the Sign In form', async () => {
     document.body.innerHTML = SIGNIN;
     let attempts = 0;
