@@ -674,6 +674,19 @@ describe('runAutofill', () => {
     // The applicant's own initial stays. Taleo's Prefix got the name the same way (live 2026-12-06: "Koyo Koyo Koyo Keiter").
     expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q', '']);
   });
+  it('a Title list (Mr., Ms.) follows the gender, to check; with none it is left (live Oracle)', async () => {
+    const base = deps();
+    for (const [gender, want] of [['male', 'Mr.'], ['female', 'Ms.'], ['', null]] as const) {
+      document.body.innerHTML = `<div><label for="t">Title</label><select id="t"><option></option><option>Dr.</option><option>Mr.</option>
+        <option>Ms.</option><option>Mrs.</option></select></div>`;
+      const fill = vi.fn().mockResolvedValue('filled');
+      const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, answer: vi.fn().mockResolvedValue(new Map()),
+        map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.title']])), options: async () => ['', 'Dr.', 'Mr.', 'Ms.', 'Mrs.'],
+        profile: { ...emptyProfile(), gender, reviewed: true } } as never);
+      expect(fill.mock.calls.map((c) => c[1])).toEqual(want ? [want] : []);
+      expect(r.answered!.length).toBe(want ? 1 : 0);
+    }
+  });
   it("highest level of education achieved, no degree finished: the list's no-degree choice, to check (live BrassRing)", async () => {
     const base = deps();
     document.body.innerHTML = `<div data-automation-id="formField-a"><label>What is your highest level of education achieved?*</label>

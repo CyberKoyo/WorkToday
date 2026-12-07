@@ -237,6 +237,12 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // A phone's device type has no profile value; the number is the applicant's mobile (live Workday "Phone Device Type").
     const phoneType = (f.kind === 'select' || f.kind === 'radio')
       && (/\bphone\b.*\btype\b|\bdevice\s+type\b/i.test(f.label) || (/^type$/i.test(f.label.trim()) && /phone/i.test(f.section ?? '')));
+    // A title list (Mr., Ms.) follows the profile's gender, to check (live Oracle: "Title" left blank). No gender, no pick.
+    const titleList = (f.kind === 'select' || f.kind === 'radio') && /^(name\s+)?(title|salutation|prefix)$/i.test(f.label.trim())
+      ? f.options ?? (await d.options?.(f).catch(() => []) ?? []) : [];
+    const titles = titleList.some((o) => /^mr\.?$/i.test(o.trim()));
+    if (titles) key = null;
+    const title = !titles ? '' : titleList.find((o) => ({ male: /^mr\.?$/i, female: /^ms\.?$/i, 'non-binary': /^mx\.?$/i } as Record<string, RegExp>)[d.profile.gender]?.test(o.trim())) ?? '';
     // The box after a catch-all pick ("If you responded "other"…", "If your institution was not listed…") takes the real answer.
     const followUp = otherAnswer !== null && (f.kind === 'text' || f.kind === 'textarea') && /\b(other|not listed)\b/i.test(f.label);
     // The detail box after a sponsorship question ("If yes, what type of visa?") when the applicant needs none.
@@ -281,6 +287,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       const pick = options.find((o) => /\b(high school|secondary|ged|hs)\b/i.test(o) && !/\b(less than|some|no)\b/i.test(o))
         ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
       result = pick ? await d.fill(f, pick, undefined, missed) : 'no_match';
+      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+    } else if (title) {
+      result = await d.fill(f, title, undefined, missed);
       if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
     } else if (middleName) {
       // Nothing to put there, nor for Gemini to guess. The first name an earlier run left in it (live Taleo keeps it
