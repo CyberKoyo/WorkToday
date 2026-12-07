@@ -100,6 +100,31 @@ describe('oracle adapter', () => {
       ${['City', 'County', 'State', 'Postal Code'].map((l, i) => `<div class="input-row"><label for="a${i}" class="input-row__label">${l}</label><input id="a${i}" type="text"></div>`).join('')}</div>`;
     expect(oracle.extract(document).map((x) => x.label)).toEqual(['Postal Code', 'City', 'County', 'State']);
   });
+  it('a saved city that hides the zip is cleared and the zip searched again (live JPMC: "New York City" left only 10259)', async () => {
+    document.body.innerHTML = `<button id="city-1-reset-button" aria-label="Remove value for the City field."></button>
+      <div class="cx-select-container"><input id="zip" role="combobox" aria-controls="zip-listbox" aria-expanded="false"></div>
+      <input name="city">`;
+    let city = 'New York City';
+    document.getElementById('city-1-reset-button')!.addEventListener('click', () => { city = ''; });
+    const input = document.getElementById('zip') as HTMLInputElement;
+    input.addEventListener('input', () => {
+      document.getElementById('zip-listbox')?.remove();
+      const zips = city ? ['10259, New York City, New York, NY'] : ['11372, Jackson Heights, Queens, NY'];
+      document.body.insertAdjacentHTML('beforeend', `<div role="grid" id="zip-listbox">${zips.filter((z) => z.includes(input.value))
+        .map((z) => `<div role="row"><div role="gridcell">${z}</div></div>`).join('')}</div>`);
+      document.querySelectorAll('#zip-listbox [role="gridcell"]').forEach((cell) => cell.addEventListener('click', () => {
+        input.value = cell.textContent!;
+        // Oracle fills the city from the zip a moment later; the fill waits for it.
+        setTimeout(() => { document.querySelector<HTMLInputElement>('input[name="city"]')!.value = 'New York'; }, 100);
+      }));
+      input.setAttribute('aria-expanded', 'true');
+    });
+    const zip = { id: 'zip', label: 'Postal Code', kind: 'select', required: true, groupIndex: 0, container: input.parentElement!, tieBreak: 'Jackson Heights' } as const;
+    expect(await oracle.fill(zip, '11372', 200)).toBe('filled');
+    expect(city).toBe('');
+    expect(input.value).toBe('11372, Jackson Heights, Queens, NY');
+    expect(document.querySelector<HTMLInputElement>('input[name="city"]')!.value).toBe('New York');
+  });
   it('step key follows the route and first section', () => {
     expect(oracle.stepKey(document)).toBe(`${CX}/apply/section/1|Contact Information`);
   });

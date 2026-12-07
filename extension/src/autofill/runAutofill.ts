@@ -1,5 +1,6 @@
 import type { FieldDescriptor, ProfileKey } from '@wf/shared';
 import { toDescriptor, type ExtractedField, type FillResult } from '../ats/field';
+import { derivedAnswer } from '../answers/derived';
 import { resolveProfileValue, asksHispanicYesNo, asksRaces, hispanicAnswer, racesAnswer, standardKey, plausibleKey, type Profile, type ProfileValue } from '../profile/profile';
 import type { AtsAdapter } from '../ats/types';
 import { CHOICES } from '../options/profileForm';
@@ -22,7 +23,7 @@ export const openFields = (fields: ExtractedField[]) =>
 export const revealed = (before: Set<string>, now: Set<string>) => [...now].some((k) => !before.has(k));
 export interface AutofillReport {
   filled: number; skipped: number; attention: ExtractedField[]; missed: string[]; reloading?: boolean;
-  recalled?: number; answered?: ExtractedField[]; answerError?: string;
+  recalled?: number; answered?: ExtractedField[]; gemini?: number; answerError?: string;
   /** Nothing was left for the applicant, so Auto-fill pressed Next. */
   advanced?: boolean;
   /** Required consent boxes ticked for the applicant, highlighted for reading. */
@@ -67,7 +68,9 @@ const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a
 /** A question for Gemini. `flag`: highlight it when Gemini has no answer either. `keyed`: its profile value already failed. */
 interface Leftover { flag: boolean; keyed: boolean }
 
-// Amber: needs an answer. Blue: answered for the applicant (Gemini, or a default); check before submitting.
+// Amber: needs an answer. Blue: Gemini's answer, or a consent or signature made for the applicant. Purple: the extension's
+// own answer, worked out from the profile or a default. Check blue and purple before submitting.
+const RULE = '#8b5cf6';
 // "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?", and a
 // conflict-of-interest disclosure (live Greenhouse Robinhood: "any Personal/Familial Relationships …; any Outside
 // Business Activities …").
@@ -152,11 +155,14 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (agreement) key = null;
     // A box that asks a question in words ("Why are you interested in this role?") is an essay, never a profile field:
     // a key the mapper once guessed for it would keep the draft from ever being written (its answers are cached).
-    if (f.kind === 'textarea' && !f.profileKey && (/\?\s*$/.test(f.label) || /^(why|describe|explain|tell (us|me))\b/i.test(f.label))) key = null;
+    // A plain fact asked in a box stays its field (live ADP: "What is your desired salary?" in a textarea).
+    if (f.kind === 'textarea' && !f.profileKey && !standardKey(f.label) && (/\?\s*$/.test(f.label) || /^(why|describe|explain|tell (us|me))\b/i.test(f.label))) key = null;
     // Diversity checkboxes (live Oracle): a list of races, and a lone "I am Hispanic or Latino." box.
     const raceList = f.kind === 'checkbox' && !!f.options && asksRaces(f.label);
     const hispanicBox = f.kind === 'checkbox' && !f.options && /hispanic|latin[oa]/i.test(f.container.textContent ?? '');
-    if (raceList || hispanicBox) key = 'ethnicity';
+    // A one-choice race list apart from ethnicity (live Avature Bloomberg: "Race:" after "Not Hispanic or Latino").
+    const raceChoice = (f.kind === 'select' || f.kind === 'radio') && asksRaces(f.label) && !/\bethnic/i.test(f.label);
+    if (raceList || hispanicBox || raceChoice) key = 'ethnicity';
     // A phone number's country list; the mapper reads it as a country code and leaves it out (live Greenhouse).
     if (f.kind === 'select' && f.section === 'Phone' && /^country(\s+code)?$/i.test(f.label)) key = 'country';
     // The mapper reads "What is your Current Degree Program?" as the field of study (live Workday RTX).
@@ -164,7 +170,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // The mapper reads "Pronouns" as the preferred name (live Ashby).
     if (key === 'preferredName' && /\bpronouns?\b/i.test(f.label)) key = null;
     // The profile has no middle name; the mapper says first or preferred name (live Paylocity, Taleo, Oracle, Dayforce).
-    const middleName = /\bmiddle\s+(name|initial)\b/i.test(f.label) && !f.profileKey;
+    // Nor a name prefix or suffix: Taleo's "Prefix" got the first name too (live 2026-12-06: "Koyo Koyo Koyo Keiter").
+    const middleName = (/\bmiddle\s+(name|initial)\b/i.test(f.label) || /^(name\s+)?(prefix|suffix)$/i.test(f.label.trim())) && !f.profileKey;
     if (middleName) key = null;
     // The profile has no minor; the mapper says the field of study (live Dayforce).
     if (/\bminor\b/i.test(f.label) && key === 'edu.fieldOfStudy') key = null;
@@ -236,6 +243,15 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // A phone's device type has no profile value; the number is the applicant's mobile (live Workday "Phone Device Type").
     const phoneType = (f.kind === 'select' || f.kind === 'radio')
       && (/\bphone\b.*\btype\b|\bdevice\s+type\b/i.test(f.label) || (/^type$/i.test(f.label.trim()) && /phone/i.test(f.section ?? '')));
+    // A title list (Mr., Ms.) follows the profile's gender, to check (live Oracle: "Title" left blank). No gender, no pick.
+    const titleList = (f.kind === 'select' || f.kind === 'radio') && /^(name\s+)?(title|salutation|prefix)$/i.test(f.label.trim())
+      ? f.options ?? (await d.options?.(f).catch(() => []) ?? []) : [];
+    const titles = titleList.some((o) => /^mr\.?$/i.test(o.trim()));
+    if (titles) key = null;
+    const title = !titles ? '' : titleList.find((o) => ({ male: /^mr\.?$/i, female: /^ms\.?$/i, 'non-binary': /^mx\.?$/i } as Record<string, RegExp>)[d.profile.gender]?.test(o.trim())) ?? '';
+    // A Yes/No question the profile settles needs no Gemini (live Avature: an office-days requirement "with or without
+    // accommodation", sanctioned countries, a degree requirement). shortcut: radio lists only; a select's options are read late.
+    const derived = !key && !f.profileKey && f.kind === 'radio' ? derivedAnswer(f.label, f.options, d.profile, new Date().toISOString().slice(0, 7)) : null;
     // The box after a catch-all pick ("If you responded "other"…", "If your institution was not listed…") takes the real answer.
     const followUp = otherAnswer !== null && (f.kind === 'text' || f.kind === 'textarea') && /\b(other|not listed)\b/i.test(f.label);
     // The detail box after a sponsorship question ("If yes, what type of visa?") when the applicant needs none.
@@ -276,9 +292,17 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       if (result === 'filled' && signs) { report.signed = true; flag(f, '#3b82f6'); }
     } else if (noDegreeYet) {
       const options = f.options ?? (await d.options?.(f).catch(() => []) ?? []);
-      const pick = options.find((o) => /\b(high school|secondary|ged)\b/i.test(o)) ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
+      // "HS Graduate or equivalent", not "Less than HS Graduate" (live ADP 2026-12-06).
+      const pick = options.find((o) => /\b(high school|secondary|ged|hs)\b/i.test(o) && !/\b(less than|some|no)\b/i.test(o))
+        ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
       result = pick ? await d.fill(f, pick, undefined, missed) : 'no_match';
-      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
+    } else if (derived) {
+      result = await d.fill(f, derived, undefined, missed);
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
+    } else if (title) {
+      result = await d.fill(f, title, undefined, missed);
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
     } else if (middleName) {
       // Nothing to put there, nor for Gemini to guess. The first name an earlier run left in it (live Taleo keeps it
       // in the account: "Koyo Koyo Keiter") is ours to clear.
@@ -300,16 +324,19 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     } else if (!key && (f.kind === 'radio' || f.kind === 'select') && CONFLICT_REFERRAL.test(f.label)) {
       // Nothing in the profile says, and hardly anyone is: No, highlighted to check (live Avature).
       result = await d.fill(f, 'No', undefined, missed);
-      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
     } else if (key) {
       let value: ProfileValue | null = resolveProfileValue(d.profile, key, f.groupIndex);
       if (key === 'ethnicity' && typeof value === 'string' && (hispanicBox || asksHispanicYesNo(f.label))) value = hispanicAnswer(value);
       // "Ethnicity" whose only answers are Hispanic or not (live Taleo; race is its own question): the matching one.
-      else if (key === 'ethnicity' && typeof value === 'string' && f.options?.some((o) => /^not hispanic/i.test(o))) {
+      // A dropdown lists its options only when read (live Avature Bloomberg: "Ethnicity:" left blank).
+      else if (key === 'ethnicity' && typeof value === 'string' && !raceList && !raceChoice
+        && (f.options ?? (f.kind === 'select' ? await d.options?.(f).catch(() => []) ?? [] : [])).some((o) => /^not hispanic/i.test(o))) {
         const h = hispanicAnswer(value);
         value = h === 'Yes' ? 'Hispanic or Latino' : h === 'No' ? 'Not Hispanic or Latino' : 'decline';
       }
       if (raceList) value = racesAnswer(d.profile);
+      if (raceChoice) { const r = racesAnswer(d.profile); value = r?.length === 1 ? r[0]! : r?.length ? 'Two or More Races' : value; }
       if (value === null && key === 'previouslyEmployed') value = 'no'; // unset: most applicants never worked there; not Gemini's guess
       if (typeof value === 'string' && /^(yes|no)$/.test(value)) value = value === 'yes' ? 'Yes' : 'No'; // as a person types it
       if (key === 'postalCode' && d.profile.city) f.tieBreak = d.profile.city; // one zip can list several towns
@@ -334,9 +361,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       if (shorter && shorter !== (value as string).trim() && (result = await d.fill(f, shorter, undefined, missed)) === 'filled'
         && !(f.tieBreak && String(readAnswer(f) ?? '').toLowerCase().includes(f.tieBreak.toLowerCase()))) {
         report.answered!.push(f);
-        flag(f, '#3b82f6');
+        flag(f, RULE);
       }
-      if (assumed && result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); } // not the applicant's words: to check
+      if (assumed && result === 'filled') { report.answered!.push(f); flag(f, RULE); } // not the applicant's words: to check
       // A school or referral source missing from a fixed list takes the list's catch-all; the applicant should know
       // (live Ashby: no career-site choice among "How did you hear", so "Other" and its follow-up box).
       const catchAll = key === 'edu.school' ? 'Not listed' : key === 'referralSource' ? 'Other' : null;
@@ -366,7 +393,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // Which of the employer's sites: none matches the answer word for word, any careers site is how they came.
     if (sourceFollowUp && result === 'no_match') {
       const career = (f.options ?? (await d.options?.(f).catch(() => []) ?? [])).find((o) => /\bcareers?\b/i.test(o));
-      if (career && (await d.fill(f, career, undefined, missed)) === 'filled') { result = 'filled'; report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (career && (await d.fill(f, career, undefined, missed)) === 'filled') { result = 'filled'; report.answered!.push(f); flag(f, RULE); }
     }
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).
     if (result === 'no_match' && readAnswer(f) !== null) result = 'skipped_nonempty';
@@ -433,7 +460,7 @@ async function answerLeftovers(d: AutofillDeps, fields: Map<ExtractedField, Left
     const a = answers.get(f.id);
     const result = a ? await d.fill(f, f.kind === 'checkbox' || f.multi ? a : a[0]!, undefined, []) : 'no_match';
     report.log!.push(`gemini ${f.id} choices=${f.options?.length ?? 'none'} -> ${a ? result : 'no answer'}`);
-    if (result === 'filled') { report.filled++; report.answered!.push(f); flag(f, '#3b82f6'); }
+    if (result === 'filled') { report.filled++; report.answered!.push(f); report.gemini = (report.gemini ?? 0) + 1; flag(f, '#3b82f6'); }
     else if (how.flag) { report.attention.push(f); flag(f); }
   }
 }
@@ -445,7 +472,9 @@ export function formatReport(r: AutofillReport): string {
   const gone = [...new Set(r.missed)];
   const missed = gone.length ? ` Not added, fill in by hand: ${gone.slice(0, 8).join(', ')}${gone.length > 8 ? ` and ${gone.length - 8} more` : ''}.` : '';
   const recalled = r.recalled ? ` ${r.recalled} from your saved answers.` : '';
-  const answered = r.answered?.length ? ` Answered ${r.answered.length} for you (blue): check them.` : '';
+  // The extension's own answers (purple) apart from Gemini's (blue).
+  const own = (r.answered?.length ?? 0) - (r.gemini ?? 0);
+  const answered = r.answered?.length ? ` Answered ${[own ? `${own} for you (purple)` : '', r.gemini ? `${r.gemini} by Gemini (blue)` : ''].filter(Boolean).join(', ')}: check them.` : '';
   const failed = r.answerError ? ` Gemini could not answer the rest: ${r.answerError}` : '';
   const accepted = r.accepted ? ` Ticked ${r.accepted} required consent box${r.accepted > 1 ? 'es' : ''} (blue): read what you are agreeing to.` : '';
   const signed = r.signed ? ' Signed the e-signature with your name (blue): read what you are signing.' : '';

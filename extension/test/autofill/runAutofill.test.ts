@@ -365,7 +365,7 @@ describe('runAutofill', () => {
     expect(r.answered!.map((f) => f.id)).toEqual(['wf-1']);
     expect(box('b').style.outline).toContain('#3b82f6');
     expect(r.attention.map((f) => f.id)).toEqual(['wf-3', 'wf-2']);
-    expect(formatReport(r)).toBe('Filled 2 fields. 1 from your saved answers. Answered 1 for you (blue): check them. 0 already had values. 2 need your attention (highlighted). Review, then continue.');
+    expect(formatReport(r)).toBe('Filled 2 fields. 1 from your saved answers. Answered 1 by Gemini (blue): check them. 0 already had values. 2 need your attention (highlighted). Review, then continue.');
   });
   it('asks Gemini to draft an empty essay box (blue); one already written or about pay is left alone', async () => {
     const base = deps();
@@ -659,18 +659,72 @@ describe('runAutofill', () => {
       profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
     expect(r.signed).toBeFalsy();
   });
-  it('a middle-name box is never filled or sent to Gemini; the first name an earlier run left there is cleared (live Taleo)', async () => {
+  it('a middle-name or prefix box is never filled or sent to Gemini; the first name an earlier run left there is cleared (live Taleo)', async () => {
     const base = deps();
     document.body.innerHTML = `<div data-automation-id="formField-a"><label>Middle Name</label><input type="text" value="Koyo"></div>
-      <div data-automation-id="formField-b"><label>Middle Initial</label><input type="text" value="Q"></div>`;
+      <div data-automation-id="formField-b"><label>Middle Initial</label><input type="text" value="Q"></div>
+      <div data-automation-id="formField-c"><label>Prefix</label><input type="text" value="Koyo"></div>`;
     const fill = vi.fn().mockResolvedValue('filled');
     const answer = vi.fn().mockResolvedValue(new Map());
     await runAutofill({ ...base, extract: () => extractFields(document), fill, answer,
-      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null]])),
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'firstName'], ['wf-1', null], ['wf-2', 'preferredName']])),
       profile: { ...emptyProfile(), firstName: 'Koyo', lastName: 'Keiter', reviewed: true } } as never);
     expect(fill).not.toHaveBeenCalled();
     expect(answer).not.toHaveBeenCalled();
-    expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q']); // the applicant's own initial stays
+    // The applicant's own initial stays. Taleo's Prefix got the name the same way (live 2026-12-06: "Koyo Koyo Koyo Keiter").
+    expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q', '']);
+  });
+  it('questions the profile settles fill without Gemini (live Avature, ADP)', async () => {
+    const base = deps();
+    const radio = (n: number, label: string) => `<fieldset><legend>${label}</legend><input type="radio" name="q${n}" id="q${n}y" value="1"><label for="q${n}y">Yes</label>
+      <input type="radio" name="q${n}" id="q${n}n" value="2"><label for="q${n}n">No</label></fieldset>`;
+    document.body.innerHTML = '<form>' + radio(0, 'Have you been employed by Bloomberg? This includes full-time, temporary/contract and internship positions.')
+      + radio(1, 'This role currently requires the ability to be in-person in the office:4 days per week Are you able to meet this requirement with or without reasonable accommodation?')
+      + radio(2, 'Are you living in or are you currently physically located in any of the following countries or regions: Cuba, Iran, North Korea?')
+      + '<label for="s">What is your desired salary?</label><textarea id="s"></textarea></form>';
+    const answer = vi.fn().mockResolvedValue(new Map());
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.forms[0]!), fill: fillGeneric, answer,
+      map: vi.fn().mockResolvedValue(new Map()),
+      profile: { ...emptyProfile(), country: 'United States', desiredSalary: '85000', reviewed: true } } as never);
+    expect(answer).not.toHaveBeenCalled();
+    expect(formatReport(r)).toContain('Answered 2 for you (purple): check them.'); // none by Gemini
+    // The extension's own answers are purple, Gemini's blue (live Avature: one blue for both read as Gemini calls).
+    expect(document.querySelector<HTMLElement>('fieldset:nth-of-type(2)')!.style.outline).toContain('#8b5cf6');
+    expect([...document.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.id)).toEqual(['q0n', 'q1y', 'q2n']);
+    expect(document.querySelector('textarea')!.value).toBe('85000');
+    expect(r.attention).toHaveLength(0);
+  });
+  it('an "Ethnicity:" dropdown of Hispanic or not takes the matching one (live Avature Bloomberg)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<div><label for="e">Ethnicity:</label><select id="e"><option>Select an option</option><option>Decline to Identify</option>
+      <option>Hispanic or Latino</option><option>Not Hispanic or Latino</option></select></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['Decline to Identify', 'Hispanic or Latino', 'Not Hispanic or Latino'],
+      profile: { ...emptyProfile(), ethnicity: 'asian', reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).toEqual(['Not Hispanic or Latino']);
+    // The "Race:" list it then shows: one race, or "Two or More Races" for several.
+    for (const [profile, want] of [[{ ethnicity: 'asian' }, 'asian'], [{ ethnicity: 'asian', races: 'asian, white' }, 'Two or More Races']] as const) {
+      document.body.innerHTML = `<div><label for="r">Race:</label><select id="r"><option>Select an option</option><option>Asian</option>
+        <option>Two or More Races</option><option>White</option></select></div>`;
+      const fill2 = vi.fn().mockResolvedValue('filled');
+      await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fill2, map: vi.fn().mockResolvedValue(new Map()),
+        options: async () => ['Asian', 'Two or More Races', 'White'], profile: { ...emptyProfile(), ...profile, reviewed: true } } as never);
+      expect(fill2.mock.calls.map((c) => c[1])).toEqual([want]);
+    }
+  });
+  it('a Title list (Mr., Ms.) follows the gender, to check; with none it is left (live Oracle)', async () => {
+    const base = deps();
+    for (const [gender, want] of [['male', 'Mr.'], ['female', 'Ms.'], ['', null]] as const) {
+      document.body.innerHTML = `<div><label for="t">Title</label><select id="t"><option></option><option>Dr.</option><option>Mr.</option>
+        <option>Ms.</option><option>Mrs.</option></select></div>`;
+      const fill = vi.fn().mockResolvedValue('filled');
+      const r = await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, answer: vi.fn().mockResolvedValue(new Map()),
+        map: vi.fn().mockResolvedValue(new Map([['wf-0', 'work.title']])), options: async () => ['', 'Dr.', 'Mr.', 'Ms.', 'Mrs.'],
+        profile: { ...emptyProfile(), gender, reviewed: true } } as never);
+      expect(fill.mock.calls.map((c) => c[1])).toEqual(want ? [want] : []);
+      expect(r.answered!.length).toBe(want ? 1 : 0);
+    }
   });
   it("highest level of education achieved, no degree finished: the list's no-degree choice, to check (live BrassRing)", async () => {
     const base = deps();
@@ -688,6 +742,12 @@ describe('runAutofill', () => {
       options: async () => ['N/A', "Bachelor's"],
       profile: { ...emptyProfile(), education: [{ ...inSchool, endDate: '2020-05' }], reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => c[1])).not.toContain('N/A'); // a degree held is not "none"
+    fill.mockClear();
+    // ADP: "highest level of completed education" with an abbreviated high-school choice.
+    await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['Less than HS Graduate', 'HS Graduate or equivalent', "Bachelor's level degree"],
+      profile: { ...emptyProfile(), education: [inSchool], reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).toEqual(['HS Graduate or equivalent']);
   });
   it('uploads the resume once per run, never to a cover-letter box (live Oracle: resume attached twice)', async () => {
     const base = deps();

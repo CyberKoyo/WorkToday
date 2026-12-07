@@ -166,6 +166,26 @@ function avatureLoginLink(doc: Document): HTMLElement | null {
 }
 const avatureLogin = (doc: Document) => /\/login\b/i.test(doc.defaultView?.location.pathname ?? '')
   && [...doc.querySelectorAll('input[type="password"]')].filter(shownEl).length === 1;
+// Signing in lands on the account's profile, not the application (live Bloomberg 2026-12-06). The application's address
+// is kept when its Login link is pressed, and the page after the sign-in goes back to it.
+const RETURN = 'wf:avature-return';
+function avatureGate(doc: Document): HTMLElement | null {
+  const login = avatureLoginLink(doc);
+  if (login) { sessionStorage.setItem(RETURN, doc.defaultView!.location.href); return login; }
+  const url = avatureReturnTo(doc);
+  if (!url) return null;
+  sessionStorage.removeItem(RETURN);
+  const back = doc.createElement('a');
+  back.href = url;
+  back.textContent = 'Back to your application';
+  back.hidden = true;
+  doc.body.append(back);
+  return back;
+}
+const avatureReturnTo = (doc: Document) => {
+  const url = sessionStorage.getItem(RETURN);
+  return url && !avatureLogin(doc) && doc.defaultView?.location.href !== url ? url : null;
+};
 async function avatureSignIn(doc: Document, email: string, password: string, onAttempt: () => void, timeoutMs = 8000): Promise<string | null> {
   const pass = [...doc.querySelectorAll<HTMLInputElement>('input[type="password"]')].find(shownEl);
   const form = pass?.form ?? doc;
@@ -303,9 +323,10 @@ export const HOSTED: AtsAdapter[] = [
     isFormPage: (doc) => asksIdentity(doc) || (!!doc.querySelector('#applyForm #ApplyPageHead') && brassring.isFormPage(doc)),
     extract: (doc) => withBrassringResume(brassring.extract(doc), doc), fillFile: brassringResume, ensureGroups: brassringRows },
   { ...avature, id: 'avature', accountOnForm: true, detect: (u) => /\.avature\.net$/.test(u.hostname),
-    gate: avatureLoginLink, accountPage: (doc) => (avatureLogin(doc) ? 'signin' : null), account: avatureSignIn,
-    // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form.
-    isFormPage: (doc) => !!avatureResume(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),
+    gate: avatureGate, accountPage: (doc) => (avatureLogin(doc) ? 'signin' : null), account: avatureSignIn,
+    // Its later steps (Questions, Finalize) ask no name or email; every step is its wizard form. Its login page is
+    // none of these, yet the banner must show there to sign in (live 2026-12-06).
+    isFormPage: (doc) => !!avatureResume(doc) || avatureLogin(doc) || !!avatureReturnTo(doc) || asksIdentity(doc) || (!!doc.querySelector('form.tpt_wizard') && avature.isFormPage(doc)), extract: (doc) => withRequirement(withResume(avature.extract(doc), avatureResume(doc))),
     nextButton: (doc) => (avatureResume(doc) ? doc.getElementById('uploadFileResume') : nextButton(doc)),
     // Its phone box takes digits only ("Please enter digits only"), though its own resume reading fills it as
     // "(555) 010-0199"; the country code is its own picker.

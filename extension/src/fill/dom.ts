@@ -13,6 +13,15 @@ export type ValueEl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
 export const asText = (v: ProfileValue) => (Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'yes' : 'no') : v);
 
+/** Leave a box so a page that keeps a value only on focus loss (Workday) commits it. blur() fires nothing while the
+ *  browser window is unfocused (the applicant in another window: live NVIDIA 2026-12-07), so then send the events. */
+export function leave(el: HTMLElement) {
+  el.blur();
+  if (document.hasFocus()) return;
+  el.dispatchEvent(new FocusEvent('blur'));
+  el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+}
+
 export function rawSet(el: ValueEl, value: string) {
   // React-controlled inputs ignore el.value = x; call the prototype setter so React sees the change.
   const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set;

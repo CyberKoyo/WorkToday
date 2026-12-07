@@ -123,12 +123,16 @@ const STANDARD: Array<[ScalarKey, RegExp]> = [
   ['usCitizen', /\bcitizen of the (u\.?\s?s\.?a?|united states)\b|\b(u\.?\s?s\.?|united states|american) citizen\b/i],
   // The mapper leaves out "Tell us how you first discovered this job" (live Avature).
   ['referralSource', /\bhow (did )?you (first )?discover(ed)?\b/i],
-  ['disabilityStatus', /^disability status$/i], // the name the generic reader gives the federal form's unlabelled choices
+  // Live ADP: "What is your desired salary?" asked in a textarea, read as an essay. Never the current salary.
+  ['desiredSalary', /\b(desired|expected)\s+(annual\s+)?(salary|compensation|pay)\b|\bsalary\s+(expectations?|requirements?)\b/i],
+  ['disabilityStatus', /^disability status$/i],
+  ['ethnicity', /^ethnicity\s*:?$/i], // live Avature Bloomberg: "Ethnicity: // the name the generic reader gives the federal form's unlabelled choices
   ['governmentEmployee', /\b(federal|government)\b.*\b(civilian|military)\b.*\bemployee\b/i],
   // "by / at / here": "Have you ever worked with Python?" is not about this company.
   ['previouslyEmployed', /\b(previously|ever|formerly|before)\b.*\b(employed|worked|intern(ship|ed)?)\b.*\b(by|at|here|for us)\b|\bformer (employee|intern)\b|\b(previously|ever|formerly)\b.*\b(an? )?(employee|intern|contractor) (of|at|with)\b/i],
   // "worked for" a named company (Workday: "Have you previously worked for Acme?"), not "for a government agency".
-  ['previouslyEmployed', /\b(?:[Pp]reviously|[Ee]ver|[Ff]ormerly)\b.*\bworked for (?:[Tt]he )?[A-Z]|\bworked for (?:[Tt]he )?[A-Z][\w&.'-]*(?: [A-Z][\w&.'-]*)* (?:before|previously)\b/],
+  // …or "been employed by" one (live Avature: "Have you been employed by Bloomberg?").
+  ['previouslyEmployed', /\b(?:[Pp]reviously|[Ee]ver|[Ff]ormerly)\b.*\bworked for (?:[Tt]he )?[A-Z]|\b[Hh]ave you (?:ever )?been employed (?:by|at|with) (?:[Tt]he )?[A-Z]|\bworked for (?:[Tt]he )?[A-Z][\w&.'-]*(?: [A-Z][\w&.'-]*)* (?:before|previously)\b/],
 ];
 export const standardKey = (label: string): ScalarKey | null => STANDARD.find(([, re]) => re.test(label))?.[0] ?? null;
 
@@ -140,7 +144,7 @@ const YES_NO_TOPIC: Partial<Record<ScalarKey, RegExp>> = {
   over18: /\b(18|eighteen)\b|\bage\b|\bminor\b/i,
   under40: /\b(40|forty)\b|\bage\b/i,
   willingToRelocate: /relocat|\bmove\b/i,
-  previouslyEmployed: /\b(previous(ly)?|former(ly)?|ever|before|past)\b.*\b(employ|work|intern)/i,
+  previouslyEmployed: /\b(previous(ly)?|former(ly)?|ever|before|past)\b.*\b(employ|work|intern)|\bhave you been employed\b/i,
   relatedToEmployee: /relat|family|relative|spouse/i,
   backgroundCheckConsent: /background|screen|check/i,
   usCitizen: /citizen/i,
