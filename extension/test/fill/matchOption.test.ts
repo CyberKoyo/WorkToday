@@ -40,7 +40,7 @@ describe('matchOption', () => {
       'I currently work at Robinhood in a contractor role', 'I have previously worked at Robinhood in a contractor role', 'I have never worked at Robinhood'], 4],
     ['no', ['Yes, I have worked here', 'I have never worked here', 'I do not wish to answer'], 1],
     // A non-answer is not a no.
-    ['no', ['Yes', 'Not applicable'], -1], ['no', ['Yes', 'Not sure'], -1],
+    ['no', ['Yes', 'Not applicable'], 1], ['no', ['Yes', 'N/A'], 1], ['no', ['Yes', 'Not sure'], -1],
     ['no', ['Yes, now', 'Not at this time'], 1],
     ['not a veteran', ['I am on active duty', 'I am part of the national guard or on reserve', 'I have never served in the military',
       'I identify as a protected veteran', 'I identify as a non-protected veteran', 'I identify in multiple military status categories', "I don't wish to answer"], 2],

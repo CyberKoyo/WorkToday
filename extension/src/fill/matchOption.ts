@@ -106,9 +106,10 @@ export function matchOption(value: string, options: string[], { ties = 'none', e
   const strict = matchWith(value, options, onlyOne, employer);
   if (strict !== -1) return strict;
   // "No" in a list of statements is the one that says never or not (live Greenhouse: "I have never worked at
-  // Robinhood"); a decline ("I do not wish to answer") or a non-answer ("Not applicable", "Not sure") is not a no.
+  // Robinhood"); a decline ("I do not wish to answer") or an unsure one ("Not sure") is not a no. "Not applicable" is,
+  // as "N/A" is in the strict match: with no "No" in the list, it is the one that does not apply (applicant's choice 2026-12-07).
   if (norm(value) === 'no') {
-    const nonAnswer = /\b(wish|prefer|decline|disclose|unsure|not (applicable|sure|certain|known))\b/;
+    const nonAnswer = /\b(wish|prefer|decline|disclose|unsure|not (sure|certain|known))\b/;
     const i = onlyOne(options.flatMap((o, k) => (/^no\b|\b(never|not)\b/.test(norm(o)) && !nonAnswer.test(norm(o)) ? [k] : [])));
     if (i !== -1) return i;
   }
