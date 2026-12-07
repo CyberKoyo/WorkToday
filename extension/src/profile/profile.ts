@@ -125,7 +125,8 @@ const STANDARD: Array<[ScalarKey, RegExp]> = [
   ['referralSource', /\bhow (did )?you (first )?discover(ed)?\b/i],
   // Live ADP: "What is your desired salary?" asked in a textarea, read as an essay. Never the current salary.
   ['desiredSalary', /\b(desired|expected)\s+(annual\s+)?(salary|compensation|pay)\b|\bsalary\s+(expectations?|requirements?)\b/i],
-  ['disabilityStatus', /^disability status$/i], // the name the generic reader gives the federal form's unlabelled choices
+  ['disabilityStatus', /^disability status$/i],
+  ['ethnicity', /^ethnicity\s*:?$/i], // live Avature Bloomberg: "Ethnicity: // the name the generic reader gives the federal form's unlabelled choices
   ['governmentEmployee', /\b(federal|government)\b.*\b(civilian|military)\b.*\bemployee\b/i],
   // "by / at / here": "Have you ever worked with Python?" is not about this company.
   ['previouslyEmployed', /\b(previously|ever|formerly|before)\b.*\b(employed|worked|intern(ship|ed)?)\b.*\b(by|at|here|for us)\b|\bformer (employee|intern)\b|\b(previously|ever|formerly)\b.*\b(an? )?(employee|intern|contractor) (of|at|with)\b/i],

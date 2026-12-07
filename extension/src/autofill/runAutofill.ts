@@ -325,7 +325,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       let value: ProfileValue | null = resolveProfileValue(d.profile, key, f.groupIndex);
       if (key === 'ethnicity' && typeof value === 'string' && (hispanicBox || asksHispanicYesNo(f.label))) value = hispanicAnswer(value);
       // "Ethnicity" whose only answers are Hispanic or not (live Taleo; race is its own question): the matching one.
-      else if (key === 'ethnicity' && typeof value === 'string' && f.options?.some((o) => /^not hispanic/i.test(o))) {
+      // A dropdown lists its options only when read (live Avature Bloomberg: "Ethnicity:" left blank).
+      else if (key === 'ethnicity' && typeof value === 'string' && !raceList
+        && (f.options ?? (f.kind === 'select' ? await d.options?.(f).catch(() => []) ?? [] : [])).some((o) => /^not hispanic/i.test(o))) {
         const h = hispanicAnswer(value);
         value = h === 'Yes' ? 'Hispanic or Latino' : h === 'No' ? 'Not Hispanic or Latino' : 'decline';
       }

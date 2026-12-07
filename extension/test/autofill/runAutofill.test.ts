@@ -691,6 +691,16 @@ describe('runAutofill', () => {
     expect(document.querySelector('textarea')!.value).toBe('85000');
     expect(r.attention).toHaveLength(0);
   });
+  it('an "Ethnicity:" dropdown of Hispanic or not takes the matching one (live Avature Bloomberg)', async () => {
+    const base = deps();
+    document.body.innerHTML = `<div><label for="e">Ethnicity:</label><select id="e"><option>Select an option</option><option>Decline to Identify</option>
+      <option>Hispanic or Latino</option><option>Not Hispanic or Latino</option></select></div>`;
+    const fill = vi.fn().mockResolvedValue('filled');
+    await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill, map: vi.fn().mockResolvedValue(new Map()),
+      options: async () => ['Decline to Identify', 'Hispanic or Latino', 'Not Hispanic or Latino'],
+      profile: { ...emptyProfile(), ethnicity: 'asian', reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[1])).toEqual(['Not Hispanic or Latino']);
+  });
   it('a Title list (Mr., Ms.) follows the gender, to check; with none it is left (live Oracle)', async () => {
     const base = deps();
     for (const [gender, want] of [['male', 'Mr.'], ['female', 'Ms.'], ['', null]] as const) {
