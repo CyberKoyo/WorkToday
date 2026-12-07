@@ -66,6 +66,18 @@ export async function waitFor<T>(fn: () => T | null, timeoutMs = 3000): Promise<
   }
 }
 
+/** Until `el` has stopped changing: its markup the same for `polls` checks in a row (50ms apart), at most `timeoutMs`. */
+export async function untilQuiet(el: () => Element | null, polls = 30, timeoutMs = 15000): Promise<void> {
+  let last = -1;
+  let same = 0;
+  await waitFor(() => {
+    const size = el()?.innerHTML.length ?? 0;
+    same = size === last ? same + 1 : 0;
+    last = size;
+    return same >= polls ? true : null;
+  }, timeoutMs);
+}
+
 // Workday reads keyCode. Pass it in the init dict (legacy, supported by Chrome and Firefox): a property
 // defined on the event from the content script's isolated world is invisible to the page.
 export function pressKey(el: HTMLElement, key: string, keyCode: number) {

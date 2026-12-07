@@ -5,14 +5,15 @@ import { fillGeneric, fillFileGeneric } from '../generic/fill';
 import { asText, waitFor } from '../fill/dom';
 import { matchOption } from '../fill/matchOption';
 import { degreeWord } from '../fill/degree';
-import { addEntries, choose, deep } from './entries';
+import { addEntries, choose, deep, pickAuto } from './entries';
 
 // SmartRecruiters' "oneclick" apply page (live Wellmark, 2026-11-17). Every field is a web component in the page whose
 // real input sits in an open shadow root (the phone's is two roots down), so the generic reader sees none of them.
 const SR = {
   form: 'oc-oneclick-form',
   // Text boxes carry their label and required flag as attributes on the host.
-  field: 'spl-input,spl-textarea,spl-phone-field,oc-resume-upload spl-dropzone',
+  // The City box is a location list (live Bosch, 2026-12-07): its input is a combobox, filled by picking a suggestion.
+  field: 'spl-input,spl-textarea,spl-phone-field,oc-resume-upload spl-dropzone,oc-location-autocomplete spl-autocomplete',
   title: 'spl-typography-title',
 } as const;
 
@@ -127,7 +128,8 @@ export const smartrecruiters: AtsAdapter = {
   stepKey: (doc) => `${doc.defaultView?.location.pathname ?? ''}|${clean(form(doc)?.querySelector(SR.title)?.textContent)}`,
   extract: (doc) => [...(form(doc)?.querySelectorAll<HTMLElement>(SR.field) ?? [])].flatMap((host, i): ExtractedField[] => {
     if (host.closest('oc-experience,oc-education')) return []; // an Add editor's, filled by addEntries
-    const el = control(host);
+    const city = host.matches('spl-autocomplete');
+    const el = city ? deep<HTMLInputElement>(host, 'input') : control(host);
     if (!el) return [];
     const file = el.matches('input[type="file"]');
     const label = file ? 'Resume' : clean(host.getAttribute('label') ?? el.getAttribute('aria-label'));
@@ -139,9 +141,11 @@ export const smartrecruiters: AtsAdapter = {
       required: file || host.hasAttribute('required') || el.getAttribute('aria-required') === 'true',
     };
     if (file) f.profileKey = 'resumeFile';
+    if (city) f.profileKey = 'city';
     return [f];
   }).concat(screeningFields(doc), consentField(doc)),
   fill: (f, value, timeoutMs = 3000, missed) => (f.container.matches('spl-radio-group') ? Promise.resolve(pickRadio(f.container, value))
+    : f.container.closest('oc-location-autocomplete') ? pickAuto(f.container, asText(value), timeoutMs)
     : f.container.matches('spl-autocomplete,spl-multiselect-autocomplete') ? pickOptions(f.container, value, timeoutMs, missed)
       : fillGeneric(inner(f), value, timeoutMs, missed)),
   fillFile: (f, file) => fillFileGeneric(inner(f), file),

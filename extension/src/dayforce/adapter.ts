@@ -2,7 +2,7 @@ import type { AtsAdapter } from '../ats/types';
 import { clean, type ExtractedField } from '../ats/field';
 import { extractGeneric } from '../generic/extract';
 import { fillGeneric, fillFileGeneric } from '../generic/fill';
-import { waitFor } from '../fill/dom';
+import { untilQuiet, waitFor } from '../fill/dom';
 import { growGroups } from '../generic/growGroups';
 
 // Dayforce's candidate portal, "Apply without an Account" (live Performance Contracting, 2026-11-17). Ant Design form.
@@ -51,14 +51,7 @@ export const dayforce: AtsAdapter = {
     const r = await fillFileGeneric(f, file, undefined, () => !!doc.querySelector(DF.attached));
     if (r !== 'filled') return r;
     await waitFor(() => (doc.querySelector(DF.attached) ? true : null), IMPORT_MS);
-    let last = -1;
-    let same = 0;
-    await waitFor(() => {
-      const size = root(doc)?.innerHTML.length ?? 0;
-      same = size === last ? same + 1 : 0;
-      last = size;
-      return same >= QUIET_POLLS ? true : null;
-    }, IMPORT_MS);
+    await untilQuiet(() => root(doc), QUIET_POLLS, IMPORT_MS);
     return r;
   },
   // One open record per school: "Add Education History" opens another (captured live). Employment is left alone: the

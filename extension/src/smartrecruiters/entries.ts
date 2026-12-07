@@ -1,7 +1,7 @@
 import type { Profile, WorkEntry, EduEntry } from '../profile/profile';
 import { pressKey, rawSet, setNativeValue, waitFor } from '../fill/dom';
 import { matchOption, norm } from '../fill/matchOption';
-import { clean } from '../ats/field';
+import { clean, type FillResult } from '../ats/field';
 
 const MAX_ENTRIES = 10;
 
@@ -31,30 +31,37 @@ function setText(ed: Editor, host: string, value: string) {
 // An spl-autocomplete must have one of its options picked; typed text alone is not kept (live Wellmark, 2026-11-26).
 // Title and Institution list the site's suggestions; Company and Institution also list the typed text itself
 // ("#spl-custom-option"); a location lists suggestions only. Takes the suggestion named exactly this, else the typed
-// text, else (a location) the closest suggestion; with none the field is left empty.
-async function setAuto(ed: Editor, label: string, value: string, timeoutMs: number) {
-  const host = ed.querySelector<HTMLElement>(`spl-autocomplete[label="${label}"]`);
+// text, else (a location) the city it names ("New York City" picks "New York, NY, US", live Bosch 2026-12-07), else
+// the closest suggestion; with none the field is left empty. Never "Cannot find your city?" (manual entry).
+export async function pickAuto(host: HTMLElement | null, value: string, timeoutMs: number): Promise<FillResult> {
   const el = deep<HTMLInputElement>(host, 'input');
-  if (!host?.shadowRoot || !el || !value || el.value.trim()) return;
+  if (!host?.shadowRoot || !el || !value) return 'error';
+  if (el.value.trim()) return 'skipped_nonempty';
   el.focus();
   rawSet(el, value);
   el.dispatchEvent(new Event('input', { bubbles: true }));
+  const city = norm(value.replace(/\s+city$/i, ''));
   const pick = () => {
     const opts = [...host.shadowRoot!.querySelectorAll<HTMLElement>('spl-select-option')].filter((o) => o.getAttribute('value') !== 'goToManualLocationMode');
     const exact = opts.find((o) => norm(o.getAttribute('value') ?? '') === norm(value));
     if (exact) return exact;
     const own = opts.find((o) => o.getAttribute('value') === '#spl-custom-option');
     if (own) return norm(clean(own.textContent)) === norm(value) ? own : null; // once it shows this text, not the last
+    const named = opts.find((o) => norm(clean(o.textContent).split(',')[0]!) === city);
+    if (named) return named;
     const i = matchOption(value, opts.map((o) => clean(o.textContent)));
     return i === -1 ? null : opts[i]!;
   };
   const hit = await waitFor(pick, timeoutMs);
-  if (hit) { choose(hit); return; }
-  console.warn('[workday-filler] no option for', label, JSON.stringify(value));
+  if (hit) { choose(hit); return 'filled'; }
+  console.warn('[workday-filler] no option for', host.getAttribute('label'), JSON.stringify(value));
   rawSet(el, '');
   el.dispatchEvent(new Event('input', { bubbles: true }));
   pressKey(el, 'Escape', 27);
+  return 'no_match';
 }
+const setAuto = (ed: Editor, label: string, value: string, timeoutMs: number) =>
+  value ? pickAuto(ed.querySelector<HTMLElement>(`spl-autocomplete[label="${label}"]`), value, timeoutMs) : undefined;
 
 // An spl-date-field is a month-and-year picker that reads a typed date on Enter, YYYY-MM-DD only ("06/2024" is
 // January, live). A YYYY-MM or YYYY date.

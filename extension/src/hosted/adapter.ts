@@ -1,7 +1,7 @@
 import type { AtsAdapter } from '../ats/types';
 import { asksIdentity, genericWith } from '../generic/adapter';
 import { seen, type Reach } from '../generic/extract';
-import { safeClick, setFilesViaDataTransfer, setNativeValue, waitFor } from '../fill/dom';
+import { safeClick, setFilesViaDataTransfer, setNativeValue, untilQuiet, waitFor } from '../fill/dom';
 import { fillFileGeneric } from '../generic/fill';
 import { clean, type ExtractedField } from '../ats/field';
 import { nextButton } from '../autofill/advance';
@@ -213,6 +213,10 @@ function withRequirement(fields: ExtractedField[]): ExtractedField[] {
 // Indeed's resume step: "Upload a resume" over a hidden file box; Continue shows once the upload is read (live 2026-11-30).
 const indeedResume = (doc: Document) => (/\/resume-selection/.test(doc.defaultView?.location.pathname ?? '')
   ? doc.querySelector<HTMLElement>('input[type="file"]') : null);
+const adpConsent = (doc: Document) => {
+  const b = doc.querySelector<HTMLElement>('sdf-button[aria-label="Consent & Continue"]');
+  return b && b.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false ? b : null;
+};
 const taleoAccept = (doc: Document) => doc.querySelector<HTMLElement>('[id$="legalDisclaimerContinueButton"]');
 // Taleo's Required Documents (live 2026-11-30): a file goes in by "Attach" (the page reloads), then is sent with this
 // application only once its row's "Select the file" and "Document is a resume" boxes are ticked. A resume the account
@@ -298,7 +302,15 @@ export const HOSTED: AtsAdapter[] = [
   hosted('jobvite', /^jobs\.jobvite\.com$/, /^/, {}, {
     extract: (doc) => withJobviteResume(genericWith({}).extract(doc), doc), fillFile: jobviteAttach }),
   hosted('ukg', /^recruiting2?\.ultipro\.com$/),
-  hosted('adpwfn', /^workforcenow\.adp\.com$/, /^\/mascsr\//),
+  // ADP Workforce Now opens each posting under a privacy-policy notice whose one button is "Consent & Continue" (live
+  // canary 2026-12-07): pressed for the applicant (their choice, 2026-12-07). The modal closes on the same page, so the
+  // step key says whether it is up: its closing is a new step, and the form behind it fills itself.
+  { ...hosted('adpwfn', /^workforcenow\.adp\.com$/, /^\/mascsr\//), gate: adpConsent,
+    isFormPage: (doc) => !!adpConsent(doc) || asksIdentity(doc),
+    stepKey: (doc) => `${genericWith({}).stepKey(doc)}|${adpConsent(doc) ? 'consent' : ''}`,
+    // Once the notice closes, the form behind it is still being set up: name and email filled at once were cleared (live
+    // 2026-12-07). Filled once the page has stopped changing.
+    prepare: (doc) => untilQuiet(() => doc.body, 30, 6000) },
   hosted('paycom', /^(www\.)?paycomonline\.net$/, /^\/v4\/ats\//, { ariaHidden: true }),
   hosted('freshteam', /\.freshteam\.com$/),
   hosted('jobscore', /^careers\.jobscore\.com$/, /^/, {}, {
