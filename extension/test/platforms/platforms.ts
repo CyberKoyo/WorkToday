@@ -8,6 +8,9 @@ export interface Platform {
   id: string; url: string;
   fields: Want[]; // in page order; others may sit between them
   fill?: Array<[label: RegExp, value: ProfileValue, check: (f: ExtractedField) => unknown, expected: unknown]>;
+  // The form opens only inside a session (sign-in, or a flow started from the posting): the signed-out canary cannot
+  // reach it, so it skips the platform and the tests keep the saved fixture.
+  session?: true;
 }
 
 const value = (f: ExtractedField) => f.container.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input:not([type="hidden"]),select,textarea')?.value
@@ -29,8 +32,9 @@ export const PLATFORMS: Platform[] = [
       [/require sponsorship for employment visa status/, 'radio', true], ['How did you hear about this role?', 'text', false]],
     fill: [[/^Full name$/, 'Ada Lovelace', value, 'Ada Lovelace'], [/require sponsorship/, false, checked, 1]] },
   { id: 'paylocity', url: 'https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4642525',
-    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email Address', 'text', true], ['Country', 'text', true],
-      ['City', 'text', true], ['State', 'text', true], ['Zip Code', 'text', true], ['How did you hear about us?', 'radio', true]],
+    // Re-captured 2026-12-07: the address moved to the foot of the form, City and State no longer required.
+    fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email Address', 'text', true], ['How did you hear about us?', 'radio', true],
+      ['City', 'text'], ['State', 'select']],
     fill: [[/^City$/, 'Austin', value, 'Austin']] },
   { id: 'gem', url: 'https://jobs.gem.com/nominal/am9icG9zdDrlabSm0ds9wVUTkb9GHr37',
     fields: [['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['LinkedIn URL', 'text', true], ['Resume', 'file', true],
@@ -53,18 +57,20 @@ export const PLATFORMS: Platform[] = [
       ['Last name', 'text', true], ['Email', 'text', true], ['Phone', 'text', false], ['Upload CV', 'file', true]],
     fill: [[/^Email$/, 'ada@example.com', value, 'ada@example.com'], [/Right to work/, 'Yes', checked, 0]] },
   { id: 'bamboohr', url: 'https://semble.bamboohr.com/careers/216',
+    // Re-captured 2026-12-07: State and Country added; right to work is now a text answer.
     fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true], ['Phone', 'text', true], ['City', 'text', true],
-      ['LinkedIn URL', 'text', true], [/right to work in the country/, 'radio', true]],
-    fill: [[/^City$/, 'Austin', value, 'Austin'], [/right to work/, true, checked, 0]] },
+      ['State', 'select', true], ['Country', 'select', true], ['LinkedIn URL', 'text'], [/right to work in country/, 'textarea']],
+    fill: [[/^City$/, 'Austin', value, 'Austin']] },
   { id: 'personio', url: 'https://tanso.jobs.personio.de/job/2523209/apply?language=en',
-    fields: [['First name', 'text'], ['Last name', 'text'], ['Email', 'text', true], ['Phone', 'text', true], ['LinkedIn', 'text', false],
-      [/level of English/, 'select', true], ['CV', 'file', true], ['Cover letter', 'file', false]],
+    fields: [['First name', 'text'], ['Last name', 'text'], ['Email', 'text', true], ['Phone', 'text', true], ['LinkedIn profile (URL)', 'text', false],
+      [/rate your English/, 'select', true], ['CV', 'file', true], ['Cover letter', 'file', false]],
     fill: [[/^First name$/, 'Ada', value, 'Ada']] },
   { id: 'jobvite', url: 'https://jobs.jobvite.com/nlight/job/oYw3AfwR/apply',
     fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true], ['City', 'text'], ['State', 'select', true], ['Zip', 'text']],
     fill: [[/^Zip$/, '78701', value, '78701']] },
   // Web components: the form renders inside a shadow root (saved as <template shadowrootmode>).
-  { id: 'ukg', url: 'https://recruiting.ultipro.com/APP1010ARAI/JobBoard/07442cec-d18e-4589-ab15-8342edc29af7/QuickApply?opportunityId=844313ee-2c6e-4ccf-9bc2-9a70ad48efd6',
+  // Its Quick Apply posting closed, and the employers checked on 2026-12-07 send Apply to a UKG sign-in.
+  { id: 'ukg', session: true, url: 'https://recruiting.ultipro.com/APP1010ARAI/JobBoard/07442cec-d18e-4589-ab15-8342edc29af7/QuickApply?opportunityId=844313ee-2c6e-4ccf-9bc2-9a70ad48efd6',
     fields: [['First name', 'text', true], ['Last name', 'text', true], ['Phone number', 'text', true], ['Email ID', 'text']],
     fill: [[/^First name$/, 'Ada', value, 'Ada']] },
   { id: 'adpwfn', url: 'https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=4368bc58-6c54-479e-b56b-f19037b54073&jobId=578942',
@@ -103,26 +109,26 @@ export const PLATFORMS: Platform[] = [
     fill: [[/^First Name$/, 'Ada', value, 'Ada'], [/^Do you currently earn an income\?$/, false, checked, 1]] },
   // Signed in, 2026-11-30 (values scrubbed). One JSF form for the whole page, with a hidden re-enter-password popup in it;
   // labels end in a screen-reader ". Required"; each yes/no starts on a ticked "Not Specified".
-  { id: 'taleo', url: 'https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf',
+  { id: 'taleo', session: true, url: 'https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf',
     fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Street Address (line 1)', 'text', true], ['City', 'text', true],
       ['Country', 'select', true], ['Zip/Postal Code', 'text', true], ['Home Phone Number', 'text', true], ['Email Address', 'text', true],
       ['LinkedIn Personal URL', 'text', false], [/legally authorized to work in the United States/, 'radio', true], [/require sponsorship/, 'radio', true]],
     fill: [[/^First Name$/, 'Ada', value, 'Ada'], [/legally authorized/, true, checked, 1]] },
   // Signed in, 2026-11-30 (values scrubbed). Its pickers keep a hidden native <select> beside the combobox.
-  { id: 'brassring', url: 'https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539&siteid=5313',
+  { id: 'brassring', session: true, url: 'https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539&siteid=5313',
     fields: [['First name', 'text', true], ['Last name', 'text', true], ['Address line 1', 'text', false], ['City', 'text', false],
       ['Zip/Postal code', 'text', false], ['Email', 'text', true], ['Home phone', 'text', true]],
     fill: [[/^Home phone$/, '5550100', value, '5550100']] },
   // Step 2 of 4 after a resume upload, 2026-11-30 (values scrubbed; the choices shown were parsed from a synthetic resume).
   // It creates the account on the same form (visible password boxes), and its select2 labels show "Select an option".
-  { id: 'avature', url: 'https://bloomberg.avature.net/careers/Register?jobId=46368',
+  { id: 'avature', session: true, url: 'https://bloomberg.avature.net/careers/Register?jobId=46368',
     fields: [['Legal First Name', 'text', true], ['Legal Last Name', 'text', true], ['Email (Username)', 'text', true],
       ['Primary Phone Number', 'text', true], ['Country/Territory of Residence', 'select', true], ['City', 'text', false],
       ['Degree Type', 'select', true], ['Field of Study', 'select', true], ['Are you 18 years or older?', 'select', true]],
     fill: [[/^Legal First Name$/, 'Ada', value, 'Ada']] },
   // Signed in, contact step, 2026-11-30 (values scrubbed). The phone's country picker and box share one legend, so each
   // is named by its own aria-label.
-  { id: 'indeed', url: 'https://smartapply.indeed.com/beta/indeedapply/form/contact-info-module',
+  { id: 'indeed', session: true, url: 'https://smartapply.indeed.com/beta/indeedapply/form/contact-info-module',
     fields: [['First name', 'text', true], ['Last name', 'text', true], [/phone number/i, 'text', false]],
     fill: [[/^First name$/, 'Ada', value, 'Ada']] },
   // Step 1 of 4, the guest's contact details; the later steps need the applicant's own email.

@@ -3,7 +3,7 @@
 // (test/fixtures/real-<id>-apply.html, 2026-11-22; iframes and image sources stripped), the URL that picks it, the
 // fields it must read, and one fill of each widget kind the form uses.
 import { describe, it, expect, vi, onTestFinished } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pickAdapter } from '../../src/ats/registry';
 import { CONTENT_MATCHES } from '../../src/ats/matches';
 import { notApplication } from '../../src/generic/adapter';
@@ -31,11 +31,12 @@ function hydrate(n: ParentNode) {
     hydrate(root);
   }
 }
-// CANARY_DIR: pages scripts/canary.ts just captured live, checked in place of the saved fixtures.
+// CANARY_DIR: pages scripts/canary.ts just captured live, checked in place of the saved fixtures. The canary captures
+// each platform's first page only: later steps (cornerstone-questions) stay the saved ones.
 const load = (id: string) => {
-  const dir = process.env.CANARY_DIR;
+  const live = process.env.CANARY_DIR && `${process.env.CANARY_DIR}/real-${id}-apply.html`;
   // Browsers match an input's type case-insensitively (live Cornerstone: type="Text"); happy-dom does not.
-  document.body.innerHTML = readFileSync(dir ? `${dir}/real-${id}-apply.html` : `${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8')
+  document.body.innerHTML = readFileSync(live && existsSync(live) ? live : `${__dirname}/../fixtures/real-${id}-apply.html`, 'utf8')
     .replace(/(<input\b[^>]*\stype=")(\w+)"/gi, (_, pre: string, t: string) => `${pre}${t.toLowerCase()}"`);
   hydrate(document.body);
 };
@@ -82,7 +83,7 @@ describe('hosted listing', () => {
     load('paylocity');
     const a = pickAdapter(new URL('https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4675098'))!;
     const f = a.extract(document).find((x) => /How did you hear/.test(x.label))!;
-    const click = vi.spyOn(f.members![1]!, 'click');
+    const click = vi.spyOn(f.members![0]!, 'click'); // "Zekiah Company Website" (re-captured 2026-12-07)
     expect(await a.fill(f, 'Company Website', 200)).toBe('filled');
     expect(click).toHaveBeenCalledOnce();
   });
