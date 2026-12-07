@@ -83,6 +83,14 @@ describe('backup', () => {
     expect((await getProfile())?.firstName).toBe('Old');
     expect(await getApiKey()).toBe(''); // not in the file: gone
   });
+  it('refuses to export a secret it cannot read, naming it, rather than carry \'\' over the real one', async () => {
+    await setPassphrase('local lock');
+    const sealed = (await browser.storage.local.get('geminiApiKey')).geminiApiKey as { iv: string; ct: string };
+    await browser.storage.local.set({ geminiApiKey: { ...sealed, ct: btoa('damaged ciphertext!') } });
+    await expect(exportBackup(PASS)).rejects.toThrow(/Gemini API key cannot be read.*Forgot it/);
+    await saveApiKey('');
+    await expect(exportBackup(PASS)).resolves.toBeTruthy(); // one entered again, even empty, exports
+  });
   it('a failed import write loses nothing', async () => {
     const file = await exportBackup(PASS);
     await saveProfile({ ...emptyProfile(), firstName: 'Kept', reviewed: true });

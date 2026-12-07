@@ -74,4 +74,16 @@ describe('Applications log page', () => {
     expect(document.querySelector('#submit')!.textContent).toBe('Save changes');
     vi.unstubAllGlobals();
   });
+  it("Save writes only the fields changed in the form: a change made to the row meanwhile stays", async () => {
+    const edit = [...document.querySelectorAll<HTMLButtonElement>('#rows button')].find((b) => b.getAttribute('aria-label') === 'Edit Cyber Defense Intern at CME Group')!;
+    edit.click();
+    const rows = (await fakeBrowser.storage.local.get('tracker')).tracker as Array<{ id: string; status: string }>;
+    await fakeBrowser.storage.local.set({ tracker: rows.map((a) => (a.id === '2' ? { ...a, status: 'Interview Scheduled' } : a)) }); // Gmail, from another tab
+    document.querySelector<HTMLInputElement>('#salary')!.value = '$40/hr';
+    document.querySelector<HTMLFormElement>('#add')!.requestSubmit();
+    await vi.waitFor(() => expect(document.querySelector('#msg')!.textContent).toBe('Saved.'));
+    const row = ((await fakeBrowser.storage.local.get('tracker')).tracker as Array<Record<string, string>>).find((a) => a.id === '2');
+    expect(row).toMatchObject({ salary: '$40/hr', status: 'Interview Scheduled' });
+    expect(row!.followUp).toBeUndefined(); // untouched, so still a week after the date
+  });
 });

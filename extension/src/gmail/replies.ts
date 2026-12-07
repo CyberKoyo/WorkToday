@@ -39,19 +39,28 @@ function about(m: Mail, company: string): boolean {
 
 /**
  * Each email applied to the log, oldest first: the newest application at that company dated on or before the email
- * takes the status the email gives, when that is further down the pipeline. A rejection is final unless an offer
- * follows. Returns the changed rows only.
+ * takes the status the email gives, when that is further down the pipeline; of several there, the one whose job title
+ * the email names, when only one is named. A rejection is final unless an offer follows. Returns the changed rows only.
+ * `matched`: filled with the ids of the emails that found their application.
  */
-export function applyReplies(apps: Application[], mails: Mail[]): Application[] {
+export function applyReplies(apps: Application[], mails: Mail[], matched = new Set<string>()): Application[] {
   const changed = new Map<string, Application>();
   const rows = apps.map((a) => ({ ...a }));
   for (const m of [...mails].sort((a, b) => a.at - b.at)) {
     const status = classify(m);
     if (!status) continue;
     const sent = new Date(m.at).toLocaleDateString('en-CA');
-    const row = rows.filter((a) => a.company && a.date <= sent && about(m, a.company) && !/^withdr/i.test(a.status ?? ''))
-      .sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (!row || rank(status) <= rank(row.status)) continue;
+    const at = rows.filter((a) => a.company && a.date <= sent && about(m, a.company) && !/^withdr/i.test(a.status ?? ''))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const text = ` ${words(`${m.subject} ${m.snippet}`)} `;
+    const titled = at.filter((a) => {
+      const w = words(a.title ?? '').split(' ').filter((x) => x.length > 2); // "of", "II" and the like say little
+      return w.length > 0 && w.every((x) => text.includes(` ${x} `));
+    });
+    const row = titled.length === 1 ? titled[0] : at[0];
+    if (!row) continue;
+    matched.add(m.id);
+    if (rank(status) <= rank(row.status)) continue;
     row.status = status;
     changed.set(row.id, row);
   }

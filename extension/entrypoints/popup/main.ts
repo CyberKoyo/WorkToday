@@ -71,9 +71,9 @@ async function render() {
   $('due').replaceChildren(...due.map((a) => {
     const name = `${a.title} at ${a.company}`;
     const later = el('button', { type: 'button', textContent: `+${FOLLOW_UP_DAYS} days`, ariaLabel: `Remind me again about ${name} in ${FOLLOW_UP_DAYS} days`,
-      onclick: async () => { await updateApplication({ ...a, followUp: daysAgo(today, -FOLLOW_UP_DAYS) }); await render(); } });
+      onclick: async () => { await updateApplication({ id: a.id, followUp: daysAgo(today, -FOLLOW_UP_DAYS) }); await render(); } });
     const done = el('button', { type: 'button', textContent: 'Done', ariaLabel: `No more reminders for ${name}`,
-      onclick: async () => { await updateApplication({ ...a, followUp: '' }); await render(); } });
+      onclick: async () => { await updateApplication({ id: a.id, followUp: '' }); await render(); } });
     return el('li', {}, el('div', { className: 'co', textContent: `${a.company || a.title} · ${a.status || 'Applied'}` }), later, done);
   }));
 }

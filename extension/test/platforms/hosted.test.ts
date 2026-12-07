@@ -360,6 +360,20 @@ describe('hosted listing', () => {
     expect(attach).toHaveBeenCalledOnce();
     expect(a.resumeReloadsPage).toBe(true); // Attach reloads the page; the rows are ticked after it
   });
+  it("taleo: with several documents only the one named as the resume is ticked, else none", async () => {
+    const a = pickAdapter(new URL('https://cu.taleo.net/careersection/careersection/candidateacquisition/flow.jsf'))!;
+    const row = (i: number, name: string) => `<tr><td><input type="checkbox" id="b:${i}:selectionid" title="Select the file: ${name}"></td>
+      <td><input type="checkbox" id="b:${i}:resumeselectionid" title="Document is a resume"></td><td>${name}</td></tr>`;
+    const ticks = () => [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((b) => b.checked);
+    for (const [name, want, result] of [['Ada.docx', [false, false, true, true], 'skipped_nonempty'], ['Other.pdf', [false, false, false, false], 'no_match']] as const) {
+      document.body.innerHTML = `<form><input type="file" id="up"><table>${row(0, 'Cover letter.docx')}${row(1, 'Ada.docx')}</table></form>`;
+      await a.prepare!(document);
+      expect(ticks()).toEqual([false, false, false, false]);
+      const f = { id: 'wf-0', label: 'Select the file to attach', kind: 'file', required: false, groupIndex: 0, container: document.querySelector('form')! } as never;
+      expect(await a.fillFile(f, new File(['x'], name))).toBe(result);
+      expect(ticks()).toEqual(want);
+    }
+  });
   it('cornerstone: a later step without name or email still shows the banner', () => {
     load('cornerstone-questions');
     const a = pickAdapter(new URL('https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0'))!;

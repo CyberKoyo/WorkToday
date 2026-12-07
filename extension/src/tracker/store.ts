@@ -12,48 +12,50 @@ const read = async (): Promise<Application[]> => ((await browser.storage.local.g
 
 /** Tracker rows were once kept under the auto-logged list's key, where the dashboard broke on them (no url): move them here. */
 export async function moveTrackedRows(): Promise<void> {
-  const old = ((await browser.storage.local.get(LOGGED))[LOGGED] as Array<Partial<Application> & { url?: string }> | undefined) ?? [];
+  const s = await browser.storage.local.get([KEY, LOGGED]);
+  const old = (s[LOGGED] as Array<Partial<Application> & { url?: string }> | undefined) ?? [];
   const tracked = old.filter((a) => !a.url);
   if (!tracked.length) return;
-  const have = await read();
+  const have = (s[KEY] as Application[] | undefined) ?? [];
   const ids = new Set(have.map((a) => a.id));
-  // Tracker first: a run cut off between the two writes is redone without duplicates (by id), never loses a row.
-  await browser.storage.local.set({ [KEY]: [...have, ...(tracked as Application[]).filter((a) => !ids.has(a.id))] });
-  await browser.storage.local.set({ [LOGGED]: old.filter((a) => a.url) });
+  // One write, straight after the read: another page doing the same at once writes the same lists.
+  await browser.storage.local.set({ [KEY]: [...have, ...(tracked as Application[]).filter((a) => !ids.has(a.id))], [LOGGED]: old.filter((a) => a.url) });
 }
 
 const COPIED = 'trackerCopied'; // addresses already copied in: a row deleted from the log stays deleted
 
-// The logged rows not copied in yet, as the rows copyLogged makes of them (`have`: those already in, by url).
-async function uncopied(have: Application[]) {
-  const logged = ((await browser.storage.local.get(LOGGED))[LOGGED] as Array<{ name: string; url: string; date: string; company?: string; location?: string }> | undefined) ?? [];
-  const copied = new Set(((await browser.storage.local.get(COPIED))[COPIED] as string[] | undefined) ?? []);
+// The logged rows not copied in yet, as the rows copyLogged makes of them (`s`: the tracker, logged and copied lists).
+// A copy's id comes from its url: pages copying at once make the same row, so a later update by id finds it.
+function uncopied(s: Record<string, unknown>) {
+  const have = (s[KEY] as Application[] | undefined) ?? [];
+  const logged = (s[LOGGED] as Array<{ name: string; url: string; date: string; company?: string; location?: string }> | undefined) ?? [];
+  const copied = new Set((s[COPIED] as string[] | undefined) ?? []);
   const fresh = logged.filter((a) => a.url && !copied.has(a.url));
   const urls = new Set(have.map((a) => a.url));
-  return { copied, fresh, rows: fresh.filter((a) => !urls.has(a.url)).map((a): Application => ({
-    id: crypto.randomUUID(), title: a.name, company: a.company || companyFromUrl(a.url), date: a.date, salary: '', location: a.location ?? '', status: 'Applied', url: a.url })) };
+  return { have, copied, fresh, rows: [...new Map(fresh.filter((a) => !urls.has(a.url)).map((a): [string, Application] => [a.url, {
+    id: `logged:${a.url}`, title: a.name, company: a.company || companyFromUrl(a.url), date: a.date, salary: '', location: a.location ?? '', status: 'Applied', url: a.url }])).values()] };
 }
+const readCopy = async () => uncopied(await browser.storage.local.get([KEY, LOGGED, COPIED]));
 
 /** Copy each application Auto-fill logged into this list once, where it can be edited. */
 export async function copyLogged(): Promise<void> {
-  const have = await read();
-  const { copied, fresh, rows } = await uncopied(have);
+  const { have, copied, fresh, rows } = await readCopy();
   if (!fresh.length) return;
-  // Rows first: a run cut off before the second write is redone without duplicates (by url).
-  await browser.storage.local.set({ [KEY]: [...have, ...rows] });
-  await browser.storage.local.set({ [COPIED]: [...copied, ...fresh.map((a) => a.url)] });
+  // One write, straight after the read: a run cut off never half-copies, and pages copying at once write the same rows.
+  await browser.storage.local.set({ [KEY]: [...have, ...rows], [COPIED]: [...copied, ...fresh.map((a) => a.url)] });
 }
 
 export const getApplications = async (): Promise<Application[]> => { await moveTrackedRows(); await copyLogged(); return read(); };
 /** The list getApplications gives, without writing anything: for a reader beside the pages that edit it (the badge). */
-export const peekApplications = async (): Promise<Application[]> => { const have = await read(); return [...have, ...(await uncopied(have)).rows]; };
+export const peekApplications = async (): Promise<Application[]> => { const { have, rows } = await readCopy(); return [...have, ...rows]; };
 export const saveApplications = (list: Application[]) => browser.storage.local.set({ [KEY]: list });
 
 export const addApplications = async (list: Omit<Application, 'id'>[]) =>
   saveApplications([...(await getApplications()), ...list.map((a) => ({ ...a, id: crypto.randomUUID() }))]);
 export const addApplication = (a: Omit<Application, 'id'>) => addApplications([a]);
-export const updateApplication = async (a: Application) =>
-  saveApplications((await getApplications()).map((x) => (x.id === a.id ? { ...x, ...a } : x))); // keeps the url the form has no field for
+/** Only the fields given change, on the row as it is now: the url the form has no field for, and anything left out, stay. */
+export const updateApplication = async (a: Partial<Application> & Pick<Application, 'id'>) =>
+  saveApplications((await getApplications()).map((x) => (x.id === a.id ? { ...x, ...a } : x)));
 export const removeApplication = async (id: string) =>
   saveApplications((await getApplications()).filter((a) => a.id !== id));
 

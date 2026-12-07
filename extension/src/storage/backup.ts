@@ -18,6 +18,12 @@ const withoutToken = (v: unknown) => {
 const TRANSIENT = /^wf:[^|]+\|/;
 const dropTransient = (data: Data) => { for (const k of Object.keys(data)) if (TRANSIENT.test(k)) delete data[k]; };
 
+// A sealed secret this browser cannot read goes in no file as '': importing it would blank the working one.
+const NAMES: Record<string, string> = { geminiApiKey: 'Gemini API key', accountPassword: 'Workday account password', loop: 'job loop sign-in password' };
+const readable = (k: string, v: unknown) => open(v, true).catch(() => {
+  throw new Error(`Your saved ${NAMES[k]} cannot be read. Enter it again, or use "Forgot it: clear the locked secrets" (Settings), then export.`);
+});
+
 async function unlocked() {
   if ((await vaultState()) === 'locked') throw new Error('Unlock your saved secrets first (Settings).');
 }
@@ -30,8 +36,8 @@ export async function exportBackup(passphrase: string): Promise<string> {
   const data: Data = await browser.storage.local.get(null);
   delete data.vault;
   dropTransient(data);
-  for (const k of SECRETS) if (k in data) data[k] = await open(data[k]);
-  if (data.loop) data.loop = { ...(data.loop as Data), password: await open((data.loop as Data).password) };
+  for (const k of SECRETS) if (k in data) data[k] = await readable(k, data[k]);
+  if (data.loop) data.loop = { ...(data.loop as Data), password: await readable('loop', (data.loop as Data).password) };
   data.sheet = withoutToken(data.sheet);
   data.gmail = withoutToken(data.gmail);
   return JSON.stringify({ format: FORMAT, version: 1, ...(await sealWith(passphrase, JSON.stringify(data))) });

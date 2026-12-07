@@ -52,6 +52,11 @@ describe('fillGeneric', () => {
     f = setup(`<div><label for="d">When are you available to start?</label><input id="d" type="date" value="${t}"></div>`);
     expect(await fillGeneric(f, '05/31/2027')).toBe('filled');
     expect(document.querySelector('input')!.value).toBe('2027-05-31');
+    for (const label of ['Date signed', "Today's Date", 'Date']) { // a signature's date: today is the answer
+      f = setup(`<div><label for="d">${label}</label><input id="d" type="date" value="${t}"></div>`);
+      expect(await fillGeneric(f, '05/31/2027')).toBe('skipped_nonempty');
+      expect(document.querySelector('input')!.value).toBe(t);
+    }
   });
   it('phone: a box written type="phone" is a text box (live Manatal)', async () => {
     const f = setup('<div><label for="p">What is your phone number?</label><input id="p" type="phone"></div>');

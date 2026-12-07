@@ -11,6 +11,7 @@ import { matchOption } from '../fill/matchOption';
 import { answerKey, answerable, essay, readAnswer, rememberable } from '../answers/remembered';
 // Every adapter's fields pass the same gate as generic discovery: clipped, squashed, faded or disabled boxes get nothing.
 import { seen } from '../generic/extract';
+import { SIGN_DATE } from '../generic/fill';
 
 /** `reloading`: the resume went up first and the page is about to reload with the ATS's parse of it.
  * `recalled`: filled from answers the applicant gave before. `answered`: answered for the applicant by Gemini or a built-in default, highlighted for checking. */
@@ -239,10 +240,10 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // "Highest level of education achieved" with no degree finished yet: the list's no-degree choice (live BrassRing:
     // N/A / Associate's / Bachelor's…, left blank for a BS due 2028). A finished degree stays the mapper's and Gemini's.
     const noDegreeYet = (f.kind === 'select' || f.kind === 'radio') && !f.profileKey && /\bhighest\b/i.test(f.label)
-      && /\b(education|degree)\b/i.test(f.label) && !d.profile.education.some((e) => e.endDate && e.endDate <= new Date().toISOString().slice(0, 7));
+      && /\b(education|degree)\b/i.test(f.label) && !d.profile.education.some((e) => e.endDate && e.endDate.slice(0, 7) <= new Date().toISOString().slice(0, 7));
     // A signature's date is today's (live JazzHR: a bare "Date" box with a calendar beside the signing name).
     const signDate = (f.kind === 'text' || f.kind === 'date')
-      && /^(today'?s\s+)?date$|\bdate\s+signed\b|\bsignature\s+date\b|\bsigned\s+(on|date)\b/i.test(f.label.trim());
+      && SIGN_DATE.test(f.label.trim());
     // An address "Type" list has no profile value; the address is the applicant's home (live iCIMS).
     const sel = f.kind === 'select' ? (f.container.matches('select') ? f.container : f.container.querySelector('select')) : null;
     const homeAddress = !!sel && /^(address\s+)?type$/i.test(f.label.trim()) && /address/i.test(`${sel.id} ${sel.getAttribute('name') ?? ''}`);

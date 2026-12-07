@@ -17,6 +17,7 @@ const button = (label: string, aria: string, onclick: () => void) => {
 };
 
 let editing: string | null = null; // id of the row loaded into the form
+let opened: Record<string, string> = {}; // the form's values as that row loaded them: Save writes only those changed since
 let editHook: (() => void) | undefined;
 // The log's status filters, kept between visits: show only one status, and/or hide one ('' for off).
 const FILTER = 'logFilter';
@@ -84,6 +85,7 @@ function edit(a: Application) {
   statusChoices(a.status);
   for (const f of FIELDS) input(f).value = a[f] ?? '';
   input('followUp').value = followUpOn(a);
+  opened = Object.fromEntries([...FIELDS, 'followUp'].map((f) => [f, input(f).value]));
   setEditing(a.id);
   editHook?.();
   input('title').focus();
@@ -109,7 +111,9 @@ $<HTMLFormElement>('add').onsubmit = async (e) => {
   const v = (f: (typeof FIELDS)[number]) => input(f).value.trim();
   const a = { title: v('title'), company: v('company'), date: v('date'), salary: v('salary'), location: v('location'), status: v('status'),
     followUp: input('followUp').value };
-  await (editing ? updateApplication({ ...a, id: editing }) : addApplication(a));
+  // A change made to the row while the form was open (Gmail's status check, the popup's follow-up) stays.
+  await (editing ? updateApplication({ ...Object.fromEntries(Object.entries(a).filter(([f]) => input(f).value !== opened[f])), id: editing })
+    : addApplication(a));
   status(editing ? 'Saved.' : 'Added.');
   reset();
   await render();
