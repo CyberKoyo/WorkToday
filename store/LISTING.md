@@ -48,7 +48,7 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 
 ## Firefox (addons.mozilla.org)
 
-**Source code:** yes, required (the code is bundled by Vite). Upload `extension/.output/extension-1.0.0-sources.zip`.
+**Source code:** yes, required (the code is bundled by Vite). Upload `extension/.output/extension-1.1.0-sources.zip`.
 
 **License:** All Rights Reserved (the repository is private), unless you choose an open-source license.
 
