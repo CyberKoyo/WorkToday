@@ -246,6 +246,8 @@ describe('hosted listing', () => {
     const a = pickAdapter(new URL('https://bloomberg.avature.net/careers/Register?jobId=45248'))!;
     document.body.innerHTML = '<div class="error" style="display:none">There\'s an existing record with that email.</div>'
       + '<a href="/careers/Login?jobId=45248">Login</a><form class="tpt_wizard"><label for="n">First name</label><input id="n"></form>';
+    history.pushState({}, '', '/careers/ApplicationForm?jobId=45248');
+    onTestFinished(() => sessionStorage.clear());
     expect(a.gate!(document)).toBeNull(); // a hidden message template is no refusal
     document.querySelector<HTMLElement>('.error')!.style.display = '';
     expect(a.gate!(document)?.getAttribute('href')).toBe('/careers/Login?jobId=45248');
@@ -261,6 +263,12 @@ describe('hosted listing', () => {
     document.getElementById('f')!.addEventListener('submit', (e) => { e.preventDefault(); document.body.innerHTML = '<p>Welcome</p>'; });
     expect(await a.account!(document, 'ada@example.com', 'pw', onAttempt)).toBeNull();
     expect(onAttempt).toHaveBeenCalledTimes(1);
+    // Signed in, it lands on the profile: the application it came from is opened again (live 2026-12-06).
+    history.pushState({}, '', '/careers/Profile');
+    expect(a.isFormPage(document)).toBe(true);
+    expect((a.gate!(document) as HTMLAnchorElement).href).toMatch(/\/careers\/ApplicationForm\?jobId=45248$/);
+    expect(a.gate!(document)).toBeNull(); // once
+    expect(a.isFormPage(document)).toBe(false);
   });
   it('avature: the phone box gets digits only (live: "Please enter digits only")', async () => {
     load('avature');
