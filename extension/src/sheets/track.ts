@@ -1,8 +1,10 @@
 import { clean } from '../ats/field';
-import { getApplications, getSheet, saveApplications, saveSheet } from '../storage/store';
+import { getApplications, getSheet, saveApplications, saveSheet, type Application } from '../storage/store';
 import { appendRows } from './sheets';
 import { sameJob } from '../tracker/sameJob';
 import { getApplications as getTracked, updateApplication } from '../tracker/store';
+import { browser } from 'wxt/browser';
+import { DAILY_APPLICATIONS } from '../plan';
 
 // One job at a time: two tabs logging together would otherwise each overwrite the other's read. Background only.
 let queue: Promise<unknown> = Promise.resolve();
@@ -30,6 +32,44 @@ const web = (u: string | undefined) => !!u && /^https?:\/\//i.test(u);
 const HOP_MS = 2 * 3600_000;
 const SEEN_MAX = 20;
 
+/** The logged row a fill at `key` belongs to (see trackApplication), or -1 for a new application. */
+function rowFor(apps: Application[], key: string, from: string | undefined, now: Date): number {
+  const addresses = (a: Application) => [a.url, ...(a.seen ?? [])];
+  const origin = new URL(key).origin;
+  const fromOrigin = web(from) ? new URL(from!).origin : '';
+  const i = apps.findIndex((a) => addresses(a).some((k) => sameJob(k, key)));
+  if (i >= 0 || !fromOrigin || fromOrigin === origin) return i;
+  const recent = apps.map((a, n) => [a, n] as const)
+    .filter(([a]) => a.at && now.getTime() - a.at < HOP_MS && addresses(a).some((k) => new URL(k).origin === fromOrigin));
+  return recent.sort(([a], [b]) => b.at! - a.at!)[0]?.[1] ?? -1;
+}
+
+// New applications started today. Its own count, not the log's rows: deleting a row gives no fill back.
+interface Daily { date: string; n: number }
+const DAILY = 'dailyApplications';
+const startedToday = async (date: string) => {
+  const d = (await browser.storage.local.get(DAILY))[DAILY] as Daily | undefined;
+  return d?.date === date ? d.n : 0;
+};
+
+// Fills let through as new applications whose row is not logged yet (it comes when the fill ends), by address: they
+// count toward the limit, so two tabs filled together cannot both take the last one. Background memory: a restart drops them.
+const RESERVED_MS = 10 * 60_000; // longer than a fill with Gemini drafts takes
+const reserved = new Map<string, number>();
+const reservedFor = (key: string) => [...reserved.keys()].find((k) => sameJob(k, key));
+
+/** Refused (with the reason) when today's new applications are used up and the page at `url` starts another one. */
+export const fillAllowed = (url: string, from?: string, now = new Date()) => serial(async (): Promise<{ ok: true } | { ok: false; message: string }> => {
+  const key = url.split('#')[0]!;
+  if (!web(key)) return { ok: true };
+  for (const [k, at] of reserved) if (now.getTime() - at > RESERVED_MS) reserved.delete(k);
+  if (rowFor(await getApplications(), key, from, now) >= 0 || reservedFor(key)) return { ok: true }; // a step of one already started
+  if ((await startedToday(now.toLocaleDateString('en-CA'))) + reserved.size >= DAILY_APPLICATIONS)
+    return { ok: false, message: `You have started ${DAILY_APPLICATIONS} applications today, the daily limit. Applications already started still fill; new ones can start tomorrow.` };
+  reserved.set(key, now.getTime());
+  return { ok: true };
+});
+
 /**
  * Log an application once, then try the sheet. A sheet failure keeps the row for the next sync. Filling it again at
  * another address adds that address to its row: the same job (sameJob), or a page reached from a site where an
@@ -42,20 +82,16 @@ export const trackApplication = (name: string, url: string, now = new Date(), fr
   const key = url.split('#')[0]!;
   if (!web(key)) return; // the dashboard links to it
   const apps = await getApplications();
-  const addresses = (a: (typeof apps)[number]) => [a.url, ...(a.seen ?? [])];
-  const origin = new URL(key).origin;
-  const fromOrigin = web(from) ? new URL(from!).origin : '';
-  let i = apps.findIndex((a) => addresses(a).some((k) => sameJob(k, key)));
-  if (i < 0 && fromOrigin && fromOrigin !== origin) {
-    const recent = apps.map((a, n) => [a, n] as const)
-      .filter(([a]) => a.at && now.getTime() - a.at < HOP_MS && addresses(a).some((k) => new URL(k).origin === fromOrigin));
-    i = recent.sort(([a], [b]) => b.at! - a.at!)[0]?.[1] ?? -1;
-  }
+  const i = rowFor(apps, key, from, now);
+  const addresses = (a: Application) => [a.url, ...(a.seen ?? [])];
   const found = clean(where.location ?? '').slice(0, 300);
   if (i < 0) {
     const location = found || clean(await where.guess?.().catch(() => '') ?? '').slice(0, 300); // a Gemini failure only costs the guess
-    apps.push({ name: clean(name).slice(0, 200) || new URL(key).hostname, url: key, date: now.toLocaleDateString('en-CA'), at: now.getTime(),
+    const date = now.toLocaleDateString('en-CA');
+    apps.push({ name: clean(name).slice(0, 200) || new URL(key).hostname, url: key, date, at: now.getTime(),
       ...(company ? { company: clean(company).slice(0, 200) } : {}), ...(location ? { location } : {}) });
+    await browser.storage.local.set({ [DAILY]: { date, n: (await startedToday(date)) + 1 } satisfies Daily });
+    reserved.delete(reservedFor(key) ?? key); // now counted by its row
   } else {
     const a = apps[i]!;
     apps[i] = { ...a, at: now.getTime(), ...(addresses(a).includes(key) ? {} : { seen: [...(a.seen ?? []), key].slice(-SEEN_MAX) }),

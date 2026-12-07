@@ -13,8 +13,10 @@ import { saveProfileForm } from '@/src/options/saveProfileForm';
 import { keepManualAnswers } from '@/src/options/mergeManual';
 import { emptyProfile } from '@/src/profile/profile';
 import { lock, unlock, vaultState } from '@/src/storage/vault';
+import { PAID } from '@/src/plan';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+for (const e of document.querySelectorAll<HTMLElement>('.paid')) e.hidden = !PAID; // several profiles, the job loop
 // A profile save shows as a big green or red alert (kind); every other message as plain text.
 const status = (msg: string, kind = '') => { $('status').textContent = msg; $('status').className = kind; };
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -274,9 +276,9 @@ async function renderAllowed() {
 $('loopAllow').onchange = async () => {
   try {
     if ($<HTMLInputElement>('loopAllow').checked) {
-      status((await browser.permissions.request(ALL_SITES)) ? 'Allowed. Reload any application already open; start the job loop from the toolbar button on a job board.' : 'Not allowed.');
+      status((await browser.permissions.request(ALL_SITES)) ? `Allowed. Reload any application already open${PAID ? '; start the job loop from the toolbar button on a job board' : ''}.` : 'Not allowed.');
     } else {
-      status((await browser.permissions.remove(ALL_SITES)) ? 'No longer allowed on all sites. The banner shows only on supported sites, and the job loop is off.' : 'Could not remove it.');
+      status((await browser.permissions.remove(ALL_SITES)) ? 'No longer allowed on all sites. The banner shows only on supported sites.' : 'Could not remove it.');
     }
   } catch (e) {
     status(errorMessage(e));

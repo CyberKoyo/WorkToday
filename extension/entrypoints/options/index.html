@@ -48,7 +48,7 @@
 
     <section id="profile">
       <h1>Profile</h1>
-      <div class="card">
+      <div class="card paid">
         <h2>Profiles</h2>
         <p class="muted">Applying for different kinds of job (software and data, say)? Keep a profile for each, with its own resumes. Auto-fill uses the one chosen here or in the toolbar popup.</p>
         <div class="inline">
@@ -102,7 +102,7 @@
           <div class="tg-text"><label class="tg-label" for="loopAllow">Allow on all sites</label><span class="tg-sub" id="loopAllowSub">Shows the banner on any careers page</span></div>
           <input id="loopAllow" class="switch" type="checkbox" role="switch" aria-describedby="loopAllowSub" />
         </div>
-        <div class="tg">
+        <div class="tg paid">
           <div class="tg-text"><label class="tg-label" for="loopSubmit">Submit applications for me</label><span class="tg-sub" id="loopSubmitSub">Job loop only; off until you turn it on</span></div>
           <input id="loopSubmit" class="switch" type="checkbox" role="switch" aria-describedby="loopSubmitSub" />
         </div>
@@ -114,8 +114,9 @@
         </div>
         <div class="panel-note">
           <p><b>Lock:</b> encrypts your Gemini key and both passwords with a passphrase, and keeps the key to them where the extension's scripts on job sites cannot read it. Unlock once each time the browser starts. Until you do, Auto-fill still fills from your profile, but Gemini answers, Workday account creation and the job loop's sign-in wait.</p>
-          <p><b>All sites:</b> employers with their own careers site (Meta, Amazon, Microsoft) are not on the built-in list. Allowed, the Auto-fill banner shows by itself on their application forms too; without it, click the toolbar button on the form. The job loop needs it: on a job board, click the toolbar button and press <b>Loop jobs</b>. Each listed job opens in its own tab (or inside the board, where the board applies in place), is auto-filled, and the loop returns to the board for the next, scrolling for more jobs as the list runs out. It pauses after 25 jobs.</p>
-          <p class="notice"><b>Submit:</b> off, the loop fills and leaves every tab for you. On, it also presses Next and Submit, but only on a step where nothing is left highlighted for you. Gemini's answers and essay drafts are sent as written, unread.</p>
+          <p><b>All sites:</b> employers with their own careers site (Meta, Amazon, Microsoft) are not on the built-in list. Allowed, the Auto-fill banner shows by itself on their application forms too; without it, click the toolbar button on the form.</p>
+          <p class="paid">The job loop needs it: on a job board, click the toolbar button and press <b>Loop jobs</b>. Each listed job opens in its own tab (or inside the board, where the board applies in place), is auto-filled, and the loop returns to the board for the next, scrolling for more jobs as the list runs out. It pauses after 25 jobs.</p>
+          <p class="notice paid"><b>Submit:</b> off, the loop fills and leaves every tab for you. On, it also presses Next and Submit, but only on a step where nothing is left highlighted for you. Gemini's answers and essay drafts are sent as written, unread.</p>
           <p><b>Google Sheets:</b> each application is added to a "Job Applications" spreadsheet in your Google Drive. Turning it off forgets the sheet here and leaves it in your Drive; turned on again, it makes a new one with every application.</p>
         </div>
       </div>
@@ -147,18 +148,18 @@
           <input id="accountPassword" type="password" autocomplete="off" />
           <button id="savePassword" type="button">Save password</button>
         </div>
-        <div class="tg">
+        <div class="tg paid">
           <div class="tg-text"><label class="tg-label" for="loopEmail">Job loop sign-in email</label><span class="tg-sub">Where an application asks you to sign in first</span></div>
           <input id="loopEmail" type="text" autocomplete="off" />
         </div>
-        <div class="tg">
+        <div class="tg paid">
           <div class="tg-text"><label class="tg-label" for="loopPassword">Job loop sign-in password</label><span class="tg-sub">Pick a password you use nowhere else</span></div>
           <input id="loopPassword" type="password" autocomplete="new-password" />
           <button id="saveLoop" type="button">Save sign-in</button>
         </div>
         <div class="panel-note">
           <p class="notice">Workday makes you create an account for every employer. Save one password here and the extension creates the account (or signs in) with your profile's email and this password, and agrees to the account terms for you. It stays in this browser only, unencrypted unless you lock your saved secrets. Use a password made for job applications, not one you use anywhere else.</p>
-          <p>The job loop's email and password are used wherever an application asks you to sign in or create an account first. Kept in this browser (unencrypted unless you lock your saved secrets) and typed only on a supported application site that asks: pick a password you use nowhere else.</p>
+          <p class="paid">The job loop's email and password are used wherever an application asks you to sign in or create an account first. Kept in this browser (unencrypted unless you lock your saved secrets) and typed only on a supported application site that asks: pick a password you use nowhere else.</p>
         </div>
       </div>
 

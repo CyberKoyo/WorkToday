@@ -8,6 +8,7 @@ import { renderProfileForm } from '@/src/options/profileForm';
 import { saveProfileForm } from '@/src/options/saveProfileForm';
 import { emptyProfile } from '@/src/profile/profile';
 import { unlock, vaultState } from '@/src/storage/vault';
+import { PAID } from '@/src/plan';
 import { countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, rates, statusCounts } from '@/src/popup/stats';
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -89,13 +90,14 @@ async function init() {
   };
   const { active, names } = await profileNames();
   const persona = $('persona') as HTMLSelectElement;
-  persona.hidden = names.length < 2;
+  persona.hidden = !PAID || names.length < 2;
   persona.replaceChildren(...names.map((n) => el('option', { value: n, textContent: n })));
   persona.value = active;
   persona.onchange = () => { void switchProfile(persona.value); };
 
   // The loop runs in the board's tab with no banner; its progress shows here, live while the popup is open.
   const loop = $('loop') as HTMLButtonElement;
+  loop.hidden = !PAID;
   let status: LoopStatus | undefined;
   const running = () => !!status?.running && Date.now() - status.at < 3 * LOOP_BEAT_MS; // no heartbeat: its tab was closed
   const showLoop = (s: LoopStatus | undefined) => {
