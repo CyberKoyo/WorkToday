@@ -160,7 +160,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // Diversity checkboxes (live Oracle): a list of races, and a lone "I am Hispanic or Latino." box.
     const raceList = f.kind === 'checkbox' && !!f.options && asksRaces(f.label);
     const hispanicBox = f.kind === 'checkbox' && !f.options && /hispanic|latin[oa]/i.test(f.container.textContent ?? '');
-    if (raceList || hispanicBox) key = 'ethnicity';
+    // A one-choice race list apart from ethnicity (live Avature Bloomberg: "Race:" after "Not Hispanic or Latino").
+    const raceChoice = (f.kind === 'select' || f.kind === 'radio') && asksRaces(f.label) && !/\bethnic/i.test(f.label);
+    if (raceList || hispanicBox || raceChoice) key = 'ethnicity';
     // A phone number's country list; the mapper reads it as a country code and leaves it out (live Greenhouse).
     if (f.kind === 'select' && f.section === 'Phone' && /^country(\s+code)?$/i.test(f.label)) key = 'country';
     // The mapper reads "What is your Current Degree Program?" as the field of study (live Workday RTX).
@@ -328,12 +330,13 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       if (key === 'ethnicity' && typeof value === 'string' && (hispanicBox || asksHispanicYesNo(f.label))) value = hispanicAnswer(value);
       // "Ethnicity" whose only answers are Hispanic or not (live Taleo; race is its own question): the matching one.
       // A dropdown lists its options only when read (live Avature Bloomberg: "Ethnicity:" left blank).
-      else if (key === 'ethnicity' && typeof value === 'string' && !raceList
+      else if (key === 'ethnicity' && typeof value === 'string' && !raceList && !raceChoice
         && (f.options ?? (f.kind === 'select' ? await d.options?.(f).catch(() => []) ?? [] : [])).some((o) => /^not hispanic/i.test(o))) {
         const h = hispanicAnswer(value);
         value = h === 'Yes' ? 'Hispanic or Latino' : h === 'No' ? 'Not Hispanic or Latino' : 'decline';
       }
       if (raceList) value = racesAnswer(d.profile);
+      if (raceChoice) { const r = racesAnswer(d.profile); value = r?.length === 1 ? r[0]! : r?.length ? 'Two or More Races' : value; }
       if (value === null && key === 'previouslyEmployed') value = 'no'; // unset: most applicants never worked there; not Gemini's guess
       if (typeof value === 'string' && /^(yes|no)$/.test(value)) value = value === 'yes' ? 'Yes' : 'No'; // as a person types it
       if (key === 'postalCode' && d.profile.city) f.tieBreak = d.profile.city; // one zip can list several towns

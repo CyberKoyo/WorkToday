@@ -703,6 +703,15 @@ describe('runAutofill', () => {
       options: async () => ['Decline to Identify', 'Hispanic or Latino', 'Not Hispanic or Latino'],
       profile: { ...emptyProfile(), ethnicity: 'asian', reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => c[1])).toEqual(['Not Hispanic or Latino']);
+    // The "Race:" list it then shows: one race, or "Two or More Races" for several.
+    for (const [profile, want] of [[{ ethnicity: 'asian' }, 'asian'], [{ ethnicity: 'asian', races: 'asian, white' }, 'Two or More Races']] as const) {
+      document.body.innerHTML = `<div><label for="r">Race:</label><select id="r"><option>Select an option</option><option>Asian</option>
+        <option>Two or More Races</option><option>White</option></select></div>`;
+      const fill2 = vi.fn().mockResolvedValue('filled');
+      await runAutofill({ ...base, extract: () => extractGeneric(document.body), fill: fill2, map: vi.fn().mockResolvedValue(new Map()),
+        options: async () => ['Asian', 'Two or More Races', 'White'], profile: { ...emptyProfile(), ...profile, reviewed: true } } as never);
+      expect(fill2.mock.calls.map((c) => c[1])).toEqual([want]);
+    }
   });
   it('a Title list (Mr., Ms.) follows the gender, to check; with none it is left (live Oracle)', async () => {
     const base = deps();
