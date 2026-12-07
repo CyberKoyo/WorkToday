@@ -35,12 +35,16 @@ const SEEN_MAX = 20;
 /** The logged row a fill at `key` belongs to (see trackApplication), or -1 for a new application. */
 function rowFor(apps: Application[], key: string, from: string | undefined, now: Date): number {
   const addresses = (a: Application) => [a.url, ...(a.seen ?? [])];
-  const origin = new URL(key).origin;
-  const fromOrigin = web(from) ? new URL(from!).origin : '';
   const i = apps.findIndex((a) => addresses(a).some((k) => sameJob(k, key)));
-  if (i >= 0 || !fromOrigin || fromOrigin === origin) return i;
+  if (i >= 0 || !web(from)) return i;
+  const ref = new URL(from!);
+  if (ref.origin === new URL(key).origin) return i;
+  // A full referrer is the page whose Apply led here: only that job's row.
+  // shortcut: an origin-only referrer (the browsers' default policy) names just the site, so a second job reached from a
+  // site filled on in the last 2 h joins the latest row there and takes no daily place; tell them apart if that matters.
+  const led = ref.pathname === '/' && !ref.search ? (k: string) => new URL(k).origin === ref.origin : (k: string) => sameJob(k, from!);
   const recent = apps.map((a, n) => [a, n] as const)
-    .filter(([a]) => a.at && now.getTime() - a.at < HOP_MS && addresses(a).some((k) => new URL(k).origin === fromOrigin));
+    .filter(([a]) => a.at && now.getTime() - a.at < HOP_MS && addresses(a).some(led));
   return recent.sort(([a], [b]) => b.at! - a.at!)[0]?.[1] ?? -1;
 }
 
@@ -53,22 +57,35 @@ const startedToday = async (date: string) => {
 };
 
 // Fills let through as new applications whose row is not logged yet (it comes when the fill ends), by address: they
-// count toward the limit, so two tabs filled together cannot both take the last one. Background memory: a restart drops them.
+// count toward the limit, so two tabs filled together cannot both take the last one. storage.session: kept when the
+// background is stopped and restarted (MV3), not across a browser restart.
 const RESERVED_MS = 10 * 60_000; // longer than a fill with Gemini drafts takes
-const reserved = new Map<string, number>();
-const reservedFor = (key: string) => [...reserved.keys()].find((k) => sameJob(k, key));
+const RESERVED = 'reservedFills';
+const reserved = async (now: Date) => Object.fromEntries(Object.entries(((await browser.storage.session.get(RESERVED))[RESERVED] ?? {}) as Record<string, number>)
+  .filter(([, at]) => now.getTime() - at <= RESERVED_MS));
+const saveReserved = (r: Record<string, number>) => browser.storage.session.set({ [RESERVED]: r });
+const reservedFor = (r: Record<string, number>, key: string) => Object.keys(r).find((k) => sameJob(k, key));
 
 /** Refused (with the reason) when today's new applications are used up and the page at `url` starts another one. */
 export const fillAllowed = (url: string, from?: string, now = new Date()) => serial(async (): Promise<{ ok: true } | { ok: false; message: string }> => {
   const key = url.split('#')[0]!;
   if (!web(key)) return { ok: true };
-  for (const [k, at] of reserved) if (now.getTime() - at > RESERVED_MS) reserved.delete(k);
-  if (rowFor(await getApplications(), key, from, now) >= 0 || reservedFor(key)) return { ok: true }; // a step of one already started
-  if ((await startedToday(now.toLocaleDateString('en-CA'))) + reserved.size >= DAILY_APPLICATIONS)
+  const r = await reserved(now);
+  if (rowFor(await getApplications(), key, from, now) >= 0 || reservedFor(r, key)) return { ok: true }; // a step of one already started
+  if ((await startedToday(now.toLocaleDateString('en-CA'))) + Object.keys(r).length >= DAILY_APPLICATIONS)
     return { ok: false, message: `You have started ${DAILY_APPLICATIONS} applications today, the daily limit. Applications already started still fill; new ones can start tomorrow.` };
-  reserved.set(key, now.getTime());
+  await saveReserved({ ...r, [key]: now.getTime() });
   return { ok: true };
 });
+
+const unreserve = async (key: string, now: Date) => {
+  const r = await reserved(now);
+  const k = reservedFor(r, key);
+  if (k) { delete r[k]; await saveReserved(r); }
+};
+
+/** A fill at `url` that filled nothing (so logs nothing): the place fillAllowed held for it goes back. */
+export const fillReleased = (url: string, now = new Date()) => serial(() => unreserve(url.split('#')[0]!, now));
 
 /**
  * Log an application once, then try the sheet. A sheet failure keeps the row for the next sync. Filling it again at
@@ -91,7 +108,7 @@ export const trackApplication = (name: string, url: string, now = new Date(), fr
     apps.push({ name: clean(name).slice(0, 200) || new URL(key).hostname, url: key, date, at: now.getTime(),
       ...(company ? { company: clean(company).slice(0, 200) } : {}), ...(location ? { location } : {}) });
     await browser.storage.local.set({ [DAILY]: { date, n: (await startedToday(date)) + 1 } satisfies Daily });
-    reserved.delete(reservedFor(key) ?? key); // now counted by its row
+    await unreserve(key, now); // now counted by its row
   } else {
     const a = apps[i]!;
     apps[i] = { ...a, at: now.getTime(), ...(addresses(a).includes(key) ? {} : { seen: [...(a.seen ?? []), key].slice(-SEEN_MAX) }),

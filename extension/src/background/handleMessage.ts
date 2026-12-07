@@ -5,7 +5,7 @@ import { answerQuestions } from '../gemini/answerQuestions';
 import { getAccountPassword, getApiKey, getLoopSettings, getProfile, getResumes } from '../storage/store';
 import { vaultState } from '../storage/vault';
 import { atsAt } from '../ats/matches';
-import { disconnectSheet, fillAllowed, markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
+import { disconnectSheet, fillAllowed, fillReleased, markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
 import { PAID, PAID_ONLY } from '../plan';
 import type { AnswerReply, BgMessage, LoopReply, OptionReply, ResumeChoiceReply, MapReply, SecretReply, SyncReply } from '../messages';
 
@@ -40,6 +40,7 @@ export async function handleMessage(
     return { value: msg.which === 'account' ? await getAccountPassword() : (await getLoopSettings()).password };
   }
   if (msg.type === 'fill-allowed') return fillAllowed(tab?.url || msg.url, msg.from); // the tab's address, as `track` logs it
+  if (msg.type === 'fill-release') { if (tab?.url) await fillReleased(tab.url); return undefined; } // never an address the page names
   if (msg.type === 'loop-start') return PAID ? loopStart() : { ok: false, message: PAID_ONLY };
   if (msg.type === 'loop-job') return tab?.id === undefined ? { ok: false, message: 'Loop failed.' } : loopJob(msg, tab.id);
   if (msg.type === 'match-options') return { matches: await matchMeanings(msg.label, msg.options, msg.meanings) };

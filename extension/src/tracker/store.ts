@@ -24,21 +24,29 @@ export async function moveTrackedRows(): Promise<void> {
 
 const COPIED = 'trackerCopied'; // addresses already copied in: a row deleted from the log stays deleted
 
-/** Copy each application Auto-fill logged into this list once, where it can be edited. */
-export async function copyLogged(): Promise<void> {
+// The logged rows not copied in yet, as the rows copyLogged makes of them (`have`: those already in, by url).
+async function uncopied(have: Application[]) {
   const logged = ((await browser.storage.local.get(LOGGED))[LOGGED] as Array<{ name: string; url: string; date: string; company?: string; location?: string }> | undefined) ?? [];
   const copied = new Set(((await browser.storage.local.get(COPIED))[COPIED] as string[] | undefined) ?? []);
   const fresh = logged.filter((a) => a.url && !copied.has(a.url));
-  if (!fresh.length) return;
-  const have = await read();
   const urls = new Set(have.map((a) => a.url));
+  return { copied, fresh, rows: fresh.filter((a) => !urls.has(a.url)).map((a): Application => ({
+    id: crypto.randomUUID(), title: a.name, company: a.company || companyFromUrl(a.url), date: a.date, salary: '', location: a.location ?? '', status: 'Applied', url: a.url })) };
+}
+
+/** Copy each application Auto-fill logged into this list once, where it can be edited. */
+export async function copyLogged(): Promise<void> {
+  const have = await read();
+  const { copied, fresh, rows } = await uncopied(have);
+  if (!fresh.length) return;
   // Rows first: a run cut off before the second write is redone without duplicates (by url).
-  await browser.storage.local.set({ [KEY]: [...have, ...fresh.filter((a) => !urls.has(a.url)).map((a) => ({
-    id: crypto.randomUUID(), title: a.name, company: a.company || companyFromUrl(a.url), date: a.date, salary: '', location: a.location ?? '', status: 'Applied', url: a.url }))] });
+  await browser.storage.local.set({ [KEY]: [...have, ...rows] });
   await browser.storage.local.set({ [COPIED]: [...copied, ...fresh.map((a) => a.url)] });
 }
 
 export const getApplications = async (): Promise<Application[]> => { await moveTrackedRows(); await copyLogged(); return read(); };
+/** The list getApplications gives, without writing anything: for a reader beside the pages that edit it (the badge). */
+export const peekApplications = async (): Promise<Application[]> => { const have = await read(); return [...have, ...(await uncopied(have)).rows]; };
 export const saveApplications = (list: Application[]) => browser.storage.local.set({ [KEY]: list });
 
 export const addApplications = async (list: Omit<Application, 'id'>[]) =>

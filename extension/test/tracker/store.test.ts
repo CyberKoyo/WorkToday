@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { addApplication, getApplications, removeApplication, today, updateApplication } from '../../src/tracker/store';
+import { addApplication, getApplications, peekApplications, removeApplication, today, updateApplication } from '../../src/tracker/store';
 import { getApplications as getLogged } from '../../src/storage/store';
 
 beforeEach(() => fakeBrowser.reset());
@@ -39,6 +39,13 @@ describe('tracker store', () => {
   it("a copy takes the company as the page spelled it, when the log has it", async () => {
     await fakeBrowser.storage.local.set({ applications: [{ name: 'Intern', url: 'https://cloudfitsoftware.applytojob.com/apply/1', date: '2026-11-23', company: 'CloudFit Software' }] });
     expect((await getApplications())[0]!.company).toBe('CloudFit Software');
+  });
+  it('peekApplications reads the log with the rows not copied in yet, and writes nothing', async () => {
+    await addApplication({ title: 'Analyst', company: 'Acme', date: '2026-11-01', salary: '', location: '', status: 'Interview' });
+    await fakeBrowser.storage.local.set({ applications: [{ name: 'Engineer', url: 'https://jobs.lever.co/globex/1', date: '2026-11-02' }] });
+    const before = await fakeBrowser.storage.local.get(null);
+    expect((await peekApplications()).map((a) => [a.title, a.status])).toEqual([['Analyst', 'Interview'], ['Engineer', 'Applied']]);
+    expect(await fakeBrowser.storage.local.get(null)).toEqual(before);
   });
   it('today is a local YYYY-MM-DD date', () => {
     const d = new Date();

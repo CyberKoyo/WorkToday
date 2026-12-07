@@ -59,9 +59,6 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   mapProblem = '';
   const profile = await getProfile();
   if (!profile?.reviewed) throw new Error('Review your profile in setup first.');
-  const allowed = (await browser.runtime.sendMessage({ type: 'fill-allowed', url: location.href,
-    from: window.top === window ? document.referrer : undefined } satisfies BgMessage).catch(() => undefined)) as FillAllowedReply | undefined;
-  if (!allowed?.ok) throw new Error(allowed?.message ?? 'Could not check today\'s application limit. Reload the page and try again.');
   const gate = adapter.gate?.(document);
   if (gate) {
     await markAdvance(); // the form behind it fills itself
@@ -127,7 +124,13 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
     seen = n;
     return n > 0 && held >= 8 ? true : null; // 8 polls of 50ms
   }, 4000);
-  let report = await runAutofill(deps);
+  // Asked only now: a gate, a sign-in step or a page with no form starts no application and holds no place in the day's.
+  const allowed = (await browser.runtime.sendMessage({ type: 'fill-allowed', url: location.href,
+    from: window.top === window ? document.referrer : undefined } satisfies BgMessage).catch(() => undefined)) as FillAllowedReply | undefined;
+  if (!allowed?.ok) throw new Error(allowed?.message ?? 'Could not check today\'s application limit. Reload the page and try again.');
+  // Nothing filled, nothing logged (below): the place this page held goes back.
+  const release = () => browser.runtime.sendMessage({ type: 'fill-release' } satisfies BgMessage).catch(() => undefined);
+  let report = await runAutofill(deps).catch(async (e) => { await release(); throw e; });
   if (report.filled || report.skipped) noteFilled(); // the applicant's own Next now continues it (watchManualNext)
   // An answer can reveal a follow-up ("What is your Current Degree Program?" after "Yes", live RTX; State once Country
   // is picked, live Dayforce and Eightfold; ADP's next screening question): fill again for it, without another press.
@@ -146,7 +149,8 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   await adapter.finish?.(document);
   // What the applicant now types into the fields left to them (or corrects after Gemini) is kept for the next form.
   rememberAnswers([...report.attention, ...(report.answered ?? [])], (k, v) => { saveAnswer(k, v).catch((e) => console.warn('[workday-filler] could not save answer', e)); });
-  if (report.filled) {
+  if (!report.filled) await release();
+  else {
     // The referrer ties this page to the careers page whose Apply opened it (one application, two sites).
     // The company only from the tab's own page: a framed form's address is the board's, not the tab's that is logged.
     // The location from this frame's own address: an embedded form's posting is the board's.
