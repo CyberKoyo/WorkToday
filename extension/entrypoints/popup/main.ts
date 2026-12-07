@@ -1,9 +1,13 @@
 import './style.css';
 import { getApplications, updateApplication } from '@/src/tracker/store';
 import { mountTracker } from '@/src/tracker/page';
-import { getLoopStatus, getProfile, LOOP_BEAT_MS, LOOP_STATUS, profileNames, saveLoopStatus, switchProfile, type LoopStatus } from '@/src/storage/store';
+import { getCertProofs, getLoopStatus, getProfile, LOOP_BEAT_MS, LOOP_STATUS, profileNames, saveLoopStatus, switchProfile, type LoopStatus } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
 import { flagged, injectManual } from '@/src/background/injectManual';
+import { renderProfileForm } from '@/src/options/profileForm';
+import { saveProfileForm } from '@/src/options/saveProfileForm';
+import { emptyProfile } from '@/src/profile/profile';
+import { unlock, vaultState } from '@/src/storage/vault';
 import { countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, rates, statusCounts } from '@/src/popup/stats';
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -15,6 +19,30 @@ const openPage = (path: string) => { void browser.tabs.create({ url: browser.run
 
 // The log's own table and form (the log page's code); the tiles and follow-ups above it are the popup's.
 const renderLog = mountTracker(new URLSearchParams(), () => { ($('addBox') as HTMLDetailsElement).open = true; });
+
+// The footer's Profile swaps the popup to the active profile's form, the Profile page's own; pressed again, back.
+// Rendered fresh each time it opens, so it never shows a profile switched away from.
+async function toggleProfile() {
+  const editing = $('profileEditor').hidden;
+  if (editing) renderProfileForm($('form'), (await getProfile()) ?? emptyProfile(), await getCertProofs());
+  $('profileEditor').hidden = !editing;
+  $('main').hidden = editing;
+  $('profile-text').textContent = editing ? 'Back' : 'Profile';
+  $('profileMsg').hidden = true;
+}
+$('saveProfile').onclick = async () => {
+  const r = await saveProfileForm($('form'));
+  Object.assign($('profileMsg'), { textContent: r.text, className: `alert ${r.ok ? 'ok' : 'bad'}`, hidden: false });
+  void renderReady();
+};
+
+// The dot: red with no profile, or while the saved secrets wait for the passphrase (typed in the box under the buttons).
+async function renderReady(note?: string) {
+  const [profile, vault] = await Promise.all([getProfile(), vaultState()]);
+  ($('unlock') as HTMLFormElement).hidden = vault !== 'locked';
+  $('ready').classList.toggle('off', !profile || vault === 'locked');
+  $('ready-text').textContent = note ?? (!profile ? 'No profile yet' : vault === 'locked' ? 'Secrets locked' : 'Ready');
+}
 
 async function render() {
   const today = new Date();
@@ -84,12 +112,18 @@ async function init() {
     await injectManual(tab!.id!, flagged('__wfLoop'));
   };
 
-  if (!(await getProfile())) {
-    $('ready').classList.add('off');
-    $('ready-text').textContent = 'No profile yet';
-  }
+  await renderReady();
+  const pass = $('passphrase') as HTMLInputElement;
+  $('unlock').onsubmit = async (e) => {
+    e.preventDefault();
+    const ok = await unlock(pass.value);
+    pass.value = '';
+    $('unlocked').hidden = !ok; // in the box's place
+    await renderReady(ok ? undefined : 'Wrong passphrase');
+    if (!ok) pass.focus();
+  };
   $('settings').onclick = () => openPage('/options.html#settings');
-  $('profile').onclick = () => openPage('/options.html#profile');
+  $('profile').onclick = () => { void toggleProfile(); };
   $('tracker').onclick = () => openPage('/tracker.html');
   await render();
 }

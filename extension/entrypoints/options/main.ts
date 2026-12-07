@@ -1,20 +1,22 @@
 import '@/src/ui/page.css';
 import { addProfile, deleteProfile, profileNames, switchProfile } from '@/src/storage/store';
 import { exportBackup, importBackup } from '@/src/storage/backup';
-import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveCertProofs, saveLoopSettings, saveLoopSubmit, saveProfile, saveResumes } from '@/src/storage/store';
+import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveLoopSettings, saveLoopSubmit, saveResumes } from '@/src/storage/store';
 import { fileToStored, type StoredFile } from '@/src/storage/fileCodec';
 import { getApplications as getTracked } from '@/src/tracker/store';
 import { keyWorks, parseResume, ResumeParseError } from '@/src/gemini/parseResume';
 import { connectSheet, sheetsConfigured } from '@/src/sheets/sheets';
 import { checkGmail, getGmail, gmailConfigured } from '@/src/gmail/gmail';
 import { ALL_SITES, type BgMessage, type SyncReply } from '@/src/messages';
-import { renderProfileForm, readProfileForm, readCertProofs } from '@/src/options/profileForm';
+import { renderProfileForm, readProfileForm } from '@/src/options/profileForm';
+import { saveProfileForm } from '@/src/options/saveProfileForm';
 import { keepManualAnswers } from '@/src/options/mergeManual';
 import { emptyProfile } from '@/src/profile/profile';
 import { lock, unlock, vaultState } from '@/src/storage/vault';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const status = (msg: string) => { $('status').textContent = msg; };
+// A profile save shows as a big green or red alert (kind); every other message as plain text.
+const status = (msg: string, kind = '') => { $('status').textContent = msg; $('status').className = kind; };
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // One section on screen at a time, picked by the address (#profile, #settings); anything else is the dashboard.
@@ -371,19 +373,7 @@ $('parse').onclick = async () => {
   }
 };
 
-$('save').onclick = async () => {
-  const data = readProfileForm($('form'));
-  if (!data.firstName && !data.lastName && !data.email) {
-    return status('Add at least your name or email before saving.');
-  }
-  try {
-    await saveCertProofs(await readCertProofs($('form'), await getCertProofs()));
-    await saveProfile({ ...data, reviewed: true });
-    status('Saved. Auto-fill is ready.');
-  } catch (e) {
-    status(`Could not save: ${errorMessage(e)}`);
-  }
-};
+$('save').onclick = async () => { const r = await saveProfileForm($('form')); status(r.text, `alert ${r.ok ? 'ok' : 'bad'}`); };
 
 $<HTMLButtonElement>('save').disabled = true;
 $<HTMLButtonElement>('parse').disabled = true;

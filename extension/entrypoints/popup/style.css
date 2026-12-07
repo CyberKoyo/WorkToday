@@ -19,6 +19,7 @@
   --display: "Space Grotesk", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* else a class's display (.inline's flex) shows a hidden box */
 body { margin: 0; width: 780px; height: 600px; display: flex; flex-direction: column; overflow: hidden;
   background: var(--card); color: var(--foreground); font: 14px/1.4 var(--sans); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -71,6 +72,24 @@ footer button:hover { background: var(--muted); }
 footer svg { width: 14px; height: 14px; }
 #persona { width: 100%; margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); color: var(--foreground); padding: 4px 6px; font-size: 12px; }
 
+#unlock { margin-top: 8px; }
+#passphrase { flex: 1; }
+
+/* The profile form (src/options/profileForm.ts), shown in place of the rest while the footer's Profile is pressed. */
+#form { font-size: 12px; }
+#form .row { display: grid; grid-template-columns: 240px 1fr; gap: 8px; margin: 6px 0; align-items: center; }
+#form .row input[type="checkbox"] { justify-self: start; }
+#form :is(input[type="text"], select, textarea) { width: 100%; }
+#form textarea { font: inherit; min-height: 70px; resize: vertical; color: var(--foreground); background: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
+#form fieldset { border: 0; border-top: 1px solid var(--border); padding: 10px 0 4px; margin: 10px 0 0; }
+#form legend { font-weight: 600; padding: 0 8px 0 0; }
+#form .entry { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+#form button { padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; }
+/* A result that must not be missed: a saved profile (ok), a refused save (bad), an unlock. */
+.alert { margin: 10px 0 0; padding: 12px 14px; border: 1px solid; border-radius: 8px; font-size: 15px; font-weight: 600; text-align: left; }
+.alert.ok { background: color-mix(in oklab, #16a34a 12%, #fbfaf7); border-color: #16a34a; color: #14532d; }
+.alert.bad { background: color-mix(in oklab, #dc2626 10%, #fbfaf7); border-color: #dc2626; color: #7f1d1d; }
+
 /* The applications log (src/tracker/page.ts fills it). */
 input, select { font: inherit; font-size: 12px; color: var(--foreground); background: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
 .log-head { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; }
@@ -98,3 +117,4 @@ form .row { display: grid; grid-template-columns: 120px 1fr; align-items: center
 .secondary { width: 100%; margin-top: 6px; padding: 7px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
 .secondary:hover { background: var(--muted); }
 .secondary:disabled { opacity: .6; cursor: default; }
+#profileMsg { position: sticky; bottom: 0; box-shadow: 0 6px 20px rgba(0, 0, 0, .12); }
