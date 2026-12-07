@@ -16,12 +16,12 @@ Copy these into the two store forms.
 >
 > How it works
 > • Add your resume (PDF, DOCX or text). Google Gemini, under your own free API key, reads it into a profile: contact details, education, work history, skills. You check every field and fill in what only you can answer (work authorization, sponsorship, demographic questions).
-> • On an application page, press Auto-fill. The extension reads the form's labels, matches each box to your profile, fills it, attaches your resume, and outlines in blue anything it guessed so you can check it. It never overwrites a field that already has a value.
+> • On an application page, press Auto-fill. The extension reads the form's labels, matches each box to your profile, fills it, attaches your resume, and outlines anything it guessed (purple for its own choices, blue for Gemini's) so you can check it. It never overwrites a field that already has a value.
 > • Open questions ("Why do you want to work here?") get a draft written from your profile and the job description, for you to edit.
 > • Every application you fill is logged with the date, link and job location. Move each one along (Applied, Screen, Interview, Offer, Rejected), get follow-up reminders, and see your response rates from the toolbar button.
 > • Free plan: one profile and up to 15 new applications a day.
 >
-> Works on most job application systems, including Workday, Greenhouse, Lever and iCIMS. On any other site, press the toolbar button to fill the form on the page.
+> Works on most job application systems, including Workday, Greenhouse, Lever and iCIMS. On any other site, press Auto-fill in the toolbar popup to fill the form on the page.
 >
 > Your data
 > • Your profile, resumes, saved answers and application log stay in your browser.
