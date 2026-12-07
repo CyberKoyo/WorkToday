@@ -73,46 +73,24 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 > Fixes
 > • Many fixes to how answers are matched and filled across sites.
 
-**Notes to reviewer:**
+**Notes to reviewer:** (AMO max 3000 characters; this is 2754)
 
-> Build: Node.js 24 and npm 11. Unzip the source package, then from its root run
-> `npm ci && npm run build:firefox -w extension`. The output is `extension/.output/firefox-mv2`, identical to the
-> uploaded package. No .env file is needed: without one the build uses the hosted mapping server
-> (https://worktoday.keikoyoter-ui.workers.dev) and leaves the optional Google Sheets and Gmail features out.
+> Build: Node.js 24 and npm 11. Unzip the source package and from its root run `npm ci && npm run build:firefox -w extension`. The output, `extension/.output/firefox-mv2`, is identical to the upload. No .env is needed: the build then uses the hosted mapping server (https://worktoday.keikoyoter-ui.workers.dev) and leaves out the optional Google Sheets and Gmail features.
 >
-> Testing without an API key: the setup page opens on install (later: about:addons → workToday → Options, or the
-> gear in the toolbar popup). Click Profile in the sidebar, type a name and email and press "Save & mark reviewed".
-> Then open any public Greenhouse job application (a job-boards.greenhouse.io posting's application form) and press
-> Auto-fill on the banner at the top right. Please do not submit. An API key is only needed to read a resume and to
-> answer or draft open questions.
+> Testing without an API key: on the setup page (opens on install; later about:addons → workToday → Options), click Profile, enter a name and email and press "Save & mark reviewed". Open any public Greenhouse application form (job-boards.greenhouse.io) and press Auto-fill on the banner. Please do not submit. A key is only needed to read a resume and draft open answers.
 >
 > Changes since 1.0.0 that touch review:
-> • New optional remote service: api.anthropic.com, used only when the user enters a Claude API key instead of a Gemini
->   key. It gets the same requests Gemini would (resume, job text, open questions) under the user's own key, through
->   Anthropic's official SDK. No other provider is contacted then.
-> • The mapping server has one new request: when a dropdown's wording is not recognised, it receives the question label,
->   its option texts and generic answer words such as "yes" or "decline", and returns which option means which. The
->   user's own answer is never sent; the extension picks it locally.
-> • Saved secrets can be locked with a passphrase: PBKDF2-SHA256 (600,000 iterations) and AES-GCM via Web Crypto. The
->   key is kept only in storage.session, never in storage.local or a content script.
-> • The backup file is encrypted the same way under a passphrase of at least 10 characters, and is only saved to the
->   user's own disk.
-> • On some sites the extension presses a privacy or terms step for the user (ADP "Consent & Continue", Taleo
->   "I Accept", Eightfold "I Agree", Workday's account terms box, Avature's EEO consent) and types the user's name and
->   initials into e-signature steps. Each is shown on the banner. It never presses Submit.
-> • The free-plan limits (one profile, 15 new applications a day) are counted in the browser only. There is no account,
->   payment or licence check in this version.
-> • A keyboard command (Alt+Shift+J) runs Auto-fill. Name and description are localized (de, es, fr, pt_BR).
-> • The content script runs on more application sites (listed in the manifest), still https only.
+> • Optional remote service api.anthropic.com, only when the user enters a Claude key instead of a Gemini key. It gets what Gemini would (resume, job text, open questions) under the user's own key, via Anthropic's official SDK.
+> • One new mapping-server request: for an unrecognised dropdown it gets the question label, its option texts and generic words such as "yes" or "decline", and returns which option means which. The user's answer is never sent; it is picked locally.
+> • Optional passphrase lock for saved secrets: PBKDF2-SHA256 (600,000 iterations) and AES-GCM via Web Crypto. The key lives only in storage.session, never in storage.local or a content script.
+> • Backup file: encrypted the same way (passphrase of 10+ characters), saved only to the user's disk.
+> • On some sites the extension presses a privacy or terms step for the user (ADP "Consent & Continue", Taleo "I Accept", Eightfold "I Agree", Workday's account terms box, Avature's EEO consent) and types the user's name and initials into e-signature steps. Each is shown on the banner. It never presses Submit.
+> • Free-plan limits (one profile, 15 new applications a day) are counted in the browser. No account, payment or licence check.
+> • Keyboard command Alt+Shift+J runs Auto-fill. Name and description localized (de, es, fr, pt_BR). Content script on more application sites (see manifest), https only.
 >
-> Remote services: generativelanguage.googleapis.com or api.anthropic.com (the user's own key, entered on the setup
-> page); the mapping server above, which receives only form field labels, types and option texts;
-> boards-api.greenhouse.io (public job descriptions and locations); api.smartrecruiters.com and the job site's own
-> public posting API on the form's own origin (Workday, Oracle, Dayforce, ADP Workforce Now), sent only the employer
-> and job id from the page address to log where the job is. No remote code is loaded.
+> Remote services: generativelanguage.googleapis.com or api.anthropic.com (user's own key); the mapping server, which receives only field labels, types and option texts; boards-api.greenhouse.io (public job descriptions and locations); api.smartrecruiters.com and the job site's own public posting API on the form's origin (Workday, Oracle, Dayforce, ADP Workforce Now), sent only the employer and job id from the page address. No remote code is loaded.
 >
-> The optional <all_urls> permission is requested only from the setup page ("Allow on all sites"), for showing the
-> banner on employers' own careers sites. The content script runs only on the listed application sites, over https.
+> The optional <all_urls> permission is requested only from the setup page ("Allow on all sites"), to show the banner on employers' own careers sites.
 
 ## Chrome Web Store
 
