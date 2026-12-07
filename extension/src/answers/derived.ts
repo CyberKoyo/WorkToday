@@ -1,7 +1,7 @@
 import { parseDegree } from '../fill/degree';
 import type { Profile } from '../profile/profile';
 
-// Yes/No questions the profile settles without Gemini (live Avature Bloomberg, where each of these went to it).
+// Yes/No questions answered without Gemini, from the profile or a default (live Avature Bloomberg, where each went to it).
 const RANK = { hs: 0, associate: 1, bachelor: 2, master: 3, mba: 3, doctorate: 4, jd: 4, md: 4 } as const;
 const SANCTIONED = /\b(cuba|iran|north korea|syria|crimea|donetsk|luhansk)\b/i;
 
@@ -14,6 +14,12 @@ export function derivedAnswer(label: string, options: string[] | undefined, p: P
   // "Are you living in or physically located in … Cuba, Iran, North Korea …?": not where the profile says they live.
   if (SANCTIONED.test(label) && /\b(living|located|resid\w*|based)\b/i.test(label) && p.country.trim()
     && ![p.country, p.state, p.city].some((v) => v.trim() && SANCTIONED.test(v))) return 'No';
+  // "Are you a National of Cuba, Iran, North Korea or Syria?": a US citizen is answered No. shortcut: a dual national
+  // must change it, which is why it is purple (to check); ask in the profile if one says it went wrong.
+  if (SANCTIONED.test(label) && /\b(national|citizen)(s|ship)?\s+of\b/i.test(label) && p.usCitizen === 'yes') return 'No';
+  // "Are you currently bound by a non-compete agreement?": hardly anyone applying is; No, to check (applicant's choice
+  // 2026-12-06, not in the profile).
+  if (/\bnon-?compete\b/i.test(label)) return 'No';
   // "This role requires a: Master's Degree or Equivalent Experience. Do you meet the above experience requirement?"
   const need = /\brequire/i.test(label) && /\bmeet\b/i.test(label) ? parseDegree(label) : null;
   if (need) {

@@ -19,6 +19,13 @@ describe('derivedAnswer', () => {
     expect(derivedAnswer(sanctions, yn, p, '2026-12')).toBe('No');
     expect(derivedAnswer(degree, yn, p, '2026-12')).toBe('No'); // a BS due 2028 and an internship
   });
+  it('nationality from US citizenship; a non-compete is No by default (live Avature)', () => {
+    const nat = 'Are you a National of Cuba, Iran, North Korea or Syria?';
+    expect(derivedAnswer(nat, yn, { ...p, usCitizen: 'yes' }, '2026-12')).toBe('No');
+    expect(derivedAnswer(nat, yn, p, '2026-12')).toBeNull(); // citizenship not stated
+    expect(derivedAnswer('Are you currently bound by a non-compete agreement?', yn, p, '2026-12')).toBe('No');
+    expect(derivedAnswer('Are you bound by a noncompete?', yn, p, '2026-12')).toBe('No');
+  });
   it('leaves what it does not', () => {
     expect(derivedAnswer(sanctions, yn, { ...p, country: '' }, '2026-12')).toBeNull(); // where they live unknown
     expect(derivedAnswer(degree, yn, { ...p, work: [{ ...p.work[0]!, title: 'Security Engineer' }] }, '2026-12')).toBeNull(); // experience: Gemini's call
