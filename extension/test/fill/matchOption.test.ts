@@ -39,6 +39,9 @@ describe('matchOption', () => {
     ['no', ['I currently work at Robinhood as a full-time employee or intern', 'I have previously worked at Robinhood as a full-time employee or intern (Hoodie Alumni)',
       'I currently work at Robinhood in a contractor role', 'I have previously worked at Robinhood in a contractor role', 'I have never worked at Robinhood'], 4],
     ['no', ['Yes, I have worked here', 'I have never worked here', 'I do not wish to answer'], 1],
+    // A non-answer is not a no.
+    ['no', ['Yes', 'Not applicable'], -1], ['no', ['Yes', 'Not sure'], -1],
+    ['no', ['Yes, now', 'Not at this time'], 1],
     ['not a veteran', ['I am on active duty', 'I am part of the national guard or on reserve', 'I have never served in the military',
       'I identify as a protected veteran', 'I identify as a non-protected veteran', 'I identify in multiple military status categories', "I don't wish to answer"], 2],
   ])('%s in %j -> %i', (v, opts, i) => expect(matchOption(v, opts)).toBe(i));
@@ -219,6 +222,12 @@ describe("matchOption: the employer's own site in a referral list", () => {
   });
   it('takes nothing when only job boards and events are listed', () => {
     expect(matchOption('Company career site', OTHERS, { employer: 'Nvidia' })).toBe(-1);
+  });
+  it("takes no other site's domain or website for the employer's", () => {
+    for (const first of ['Craigslist.com', 'Newspaper Website', 'Lever.com', 'Lever.com/careers']) {
+      expect(matchOption('Company Career Website', [first, 'Employee Referral', 'Newspaper'], { employer: 'acme' })).toBe(-1);
+    }
+    expect(matchOption('Company Career Website', ['Newspaper Website', 'Acme Website'], { employer: 'acme' })).toBe(1);
   });
 });
 

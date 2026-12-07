@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { browser } from 'wxt/browser';
 import { extractGeneric } from '../../src/generic/extract';
 import { fillGeneric, fillFileGeneric, optionsGeneric, withDial } from '../../src/generic/fill';
 
@@ -22,14 +23,25 @@ describe('fillGeneric', () => {
     expect(await fillGeneric(f, 'Company career site')).toBe('filled'); // the profile's default answer
     expect(sel.value).toBe('3');
   });
+  it('phone: a US profile replaces a site\'s "+44" default with "+1" (live Teamtailor)', async () => {
+    await browser.storage.local.set({ profile: { country: 'United States' } });
+    const f = setup(`<div><label for="p">Phone</label><input id="p" type="tel" value="+44"></div>`);
+    await fillGeneric(f, '(917) 530-0223');
+    expect(document.querySelector('input')!.value).toBe('+1 (917) 530-0223');
+    await browser.storage.local.clear();
+  });
   it('phone: a box holding only the site\'s dial code takes the number (live Recruitee "+1", Teamtailor "+44")', async () => {
-    for (const [start, want] of [['+1', '+1 (917) 530-0223'], ['+44', '+1 (917) 530-0223'], ['+1 917', '+1 917']]) {
+    for (const [start, want] of [['+1', '+1 (917) 530-0223'], ['+44', '+44 (917) 530-0223'], ['+1 917', '+1 917']]) {
       const f = setup(`<div><label for="p">Phone</label><input id="p" type="tel" value="${start}"></div>`);
       await fillGeneric(f, '(917) 530-0223');
       expect(document.querySelector('input')!.value).toBe(want);
     }
     expect(withDial('+33', '06 12 34 56 78')).toBe('+33 06 12 34 56 78');
     expect(withDial('+44', '+44 20 7946 0958')).toBe('+44 20 7946 0958');
+    expect(withDial('+91', '98765 43210')).toBe('+91 98765 43210'); // a ten-digit Indian mobile keeps the site's code
+    expect(withDial('', '(917) 530-0223')).toBe('+1 (917) 530-0223');
+    expect(withDial('+44', '(917) 530-0223', 'United States')).toBe('+1 (917) 530-0223'); // live Teamtailor, a US applicant
+    expect(withDial('+91', '98765 43210', 'India')).toBe('+91 98765 43210');
   });
   it('a freely typed start date fits a dd/mm box and replaces a date box\'s default of today (live BambooHR, Tesla)', async () => {
     let f = setup('<div><label for="d">Date Available</label><input id="d" placeholder="dd/mm/yyyy"></div>');

@@ -25,6 +25,9 @@ describe('derivedAnswer', () => {
     expect(derivedAnswer(nat, yn, p, '2026-12')).toBeNull(); // citizenship not stated
     expect(derivedAnswer('Are you currently bound by a non-compete agreement?', yn, p, '2026-12')).toBe('No');
     expect(derivedAnswer('Are you bound by a noncompete?', yn, p, '2026-12')).toBe('No');
+    expect(derivedAnswer('Have you signed a non-compete agreement with a current employer?', yn, p, '2026-12')).toBe('No');
+    expect(derivedAnswer('Are you willing to sign a non-compete agreement?', yn, p, '2026-12')).toBeNull(); // No would refuse
+    expect(derivedAnswer('Does this role require a non-compete?', yn, p, '2026-12')).toBeNull();
   });
   it('leaves what it does not', () => {
     expect(derivedAnswer(sanctions, yn, { ...p, country: '' }, '2026-12')).toBeNull(); // where they live unknown
