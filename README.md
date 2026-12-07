@@ -55,14 +55,21 @@ You need Node.js and a Gemini API key. No server setup is required.
    page you are on, any site, with no clicks (change it at `chrome://extensions/shortcuts`, or in Firefox under
    Add-ons → ⚙ → Manage Extension Shortcuts).
 
-### Several profiles
+### Daily limit
 
+Auto-fill starts up to 15 new applications a day (by your computer's date). The steps of an application already started
+still fill after that; deleting a row from the log does not give a fill back.
+
+### Several profiles (paid accounts, coming later)
+
+Hidden in the free version: only one profile.
 Dashboard → Profile → **Profiles**: **New profile from this one** copies the profile in use (and its resumes) under a new
 name, for another kind of job. Pick the one to fill with there or in the toolbar popup; each keeps its own resumes.
 Saved answers, passwords and settings are shared by all of them.
 
-### Job loop
+### Job loop (paid accounts, coming later)
 
+Hidden in the free version: the toolbar popup has no **Loop jobs** button, and the loop refuses to start.
 Work down a whole list of jobs from a job board (jobright.ai, or any board whose jobs have a button or link starting with
 "Apply", "Easy Apply" or "Quick Apply"):
 

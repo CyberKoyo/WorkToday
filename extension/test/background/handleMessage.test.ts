@@ -22,6 +22,9 @@ describe('handleMessage', () => {
     await handleMessage({ type: 'open-options' }, { openOptions });
     expect(openOptions).toHaveBeenCalled();
   });
+  it('refuses the job loop without a paid account', async () => {
+    expect(await handleMessage({ type: 'loop-start' })).toEqual({ ok: false, message: expect.stringMatching(/paid account/) });
+  });
   it('track logs the tab, falling back to the frame that asked', async () => {
     const track = vi.fn().mockResolvedValue(undefined);
     const msg = { type: 'track' as const, name: 'Apply', url: 'https://boards.greenhouse.io/embed/job_app?token=1', from: 'https://acme.com/' };

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { markSubmitted, trackApplication, syncSheet } from '../../src/sheets/track';
+import { fillAllowed, markSubmitted, trackApplication, syncSheet } from '../../src/sheets/track';
 import { getApplications as getTracked } from '../../src/tracker/store';
 import { getApplications, getSheet, saveSheet } from '../../src/storage/store';
 import { HEADER } from '../../src/sheets/sheets';
@@ -176,5 +176,27 @@ describe('markSubmitted', () => {
     await markSubmitted('https://acme.com/thanks', later(3));
     await markSubmitted('javascript:alert(1)', later(1));
     expect((await getApplications()).map((a) => a.date)).toEqual(['2026-11-13']);
+  });
+});
+
+describe('fillAllowed (15 new applications a day)', () => {
+  const job = (n: number) => `https://acme.com/jobs/${n}`;
+  it('refuses a 16th new application today, but fills the steps of one already started, and starts again tomorrow', async () => {
+    for (let n = 1; n <= 15; n++) {
+      expect(await fillAllowed(job(n), undefined, day)).toEqual({ ok: true });
+      await trackApplication('Engineer', job(n), day);
+    }
+    expect(await fillAllowed(job(16), undefined, day)).toMatchObject({ ok: false, message: expect.stringMatching(/15 applications today/) });
+    expect(await fillAllowed(`${job(3)}#review`, undefined, day)).toEqual({ ok: true }); // a later step of the 3rd
+    // Careers page's Apply led to another site: the same application, not a new one.
+    expect(await fillAllowed('https://boards.greenhouse.io/acme/jobs/9', 'https://acme.com/careers', day)).toEqual({ ok: true });
+    expect(await fillAllowed(job(16), undefined, new Date(2026, 10, 14, 0, 5))).toEqual({ ok: true });
+  });
+  it('does not give a fill back when a row is deleted, nor count a step of a logged application', async () => {
+    for (let n = 1; n <= 15; n++) await trackApplication('Engineer', job(n), day);
+    await trackApplication('Engineer', `${job(1)}?step=2`, day);
+    await fakeBrowser.storage.local.set({ applications: [] });
+    expect(await fillAllowed(job(16), undefined, day)).toMatchObject({ ok: false });
+    expect((await fakeBrowser.storage.local.get('dailyApplications')).dailyApplications).toEqual({ date: '2026-11-13', n: 15 });
   });
 });

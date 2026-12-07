@@ -4,6 +4,7 @@ import { normalizeProfile, type Profile, type ProfileValue } from '../profile/pr
 import type { StoredFile } from './fileCodec';
 import { moveTrackedRows } from '../tracker/store';
 import { open, replaceVault, seal, vaultState, type Sealed } from './vault';
+import { PAID, PAID_ONLY } from '../plan';
 
 const K = { profile: 'profile', apiKey: 'geminiApiKey', resume: 'resumeFile', certProofs: 'certProofs', mapCache: 'mapCache', answers: 'savedAnswers', accountPassword: 'accountPassword', accountRefused: 'accountRefused', apps: 'applications', sheet: 'sheet' } as const;
 export const MAP_CACHE_MAX = 2000;
@@ -136,6 +137,7 @@ export async function switchProfile(name: string): Promise<void> {
 
 /** A new profile named `name`, starting as a copy of the one in use, and switched to. */
 export async function addProfile(name: string): Promise<void> {
+  if (!PAID) throw new Error(PAID_ONLY);
   const p = await getPersonas();
   name = name.trim();
   if (!name) throw new Error('Name the new profile.');

@@ -8,7 +8,7 @@ import { storedToFile } from '../storage/fileCodec';
 import type { AtsAdapter } from '../ats/types';
 import { clean } from '../ats/field';
 import { runAutofill, formatReport, openFields, revealed, type AutofillReport } from './runAutofill';
-import type { AnswerReply, BgMessage, MapReply, OptionReply } from '../messages';
+import type { AnswerReply, BgMessage, FillAllowedReply, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
 import { advancePending, blankRequired, clearAdvance, complete, markAdvance, markAccountTried, nextButton, noteFilled, shown } from './advance';
 import { setNativeValue, waitFor } from '../fill/dom';
@@ -59,6 +59,9 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   mapProblem = '';
   const profile = await getProfile();
   if (!profile?.reviewed) throw new Error('Review your profile in setup first.');
+  const allowed = (await browser.runtime.sendMessage({ type: 'fill-allowed', url: location.href,
+    from: window.top === window ? document.referrer : undefined } satisfies BgMessage).catch(() => undefined)) as FillAllowedReply | undefined; // lost: fill
+  if (allowed && !allowed.ok) throw new Error(allowed.message);
   const gate = adapter.gate?.(document);
   if (gate) {
     await markAdvance(); // the form behind it fills itself
