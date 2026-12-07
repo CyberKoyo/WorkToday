@@ -1,7 +1,7 @@
 import { SEL } from '../workday/selectors';
 import { clean, type ExtractedField, type FillResult } from '../ats/field';
 import { matchOption, norm } from './matchOption';
-import { asText, rawSet, setNativeValue, waitFor, pressKey, setFilesViaDataTransfer } from './dom';
+import { asText, leave, rawSet, setNativeValue, waitFor, pressKey, setFilesViaDataTransfer } from './dom';
 import type { ProfileValue } from '../profile/profile';
 import { today } from './dateParts';
 import { companyFromUrl } from '../tracker/company';
@@ -151,7 +151,7 @@ export async function fillField(f: ExtractedField, value: ProfileValue, timeoutM
         // "is required" on Save and Continue, silently for a scripted click (live RTX).
         el.focus();
         setNativeValue(el, typeof value === 'boolean' ? (value ? 'Yes' : 'No') : asText(value));
-        el.blur();
+        leave(el);
         return 'filled';
       }
       case 'select':
@@ -205,7 +205,7 @@ export async function fillField(f: ExtractedField, value: ProfileValue, timeoutM
         if (day) enter(day, m[3] ?? '01'); // most profile dates stop at the month
         enter(year, m[1]!);
         // Workday keeps the date only once focus really leaves it; without this Save reports "From is required" (live RTX).
-        year.blur();
+        for (const el of [month, day, year]) if (el) leave(el);
         return 'filled';
       }
       case 'file':

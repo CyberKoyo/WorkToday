@@ -118,6 +118,15 @@ describe('fillField', () => {
     expect([m!.value, y!.value]).toEqual(['03', '2020']);
     expect(seen).toEqual(['03', '2020']);
   });
+  it('date: leaves each part even with the window unfocused, so Workday keeps it (live NVIDIA: "From is required")', async () => {
+    const f = setup(wrap('<label>From</label><input data-automation-id="dateSectionMonth-input"><input data-automation-id="dateSectionYear-input">'));
+    const left: string[] = [];
+    f.container.querySelectorAll('input').forEach((i) => i.addEventListener('focusout', () => left.push(i.value)));
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    expect(await fillField(f, '2020-03')).toBe('filled');
+    focus.mockRestore();
+    expect(left).toEqual(expect.arrayContaining(['03', '2020']));
+  });
   it('date: a day box takes the first of the month', async () => {
     const f = setup(wrap('<label>Date Issued</label><input data-automation-id="dateSectionMonth-input"><input data-automation-id="dateSectionDay-input"><input data-automation-id="dateSectionYear-input">'));
     expect(await fillField(f, '2020-03')).toBe('filled');
