@@ -15,7 +15,8 @@ import { emptyProfile } from '@/src/profile/profile';
 import { lock, unlock, vaultState } from '@/src/storage/vault';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const status = (msg: string) => { $('status').textContent = msg; };
+// A profile save shows as a big green or red alert (kind); every other message as plain text.
+const status = (msg: string, kind = '') => { $('status').textContent = msg; $('status').className = kind; };
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // One section on screen at a time, picked by the address (#profile, #settings); anything else is the dashboard.
@@ -372,7 +373,7 @@ $('parse').onclick = async () => {
   }
 };
 
-$('save').onclick = async () => { status(await saveProfileForm($('form'))); };
+$('save').onclick = async () => { const r = await saveProfileForm($('form')); status(r.text, `alert ${r.ok ? 'ok' : 'bad'}`); };
 
 $<HTMLButtonElement>('save').disabled = true;
 $<HTMLButtonElement>('parse').disabled = true;

@@ -28,9 +28,13 @@ async function toggleProfile() {
   $('profileEditor').hidden = !editing;
   $('main').hidden = editing;
   $('profile-text').textContent = editing ? 'Back' : 'Profile';
-  $('profileMsg').textContent = '';
+  $('profileMsg').hidden = true;
 }
-$('saveProfile').onclick = async () => { $('profileMsg').textContent = await saveProfileForm($('form')); void renderReady(); };
+$('saveProfile').onclick = async () => {
+  const r = await saveProfileForm($('form'));
+  Object.assign($('profileMsg'), { textContent: r.text, className: `alert ${r.ok ? 'ok' : 'bad'}`, hidden: false });
+  void renderReady();
+};
 
 // The dot: red with no profile, or while the saved secrets wait for the passphrase (typed in the box under the buttons).
 async function renderReady(note?: string) {
@@ -114,7 +118,8 @@ async function init() {
     e.preventDefault();
     const ok = await unlock(pass.value);
     pass.value = '';
-    await renderReady(ok ? 'Unlocked' : 'Wrong passphrase');
+    $('unlocked').hidden = !ok; // in the box's place
+    await renderReady(ok ? undefined : 'Wrong passphrase');
     if (!ok) pass.focus();
   };
   $('settings').onclick = () => openPage('/options.html#settings');

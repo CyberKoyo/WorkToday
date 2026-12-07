@@ -32,6 +32,7 @@
         <input id="passphrase" type="password" aria-label="Passphrase" autocomplete="current-password" placeholder="Passphrase to unlock your saved secrets" />
         <button class="primary small" type="submit">Unlock</button>
       </form>
+      <p id="unlocked" class="alert ok" role="status" hidden>✓ Unlocked</p>
     </div>
 
 
@@ -83,7 +84,7 @@
   <main id="profileEditor" hidden>
     <div id="form"></div>
     <p class="inline"><button id="saveProfile" class="primary small" type="button">Save &amp; mark reviewed</button></p>
-    <p id="profileMsg" class="hint" role="status"></p>
+    <p id="profileMsg" role="alert" hidden></p>
   </main>
 
   <footer>
