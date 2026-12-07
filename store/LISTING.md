@@ -105,9 +105,10 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 > New in 1.1.0: the toolbar popup shows the applications log, stats and an Auto-fill button; a status tracker with
 > follow-up reminders; an optional passphrase lock for saved secrets (PBKDF2 and AES-GCM, key kept only in
 > storage.session); an encrypted backup file saved to the user's disk; an optional Claude key in place of Gemini
-> (api.anthropic.com, the user's own key, Anthropic's official SDK); more application sites; a keyboard command
+> (api.anthropic.com, the user's own key, Anthropic's official SDK); a keyboard command
 > (Alt+Shift+J). The free-plan limits (one profile, 15 new applications a day) are counted in the browser: there is no
-> account or payment. Permissions are unchanged from 1.0.0. On some sites the extension presses a privacy or terms
+> account or payment. The permissions are those of 1.0.0, plus content script access to the new application sites
+> (Taleo, BrassRing, Avature, Cornerstone, Zoho Recruit, Indeed Apply). On some sites the extension presses a privacy or terms
 > step and types an e-signature for the user, shown on the banner. It never presses Submit.
 
 **Single purpose:**
