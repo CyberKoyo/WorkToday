@@ -131,11 +131,15 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   // Workday shows the follow-up a moment after the answer lands; Dayforce unlocks State after a lookup.
   const grew = () => waitFor(() => (revealed(read, openFields(adapter.extract(document))) ? true : null), 2000);
   // Only after something was filled: nothing else on this page can reveal a field.
-  for (let pass = 0; pass < 3 && report.filled && !report.reloading && (await grew()); pass++) {
+  let pass = 0;
+  for (; pass < 3 && report.filled && !report.reloading && (await grew()); pass++) {
     const more = await runAutofill({ ...deps, resumeDone: true, again: true });
     report = { ...more, filled: report.filled + more.filled, recalled: (report.recalled ?? 0) + (more.recalled ?? 0),
-      answered: [...(report.answered ?? []), ...(more.answered ?? [])], gemini: (report.gemini ?? 0) + (more.gemini ?? 0), missed: [...report.missed, ...more.missed] };
+      answered: [...(report.answered ?? []), ...(more.answered ?? [])], gemini: (report.gemini ?? 0) + (more.gemini ?? 0), missed: [...report.missed, ...more.missed],
+      log: [...(report.log ?? []), `-- pass ${pass + 2}: fields appeared`, ...(more.log ?? [])] };
   }
+  // For "Copy details": why a field that showed up late (UKG's State) was or was not filled.
+  if (!pass) report.log?.push(`-- no further pass: ${report.reloading ? 'resume reload' : !report.filled ? 'nothing filled' : 'no new field within 2s'}`);
   await adapter.finish?.(document);
   // What the applicant now types into the fields left to them (or corrects after Gemini) is kept for the next form.
   rememberAnswers([...report.attention, ...(report.answered ?? [])], (k, v) => { saveAnswer(k, v).catch((e) => console.warn('[workday-filler] could not save answer', e)); });

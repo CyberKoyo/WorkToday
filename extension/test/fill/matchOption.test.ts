@@ -4,6 +4,13 @@ import { matchOption, norm } from '../../src/fill/matchOption';
 const DISABILITY = ['Yes, I have a disability (or previously had a disability)', 'No, I do not have a disability and have not had one in the past', "I don't wish to answer"];
 
 describe('matchOption', () => {
+  it('a month is its short name in a list of short names (live UKG: "Sep", not "September")', () => {
+    const short = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    expect(matchOption('September', short)).toBe(8);
+    expect(matchOption('September', short.map((m) => (m === 'Sep' ? 'Sept' : m)))).toBe(8);
+    expect(matchOption('January', short)).toBe(0);
+    expect(matchOption('May', short)).toBe(4);
+  });
   it.each([
     ['yes', ['Yes', 'No'], 0],
     ['no', ['Yes', 'No'], 1],

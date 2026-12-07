@@ -51,6 +51,10 @@ describe('degree matching', () => {
       .toEqual([0, 0, 1, 1, 3, 3, 3, 4, 4, 5, 5, 5, 6, 7]);
   });
 
+  it("UKG's Level of Education list: BS is Bachelors", () => {
+    const ukg = ['Associates', 'Bachelors', 'Doctorate', 'High School', 'Masters', 'PHD', 'Some college', 'Some post college', 'Technical/other training'];
+    expect(matchOption('BS', ukg)).toBe(1);
+  });
   it('a list with no degrees is left to ordinary matching', () => {
     expect(matchOption('Yes', ['Yes', 'No'])).toBe(0);
     expect(matchOption('Massachusetts', ['Maine', 'Massachusetts'])).toBe(1);

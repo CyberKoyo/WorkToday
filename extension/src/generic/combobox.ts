@@ -48,8 +48,9 @@ async function openList(c: HTMLElement, timeoutMs: number) {
   const target = input ?? box;
   const doc = c.ownerDocument;
   // Oracle's cx-select lists role="gridcell" items in a role="grid" popup instead of options in a listbox.
-  // react-select 5 gives its options no role, only ids (live Pinpoint's equality questions).
-  const OPTION = '[role="option"],[role="gridcell"],[id^="react-select-"][id*="-option-"]';
+  // react-select 5 gives its options no role, only ids (live Pinpoint's equality questions); twitter-typeahead only a
+  // class (live UKG Level of Education).
+  const OPTION = '[role="option"],[role="gridcell"],[id^="react-select-"][id*="-option-"],.tt-suggestion';
   // The popup the box names is its own; without one, another list left open on the page is not this combobox's.
   // jQuery UI's autocomplete names it with aria-owns (live BrassRing).
   const popupId = target.getAttribute('aria-controls') ?? box.getAttribute('aria-controls') ?? target.getAttribute('aria-owns');
