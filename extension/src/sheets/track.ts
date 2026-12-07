@@ -52,14 +52,23 @@ const startedToday = async (date: string) => {
   return d?.date === date ? d.n : 0;
 };
 
+// Fills let through as new applications whose row is not logged yet (it comes when the fill ends), by address: they
+// count toward the limit, so two tabs filled together cannot both take the last one. Background memory: a restart drops them.
+const RESERVED_MS = 10 * 60_000; // longer than a fill with Gemini drafts takes
+const reserved = new Map<string, number>();
+const reservedFor = (key: string) => [...reserved.keys()].find((k) => sameJob(k, key));
+
 /** Refused (with the reason) when today's new applications are used up and the page at `url` starts another one. */
-export async function fillAllowed(url: string, from?: string, now = new Date()): Promise<{ ok: true } | { ok: false; message: string }> {
+export const fillAllowed = (url: string, from?: string, now = new Date()) => serial(async (): Promise<{ ok: true } | { ok: false; message: string }> => {
   const key = url.split('#')[0]!;
-  // shortcut: two tabs filled at the same moment can both pass the 15th; fine for a soft daily limit.
-  if (!web(key) || (await startedToday(now.toLocaleDateString('en-CA'))) < DAILY_APPLICATIONS) return { ok: true };
-  if (rowFor(await getApplications(), key, from, now) >= 0) return { ok: true }; // a step of an application already started
-  return { ok: false, message: `You have started ${DAILY_APPLICATIONS} applications today, the daily limit. Applications already started still fill; new ones can start tomorrow.` };
-}
+  if (!web(key)) return { ok: true };
+  for (const [k, at] of reserved) if (now.getTime() - at > RESERVED_MS) reserved.delete(k);
+  if (rowFor(await getApplications(), key, from, now) >= 0 || reservedFor(key)) return { ok: true }; // a step of one already started
+  if ((await startedToday(now.toLocaleDateString('en-CA'))) + reserved.size >= DAILY_APPLICATIONS)
+    return { ok: false, message: `You have started ${DAILY_APPLICATIONS} applications today, the daily limit. Applications already started still fill; new ones can start tomorrow.` };
+  reserved.set(key, now.getTime());
+  return { ok: true };
+});
 
 /**
  * Log an application once, then try the sheet. A sheet failure keeps the row for the next sync. Filling it again at
@@ -82,6 +91,7 @@ export const trackApplication = (name: string, url: string, now = new Date(), fr
     apps.push({ name: clean(name).slice(0, 200) || new URL(key).hostname, url: key, date, at: now.getTime(),
       ...(company ? { company: clean(company).slice(0, 200) } : {}), ...(location ? { location } : {}) });
     await browser.storage.local.set({ [DAILY]: { date, n: (await startedToday(date)) + 1 } satisfies Daily });
+    reserved.delete(reservedFor(key) ?? key); // now counted by its row
   } else {
     const a = apps[i]!;
     apps[i] = { ...a, at: now.getTime(), ...(addresses(a).includes(key) ? {} : { seen: [...(a.seen ?? []), key].slice(-SEEN_MAX) }),

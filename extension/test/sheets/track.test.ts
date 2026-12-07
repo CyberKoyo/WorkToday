@@ -196,7 +196,17 @@ describe('fillAllowed (15 new applications a day)', () => {
     for (let n = 1; n <= 15; n++) await trackApplication('Engineer', job(n), day);
     await trackApplication('Engineer', `${job(1)}?step=2`, day);
     await fakeBrowser.storage.local.set({ applications: [] });
-    expect(await fillAllowed(job(16), undefined, day)).toMatchObject({ ok: false });
+    expect(await fillAllowed(job(20), undefined, day)).toMatchObject({ ok: false });
     expect((await fakeBrowser.storage.local.get('dailyApplications')).dailyApplications).toEqual({ date: '2026-11-13', n: 15 });
+  });
+  it('lets only one of two tabs started together take the last application of the day', async () => {
+    const later = new Date(2026, 10, 20, 12); // a week on: reservations the tests above left have expired
+    for (let n = 30; n < 44; n++) await trackApplication('Engineer', job(n), later); // 14 started that day
+    const [a, b] = await Promise.all([fillAllowed(job(50), undefined, later), fillAllowed(job(51), undefined, later)]);
+    expect([a.ok, b.ok]).toEqual([true, false]);
+    expect(await fillAllowed(`${job(50)}#step-2`, undefined, later)).toEqual({ ok: true }); // its own next step
+    await trackApplication('Engineer', job(50), later); // its row: counted now, no longer reserved
+    expect((await fakeBrowser.storage.local.get('dailyApplications')).dailyApplications).toEqual({ date: '2026-11-20', n: 15 });
+    expect(await fillAllowed(job(51), undefined, later)).toMatchObject({ ok: false });
   });
 });

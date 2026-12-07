@@ -31,6 +31,7 @@ beforeEach(async () => {
   // A fresh <body> detaches watchers left by earlier tests.
   document.documentElement.replaceChild(document.createElement('body'), document.body);
   await saveProfile({ ...emptyProfile(), firstName: 'Ada', reviewed: true });
+  fakeBrowser.runtime.onMessage.addListener((m: { type: string }, _s: unknown, send: (r: unknown) => void) => { if (m.type !== 'fill-allowed') return undefined; send({ ok: true }); return true; }); // the background's daily limit
 });
 
 describe('toolbar button', () => {

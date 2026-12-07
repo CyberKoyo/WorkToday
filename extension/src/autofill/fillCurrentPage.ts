@@ -60,8 +60,8 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   const profile = await getProfile();
   if (!profile?.reviewed) throw new Error('Review your profile in setup first.');
   const allowed = (await browser.runtime.sendMessage({ type: 'fill-allowed', url: location.href,
-    from: window.top === window ? document.referrer : undefined } satisfies BgMessage).catch(() => undefined)) as FillAllowedReply | undefined; // lost: fill
-  if (allowed && !allowed.ok) throw new Error(allowed.message);
+    from: window.top === window ? document.referrer : undefined } satisfies BgMessage).catch(() => undefined)) as FillAllowedReply | undefined;
+  if (!allowed?.ok) throw new Error(allowed?.message ?? 'Could not check today\'s application limit. Reload the page and try again.');
   const gate = adapter.gate?.(document);
   if (gate) {
     await markAdvance(); // the form behind it fills itself
