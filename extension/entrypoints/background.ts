@@ -37,6 +37,8 @@ export default defineBackground(() => {
   // A fresh install opens setup: nothing works until a profile is saved, and nothing else says where to start.
   browser.runtime.onInstalled.addListener(({ reason }) => { if (reason === 'install') void browser.runtime.openOptionsPage(); });
   browser.permissions.onAdded.addListener(() => { void registerAuto(); });
+  // Settings' switch can take all sites back: stop watching every page until it is allowed again.
+  browser.permissions.onRemoved.addListener(() => { void browser.scripting.unregisterContentScripts({ ids: ['auto'] }).catch(() => {}); });
   void registerAuto();
   browser.storage.onChanged.addListener((c) => { if ('tracker' in c || 'applications' in c) void badge().catch(() => {}); });
   void badge().catch(() => {});

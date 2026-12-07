@@ -1,34 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { readFileSync } from 'node:fs';
 import { getApiKey, getLoopSettings, getProfile, getResume, getResumes, saveApiKey, saveApplications, saveProfile } from '../../src/storage/store';
 import { emptyProfile } from '../../src/profile/profile';
 
 const ok = (obj: unknown) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] }), { status: 200 });
 
+// The page itself, so a control renamed or dropped there fails here too.
+const PAGE = readFileSync(`${__dirname}/../../entrypoints/options/index.html`, 'utf8');
 function setDom() {
-  document.body.innerHTML = `
-    <input id="apiKey" type="password" />
-    <button id="saveKey" type="button"></button>
-    <input id="accountPassword" type="password" />
-    <button id="savePassword" type="button"></button>
-    <button id="loopAllow" type="button"></button>
-    <input id="loopEmail" /><input id="loopPassword" type="password" /><input id="loopSubmit" type="checkbox" /><button id="saveLoop" type="button"></button>
-    <button id="wipe" type="button"></button>
-    <select id="persona"></select><button id="personaDelete" type="button"></button><input id="personaName" /><button id="personaAdd" type="button"></button>
-    <input id="backupPass" type="password" /><button id="backupExport" type="button"></button><input id="backupFile" type="file" /><button id="backupImport" type="button"></button>
-    <p id="vaultState"></p><input id="passphrase" type="password" /><button id="vaultSet" type="button"></button><button id="vaultUnlock" type="button"></button>
-    <button id="vaultLock" type="button"></button><button id="vaultOff" type="button"></button><button id="vaultForget" type="button"></button>
-    <input id="resume" type="file" />
-    <button id="parse" type="button"></button>
-    <ul id="resumes"></ul><p id="resumeName"></p>
-    <div id="form"></div>
-    <button id="save" type="button"></button>
-    <p id="status"></p>
-    <b id="statApps"></b><b id="statWeek"></b><b id="statAnswers"></b><b id="statProfile"></b>
-    <div id="setup"><ol id="setupSteps"></ol></div>
-    <a id="sheetLink"></a><button id="sheetBtn" type="button"></button><button id="gmailBtn" type="button"></button>
-    <table><tbody id="apps"></tbody></table><p id="appsEmpty"></p><p id="sheetNote"></p><p id="gmailNote"></p>
-  `;
+  document.body.innerHTML = /<body>([\s\S]*)<\/body>/.exec(PAGE)![1]!.replace(/<script[\s\S]*?<\/script>/g, '');
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -57,17 +38,49 @@ beforeEach(() => {
 let allSites = false;
 
 describe('options main', () => {
-  it('shows whether all sites are allowed, and saves the job loop settings', async () => {
+  it('the all-sites switch asks the browser and can take it back; a refused prompt sets it back', async () => {
+    fakeBrowser.permissions.remove = async () => !(allSites = false);
     await loadMain();
-    expect($<HTMLButtonElement>('loopAllow').disabled).toBe(false);
-    $('loopAllow').click();
-    await vi.waitFor(() => expect($('loopAllow').textContent).toBe('✓ Allowed on all sites'));
-    expect($<HTMLButtonElement>('loopAllow').disabled).toBe(true);
+    const allow = $<HTMLInputElement>('loopAllow');
+    expect([allow.checked, $('switchCount').textContent]).toEqual([false, '0 of 4 on']);
+    allow.click();
+    await vi.waitFor(() => expect($('status').textContent).toMatch(/^Allowed/));
+    expect([allow.checked, $('switchCount').textContent]).toEqual([true, '1 of 4 on']);
+    allow.click();
+    await vi.waitFor(() => expect($('status').textContent).toMatch(/^No longer allowed/));
+    expect([allSites, allow.checked]).toEqual([false, false]);
+    fakeBrowser.permissions.request = async () => false;
+    allow.click();
+    await vi.waitFor(() => expect($('status').textContent).toBe('Not allowed.'));
+    expect(allow.checked).toBe(false);
+  });
+  it('saves the sign-in with its button, and Submit by itself as it is switched', async () => {
+    await loadMain();
     $<HTMLInputElement>('loopEmail').value = ' ada@x.com ';
     $<HTMLInputElement>('loopPassword').value = 'pw';
-    $<HTMLInputElement>('loopSubmit').checked = true;
     $('saveLoop').click();
+    await vi.waitFor(async () => expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: 'pw', submit: false }));
+    $('loopSubmit').click();
     await vi.waitFor(async () => expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: 'pw', submit: true }));
+  });
+  it('the lock switch opens the passphrase box, keeps it open on a short one, and turns off after a confirm', async () => {
+    await loadMain();
+    const sw = $<HTMLInputElement>('vaultSwitch');
+    expect([sw.checked, $('vaultMore').hidden]).toEqual([false, true]);
+    sw.click();
+    await vi.waitFor(() => expect($('vaultMore').hidden).toBe(false));
+    $<HTMLInputElement>('passphrase').value = 'short';
+    $('vaultSet').click();
+    expect($('status').textContent).toBe('Use a passphrase of at least 10 characters.');
+    expect($('vaultMore').hidden).toBe(false);
+    $<HTMLInputElement>('passphrase').value = 'correct horse battery';
+    $('vaultSet').click();
+    await vi.waitFor(() => expect($('vaultState').textContent).toMatch(/^Locked with a passphrase/));
+    expect([sw.checked, $('vaultLock').hidden, $('switchCount').textContent]).toEqual([true, false, '1 of 4 on']);
+    vi.stubGlobal('confirm', () => true);
+    sw.click();
+    await vi.waitFor(() => expect($('vaultState').textContent).toMatch(/^No passphrase/));
+    expect([sw.checked, $('vaultMore').hidden]).toEqual([false, true]);
   });
   it('deletes all stored data only after the user confirms', async () => {
     await saveApiKey('k');
@@ -144,8 +157,9 @@ describe('options main', () => {
     expect([$('statApps').textContent, $('statWeek').textContent, $('statAnswers').textContent]).toEqual(['3', '1', '0']);
     expect($('statProfile').textContent).toBe('○ Not set up');
     expect($('setup').hidden).toBe(false);
-    expect([...$('setupSteps').children].map((li) => li.textContent)).toEqual(
-      ['✓ Add your Gemini API key (done)', '○ Upload your resume', '○ Review and save your profile']);
+    expect([...$('setupSteps').children].map((row) => row.textContent)).toEqual(
+      ['Add your Gemini API keyDone✓', 'Upload your resumeNot done yetOpen', 'Review and save your profileNot done yetOpen']);
+    expect($('setupCount').textContent).toBe('1 of 3 done');
     const rows = [...$('apps').querySelectorAll('tr')];
     expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
       ['<img src=x onerror=alert(1)>', 'Acme', today, 'acme.com', 'Applied', 'Edit'], ['Analyst', 'Globex', '2021-06-01', 'Chicago, IL', 'Interview Scheduled', 'Edit'],
@@ -154,7 +168,7 @@ describe('options main', () => {
     expect($('apps').querySelector('img')).toBeNull();
     expect(rows[0]!.querySelector('a')!.href).toBe('https://acme.com/jobs/2');
     expect($('appsEmpty').hidden).toBe(true);
-    expect($<HTMLButtonElement>('sheetBtn').disabled).toBe(true); // no Google client ID in this build
+    expect([$<HTMLInputElement>('sheetSwitch').disabled, $('sheetBtn').hidden]).toEqual([true, true]); // no Google client ID in this build
     // An application logged from a job tab shows up without a reload (copied into the log beside the others).
     await saveApplications([{ name: 'Only', url: 'https://acme.com/jobs/3', date: today }]);
     await vi.waitFor(() => expect($('statApps').textContent).toBe('4'));

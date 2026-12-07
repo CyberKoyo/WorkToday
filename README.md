@@ -66,11 +66,11 @@ Saved answers, passwords and settings are shared by all of them.
 Work down a whole list of jobs from a job board (jobright.ai, or any board whose jobs have a button or link starting with
 "Apply", "Easy Apply" or "Quick Apply"):
 
-1. Once: dashboard → Settings → **Allow on all sites**. Jobs lead to any site, so the loop needs to run on all of them.
+1. Once: dashboard → Settings → turn on **Allow on all sites** (turn it off there to take it back). Jobs lead to any site, so the loop needs to run on all of them.
 2. Once per board: allow pop-ups for the board's site (the address bar shows a blocked-pop-up icon the first time). The loop
    presses the board's Apply buttons for you, and browsers block tabs opened without a real click.
-3. Optional, dashboard → Settings → **Job loop**: a sign-in email and password for applications that want an account first,
-   and **Submit applications for me**.
+3. Optional, dashboard → Settings: under **Sign-in**, an email and password for applications that want an account first;
+   and the **Submit applications for me** switch, which saves as you flip it.
 4. On the board, click the toolbar button and press **Loop jobs on this board** (in Chrome, the banner's **Loop jobs**
    works too). The popup shows the loop's progress each time you open it, and its button turns into **Stop loop**. Each job opens in its own tab and is stepped there: sign in
    if asked, press the posting's Apply button if the form is one click away, Auto-fill each step. When a board shows the
@@ -121,9 +121,10 @@ Google Sheets sync is off until the build has a Google OAuth client ID (one-time
    extension is in the Chrome Web Store, or with a fixed `key` in the manifest.
 3. Put the client ID in `extension/.env` as `WXT_GOOGLE_CLIENT_ID=….apps.googleusercontent.com` and rebuild.
 
-Users then press **Connect Google Sheets** on the dashboard and approve Google's prompt once. The extension creates a
+Users then turn on **Sync to Google Sheets** under Settings and approve Google's prompt once. The extension creates a
 "Job Applications" spreadsheet in their Drive and adds a row per application. Google's sign-in lasts an hour and renews
-without a prompt while the browser is signed in to Google; if it cannot, rows wait on the dashboard until **Sync now**.
+without a prompt while the browser is signed in to Google; if it cannot, rows wait until **Sync now** (beside the switch).
+Turning the switch off forgets the sheet (it stays in Drive); turning it on again makes a new one with every application.
 
 The same builds offer **Check Gmail for replies** on the dashboard. It asks Google once for read-only Gmail access
 (`gmail.readonly`; add it to the consent screen too, and note it is a restricted scope: a build for the public needs

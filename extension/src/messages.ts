@@ -3,7 +3,7 @@ import type { MapError } from './api/mapClient';
 import type { Outcome } from './autofill/loop';
 
 export type BgMessage = { type: 'map-fields'; fields: FieldDescriptor[] } | { type: 'answer-fields'; fields: FieldDescriptor[]; job?: string } | { type: 'open-options' } | { type: 'open-tracker'; title: string }
-  | { type: 'track'; name: string; url: string; title?: string; from?: string; company?: string; location?: string; text?: string } | { type: 'sync-sheet' }
+  | { type: 'track'; name: string; url: string; title?: string; from?: string; company?: string; location?: string; text?: string } | { type: 'sync-sheet' } | { type: 'disconnect-sheet' }
   // A confirmation page showed after Submit: the application just filled there was sent today.
   | { type: 'submitted'; url: string }
   // Job loop, sent by the board's tab. `known`: every tab open before this job's Apply was clicked; `url`: a link for the background to open.

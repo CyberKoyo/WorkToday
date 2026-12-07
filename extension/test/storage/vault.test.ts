@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { browser } from 'wxt/browser';
-import { forgetSecrets, getAccountPassword, getApiKey, getLoopSettings, saveAccountPassword, saveApiKey, saveLoopSettings, setPassphrase } from '../../src/storage/store';
+import { forgetSecrets, getAccountPassword, getApiKey, getLoopSettings, saveAccountPassword, saveApiKey, saveLoopSettings, saveLoopSubmit, setPassphrase } from '../../src/storage/store';
 import { lock, unlock, vaultState } from '../../src/storage/vault';
 
 const stored = async () => JSON.stringify(await browser.storage.local.get(null));
@@ -57,6 +57,14 @@ describe('vault', () => {
     await setPassphrase('');
     expect(await vaultState()).toBe('off');
     expect(await stored()).toContain('pw-loop');
+  });
+
+  it('the Submit switch saves while locked and keeps the locked loop password', async () => {
+    await setPassphrase(PASS);
+    await lock();
+    await saveLoopSubmit(false);
+    expect(await unlock(PASS)).toBe(true);
+    expect(await getLoopSettings()).toEqual({ email: 'ada@x.com', password: 'pw-loop', submit: false });
   });
 
   it('forgotten passphrase: clears the lock and the secrets, keeps the rest', async () => {

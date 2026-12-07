@@ -78,6 +78,8 @@ export const LOOP_BEAT_MS = 5000;
 export const getLoopStatus = () => get<LoopStatus>(LOOP_STATUS);
 export const saveLoopStatus = (s: LoopStatus) => set(LOOP_STATUS, s);
 export const saveLoopSettings = async (s: LoopSettings) => set('loop', { ...s, password: await seal(s.password) });
+/** Only the Submit switch: the stored password is kept as it is (still sealed), so this works while the vault is locked. */
+export const saveLoopSubmit = async (submit: boolean) => set('loop', { ...(await get<object>('loop')), submit });
 
 /** Lock the saved secrets behind `passphrase` (a new one replaces the old), or with '' store them plainly again.
  * They must be readable first: a locked vault would read as empty and the secrets be lost. */

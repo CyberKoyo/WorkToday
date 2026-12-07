@@ -1,7 +1,7 @@
 import '@/src/ui/page.css';
 import { addProfile, deleteProfile, profileNames, switchProfile } from '@/src/storage/store';
 import { exportBackup, importBackup } from '@/src/storage/backup';
-import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveCertProofs, saveLoopSettings, saveProfile, saveResumes } from '@/src/storage/store';
+import { forgetSecrets, setPassphrase, getAccountPassword, saveAccountPassword, getApiKey, getApplications, getCertProofs, getLoopSettings, getProfile, getResume, getResumes, getSavedAnswers, getSheet, saveApiKey, saveCertProofs, saveLoopSettings, saveLoopSubmit, saveProfile, saveResumes } from '@/src/storage/store';
 import { fileToStored, type StoredFile } from '@/src/storage/fileCodec';
 import { getApplications as getTracked } from '@/src/tracker/store';
 import { keyWorks, parseResume, ResumeParseError } from '@/src/gemini/parseResume';
@@ -48,10 +48,14 @@ async function renderDashboard() {
     ['Review and save your profile', !!profile?.reviewed, '#profile'],
   ];
   $('setup').hidden = steps.every(([, done]) => done);
+  $('setupCount').textContent = `${steps.filter(([, done]) => done).length} of ${steps.length} done`;
   $('setupSteps').replaceChildren(...steps.map(([text, done, href]) => {
-    const li = document.createElement('li');
-    li.append(done ? '✓ ' : '○ ', done ? text : Object.assign(document.createElement('a'), { href, textContent: text }), done ? ' (done)' : '');
-    return li;
+    const row = Object.assign(document.createElement('div'), { className: 'tg' });
+    const words = Object.assign(document.createElement('div'), { className: 'tg-text' });
+    words.append(Object.assign(document.createElement('span'), { className: 'tg-label', textContent: text }),
+      Object.assign(document.createElement('span'), { className: 'tg-sub', textContent: done ? 'Done' : 'Not done yet' }));
+    row.append(words, done ? '✓' : Object.assign(document.createElement('a'), { className: 'button', href, textContent: 'Open' }));
+    return row;
   }));
 
   // Newest first. Names come from page titles: text only, never markup.
@@ -66,16 +70,20 @@ async function renderDashboard() {
   $('appsEmpty').hidden = all.length > 0;
 
   const waiting = apps.filter((a) => !a.synced).length;
-  $<HTMLButtonElement>('sheetBtn').disabled = !sheetsConfigured;
-  $('sheetBtn').textContent = sheet.id ? 'Sync now' : 'Connect Google Sheets';
+  const sheetSwitch = $<HTMLInputElement>('sheetSwitch');
+  sheetSwitch.disabled = !sheetsConfigured;
+  sheetSwitch.checked = !!sheet.id;
+  $('sheetBtn').hidden = !sheet.id;
   $('sheetLink').hidden = !sheet.url;
   if (sheet.url) $<HTMLAnchorElement>('sheetLink').href = sheet.url;
-  $('sheetNote').textContent = !sheetsConfigured ? 'Google Sheets sync is not set up in this build (see "Google Sheets" in the README). Applications are still logged here.'
-    : !sheet.id ? 'Connect once and each application is added to a "Job Applications" spreadsheet in your Google Drive.'
-    : waiting ? `${waiting} not in your sheet yet. Press Sync now.` : 'Your sheet is up to date.';
+  $('sheetNote').textContent = !sheetsConfigured ? 'Not set up in this build (see "Google Sheets" in the README)'
+    : !sheet.id ? 'A row per application in your Drive'
+    : waiting ? `${waiting} not in your sheet yet: press Sync now` : 'Your sheet is up to date';
+  countSwitches();
 }
 
-$('sheetBtn').onclick = async () => {
+// Connects (a Google prompt when needed) and adds every row the sheet lacks.
+const syncSheet = async () => {
   $<HTMLButtonElement>('sheetBtn').disabled = true;
   try {
     await connectSheet();
@@ -84,8 +92,27 @@ $('sheetBtn').onclick = async () => {
   } catch (e) {
     status(`Google Sheets: ${errorMessage(e)}`);
   }
+  $<HTMLButtonElement>('sheetBtn').disabled = false;
+  await renderDashboard(); // a refused sign-in leaves no sheet, so the switch goes back off
+};
+$('sheetBtn').onclick = syncSheet;
+$('sheetSwitch').onchange = async () => {
+  if ($<HTMLInputElement>('sheetSwitch').checked) return syncSheet();
+  await browser.runtime.sendMessage({ type: 'disconnect-sheet' } satisfies BgMessage);
+  status('Google Sheets disconnected. The spreadsheet is still in your Drive.');
   await renderDashboard();
 };
+
+// The Settings panel's header: how many of its switches are on.
+function countSwitches() {
+  const all = [...document.querySelectorAll<HTMLInputElement>('#switches .switch')];
+  $('switchCount').textContent = `${all.filter((s) => s.checked).length} of ${all.length} on`;
+}
+// The row just changed carries the accent, as in the design.
+$('switches').addEventListener('change', (e) => {
+  for (const row of document.querySelectorAll('#switches .tg')) row.classList.toggle('is-active', row.contains(e.target as Node));
+  countSwitches();
+});
 
 const replies = (n: number) => (n ? `Gmail: updated the status of ${n} application${n > 1 ? 's' : ''}.` : 'Gmail: no new replies to applications.');
 $('gmailBtn').hidden = $('gmailNote').hidden = !gmailConfigured;
@@ -128,15 +155,21 @@ async function fillSecrets() {
   $<HTMLInputElement>('loopSubmit').checked = loop.submit;
 }
 
+// On while a passphrase is set. Locked, the switch gives way to the Unlock box; turned on, it shows the box to set one.
 async function renderVault() {
   const state = await vaultState();
   $('vaultState').textContent = state === 'off' ? 'No passphrase: the key and passwords are stored unencrypted.'
     : state === 'locked' ? 'Locked. Enter your passphrase and press Unlock.' : 'Locked with a passphrase, and unlocked until the browser closes.';
+  const sw = $<HTMLInputElement>('vaultSwitch');
+  sw.checked = state !== 'off';
+  sw.hidden = state === 'locked';
+  $('vaultMore').hidden = state === 'off';
   $('vaultSet').textContent = state === 'off' ? 'Set passphrase' : 'Change passphrase';
   $('vaultSet').hidden = state === 'locked';
   $('vaultUnlock').hidden = state !== 'locked';
-  $('vaultLock').hidden = $('vaultOff').hidden = state !== 'unlocked';
+  $('vaultLock').hidden = state !== 'unlocked';
   $('vaultForget').hidden = state !== 'locked';
+  countSwitches();
 }
 
 const passphrase = () => $<HTMLInputElement>('passphrase');
@@ -147,18 +180,24 @@ const vaultAction = (run: () => Promise<string | void>) => async () => {
   await renderVault();
   await renderDashboard();
 };
-$('vaultSet').onclick = vaultAction(async () => {
-  if (passphrase().value.length < 10) return 'Use a passphrase of at least 10 characters.';
+const setVault = vaultAction(async () => {
   await setPassphrase(passphrase().value);
   return 'Passphrase set. Your key and passwords are stored encrypted.';
 });
+// Checked before vaultAction, whose re-render would close the box being typed in.
+$('vaultSet').onclick = () => (passphrase().value.length < 10 ? status('Use a passphrase of at least 10 characters.') : setVault());
 $('vaultUnlock').onclick = vaultAction(async () => ((await unlock(passphrase().value)) ? 'Unlocked.' : 'Wrong passphrase.'));
 $('vaultLock').onclick = vaultAction(async () => { await lock(); return 'Locked.'; });
-$('vaultOff').onclick = vaultAction(async () => {
+const vaultOff = vaultAction(async () => {
   if (!confirm('Remove the passphrase? Your key and passwords will be stored unencrypted again.')) return;
   await setPassphrase('');
   return 'Passphrase removed.';
 });
+$('vaultSwitch').onchange = async () => {
+  if ((await vaultState()) !== 'off') return vaultOff(); // a cancelled confirm re-renders it back on
+  $('vaultMore').hidden = !$<HTMLInputElement>('vaultSwitch').checked; // on, until a passphrase is set: show the box for it
+  if (!$('vaultMore').hidden) passphrase().focus();
+};
 $('vaultForget').onclick = vaultAction(async () => {
   if (!confirm('Clear the locked Gemini key and passwords? Enter them again afterwards. Your profile, resumes and log stay.')) return;
   await forgetSecrets();
@@ -221,24 +260,43 @@ $('savePassword').onclick = async () => {
   }
 };
 
-// The button says where things stand: the browser's own prompt is the only other sign that anything happened.
+// The switch shows what the browser has granted: its own prompt is the only other sign that anything happened.
 async function renderAllowed() {
-  const allowed = await browser.permissions.contains(ALL_SITES);
-  $<HTMLButtonElement>('loopAllow').disabled = allowed;
-  $('loopAllow').textContent = allowed ? '✓ Allowed on all sites' : 'Allow on all sites';
+  $<HTMLInputElement>('loopAllow').checked = await browser.permissions.contains(ALL_SITES);
+  countSwitches();
 }
 
-// Asked here because the browser only shows its permission prompt from a click on an extension page.
-$('loopAllow').onclick = async () => {
-  status((await browser.permissions.request(ALL_SITES)) ? 'Allowed. Reload any application already open; start the job loop from the toolbar button on a job board.' : 'Not allowed.');
-  await renderAllowed();
+// Requested before any await: the browser shows its prompt only during the click on an extension page.
+$('loopAllow').onchange = async () => {
+  try {
+    if ($<HTMLInputElement>('loopAllow').checked) {
+      status((await browser.permissions.request(ALL_SITES)) ? 'Allowed. Reload any application already open; start the job loop from the toolbar button on a job board.' : 'Not allowed.');
+    } else {
+      status((await browser.permissions.remove(ALL_SITES)) ? 'No longer allowed on all sites. The banner shows only on supported sites, and the job loop is off.' : 'Could not remove it.');
+    }
+  } catch (e) {
+    status(errorMessage(e));
+  }
+  await renderAllowed(); // a refused prompt sets the switch back
+};
+
+// Saved on its own, so it works while the vault is locked and never touches the locked password.
+$('loopSubmit').onchange = async () => {
+  const submit = $<HTMLInputElement>('loopSubmit').checked;
+  try {
+    await saveLoopSubmit(submit);
+    status(submit ? 'The job loop will submit applications for you.' : 'The job loop fills and leaves submitting to you.');
+  } catch (e) {
+    $<HTMLInputElement>('loopSubmit').checked = !submit;
+    status(`Could not save: ${errorMessage(e)}`);
+  }
 };
 
 $('saveLoop').onclick = async () => {
   const s = { email: $<HTMLInputElement>('loopEmail').value.trim(), password: $<HTMLInputElement>('loopPassword').value, submit: $<HTMLInputElement>('loopSubmit').checked };
   try {
     await saveLoopSettings(s);
-    status(`Job loop saved. ${s.submit ? 'It will submit applications for you.' : 'It fills and leaves submitting to you.'}`);
+    status('Job loop sign-in saved.');
   } catch (e) {
     status(`Could not save: ${errorMessage(e)}`);
   }
