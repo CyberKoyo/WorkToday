@@ -134,7 +134,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   for (let pass = 0; pass < 3 && report.filled && !report.reloading && (await grew()); pass++) {
     const more = await runAutofill({ ...deps, resumeDone: true, again: true });
     report = { ...more, filled: report.filled + more.filled, recalled: (report.recalled ?? 0) + (more.recalled ?? 0),
-      answered: [...(report.answered ?? []), ...(more.answered ?? [])], missed: [...report.missed, ...more.missed] };
+      answered: [...(report.answered ?? []), ...(more.answered ?? [])], gemini: (report.gemini ?? 0) + (more.gemini ?? 0), missed: [...report.missed, ...more.missed] };
   }
   await adapter.finish?.(document);
   // What the applicant now types into the fields left to them (or corrects after Gemini) is kept for the next form.
@@ -160,7 +160,9 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   // Nothing left for the applicant: press Next, and the step it lands on fills itself (mount.ts).
   // Back on the step Next was last pressed on: the site refused it (live Avature: a phone its own check rejects). Pressing
   // again would loop; the applicant reads the site's message, and their own press of Auto-fill sends it.
-  const step = `${location.pathname}|${adapter.extract(document).map((f) => f.label).join('|')}`;
+  // With the query: every Bloomberg application is /careers/ApplicationForm?jobId=…, and the next one's first step read
+  // as the last one's, refused (live Avature 2026-12-06: a new application waited for the applicant's own press).
+  const step = `${location.pathname}${location.search}|${adapter.extract(document).map((f) => f.label).join('|')}`;
   const refused = auto && sentStep() === step;
   const blank = complete(report) && blankRequired(document);
   if (blank) report.log?.push('not advancing: a required box on the page is still empty');
