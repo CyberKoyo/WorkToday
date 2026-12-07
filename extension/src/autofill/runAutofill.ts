@@ -1,5 +1,6 @@
 import type { FieldDescriptor, ProfileKey } from '@wf/shared';
 import { toDescriptor, type ExtractedField, type FillResult } from '../ats/field';
+import { derivedAnswer } from '../answers/derived';
 import { resolveProfileValue, asksHispanicYesNo, asksRaces, hispanicAnswer, racesAnswer, standardKey, plausibleKey, type Profile, type ProfileValue } from '../profile/profile';
 import type { AtsAdapter } from '../ats/types';
 import { CHOICES } from '../options/profileForm';
@@ -152,7 +153,8 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (agreement) key = null;
     // A box that asks a question in words ("Why are you interested in this role?") is an essay, never a profile field:
     // a key the mapper once guessed for it would keep the draft from ever being written (its answers are cached).
-    if (f.kind === 'textarea' && !f.profileKey && (/\?\s*$/.test(f.label) || /^(why|describe|explain|tell (us|me))\b/i.test(f.label))) key = null;
+    // A plain fact asked in a box stays its field (live ADP: "What is your desired salary?" in a textarea).
+    if (f.kind === 'textarea' && !f.profileKey && !standardKey(f.label) && (/\?\s*$/.test(f.label) || /^(why|describe|explain|tell (us|me))\b/i.test(f.label))) key = null;
     // Diversity checkboxes (live Oracle): a list of races, and a lone "I am Hispanic or Latino." box.
     const raceList = f.kind === 'checkbox' && !!f.options && asksRaces(f.label);
     const hispanicBox = f.kind === 'checkbox' && !f.options && /hispanic|latin[oa]/i.test(f.container.textContent ?? '');
@@ -243,6 +245,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     const titles = titleList.some((o) => /^mr\.?$/i.test(o.trim()));
     if (titles) key = null;
     const title = !titles ? '' : titleList.find((o) => ({ male: /^mr\.?$/i, female: /^ms\.?$/i, 'non-binary': /^mx\.?$/i } as Record<string, RegExp>)[d.profile.gender]?.test(o.trim())) ?? '';
+    // A Yes/No question the profile settles needs no Gemini (live Avature: an office-days requirement "with or without
+    // accommodation", sanctioned countries, a degree requirement). shortcut: radio lists only; a select's options are read late.
+    const derived = !key && !f.profileKey && f.kind === 'radio' ? derivedAnswer(f.label, f.options, d.profile, new Date().toISOString().slice(0, 7)) : null;
     // The box after a catch-all pick ("If you responded "other"…", "If your institution was not listed…") takes the real answer.
     const followUp = otherAnswer !== null && (f.kind === 'text' || f.kind === 'textarea') && /\b(other|not listed)\b/i.test(f.label);
     // The detail box after a sponsorship question ("If yes, what type of visa?") when the applicant needs none.
@@ -287,6 +292,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       const pick = options.find((o) => /\b(high school|secondary|ged|hs)\b/i.test(o) && !/\b(less than|some|no)\b/i.test(o))
         ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
       result = pick ? await d.fill(f, pick, undefined, missed) : 'no_match';
+      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+    } else if (derived) {
+      result = await d.fill(f, derived, undefined, missed);
       if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
     } else if (title) {
       result = await d.fill(f, title, undefined, missed);

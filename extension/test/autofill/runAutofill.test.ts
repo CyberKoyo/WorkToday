@@ -674,6 +674,23 @@ describe('runAutofill', () => {
     // The applicant's own initial stays. Taleo's Prefix got the name the same way (live 2026-12-06: "Koyo Koyo Koyo Keiter").
     expect([...document.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Q', '']);
   });
+  it('questions the profile settles fill without Gemini (live Avature, ADP)', async () => {
+    const base = deps();
+    const radio = (n: number, label: string) => `<fieldset><legend>${label}</legend><input type="radio" name="q${n}" id="q${n}y" value="1"><label for="q${n}y">Yes</label>
+      <input type="radio" name="q${n}" id="q${n}n" value="2"><label for="q${n}n">No</label></fieldset>`;
+    document.body.innerHTML = '<form>' + radio(0, 'Have you been employed by Bloomberg? This includes full-time, temporary/contract and internship positions.')
+      + radio(1, 'This role currently requires the ability to be in-person in the office:4 days per week Are you able to meet this requirement with or without reasonable accommodation?')
+      + radio(2, 'Are you living in or are you currently physically located in any of the following countries or regions: Cuba, Iran, North Korea?')
+      + '<label for="s">What is your desired salary?</label><textarea id="s"></textarea></form>';
+    const answer = vi.fn().mockResolvedValue(new Map());
+    const r = await runAutofill({ ...base, extract: () => extractGeneric(document.forms[0]!), fill: fillGeneric, answer,
+      map: vi.fn().mockResolvedValue(new Map()),
+      profile: { ...emptyProfile(), country: 'United States', desiredSalary: '85000', reviewed: true } } as never);
+    expect(answer).not.toHaveBeenCalled();
+    expect([...document.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.id)).toEqual(['q0n', 'q1y', 'q2n']);
+    expect(document.querySelector('textarea')!.value).toBe('85000');
+    expect(r.attention).toHaveLength(0);
+  });
   it('a Title list (Mr., Ms.) follows the gender, to check; with none it is left (live Oracle)', async () => {
     const base = deps();
     for (const [gender, want] of [['male', 'Mr.'], ['female', 'Ms.'], ['', null]] as const) {
