@@ -365,7 +365,7 @@ describe('runAutofill', () => {
     expect(r.answered!.map((f) => f.id)).toEqual(['wf-1']);
     expect(box('b').style.outline).toContain('#3b82f6');
     expect(r.attention.map((f) => f.id)).toEqual(['wf-3', 'wf-2']);
-    expect(formatReport(r)).toBe('Filled 2 fields. 1 from your saved answers. Answered 1 for you (blue): check them. 0 already had values. 2 need your attention (highlighted). Review, then continue.');
+    expect(formatReport(r)).toBe('Filled 2 fields. 1 from your saved answers. Answered 1 for you (blue), 1 by Gemini: check them. 0 already had values. 2 need your attention (highlighted). Review, then continue.');
   });
   it('asks Gemini to draft an empty essay box (blue); one already written or about pay is left alone', async () => {
     const base = deps();
@@ -687,6 +687,7 @@ describe('runAutofill', () => {
       map: vi.fn().mockResolvedValue(new Map()),
       profile: { ...emptyProfile(), country: 'United States', desiredSalary: '85000', reviewed: true } } as never);
     expect(answer).not.toHaveBeenCalled();
+    expect(formatReport(r)).toContain('Answered 2 for you (blue): check them.'); // none "by Gemini"
     expect([...document.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.id)).toEqual(['q0n', 'q1y', 'q2n']);
     expect(document.querySelector('textarea')!.value).toBe('85000');
     expect(r.attention).toHaveLength(0);

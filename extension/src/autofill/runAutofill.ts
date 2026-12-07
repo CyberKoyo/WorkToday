@@ -23,7 +23,7 @@ export const openFields = (fields: ExtractedField[]) =>
 export const revealed = (before: Set<string>, now: Set<string>) => [...now].some((k) => !before.has(k));
 export interface AutofillReport {
   filled: number; skipped: number; attention: ExtractedField[]; missed: string[]; reloading?: boolean;
-  recalled?: number; answered?: ExtractedField[]; answerError?: string;
+  recalled?: number; answered?: ExtractedField[]; gemini?: number; answerError?: string;
   /** Nothing was left for the applicant, so Auto-fill pressed Next. */
   advanced?: boolean;
   /** Required consent boxes ticked for the applicant, highlighted for reading. */
@@ -455,7 +455,7 @@ async function answerLeftovers(d: AutofillDeps, fields: Map<ExtractedField, Left
     const a = answers.get(f.id);
     const result = a ? await d.fill(f, f.kind === 'checkbox' || f.multi ? a : a[0]!, undefined, []) : 'no_match';
     report.log!.push(`gemini ${f.id} choices=${f.options?.length ?? 'none'} -> ${a ? result : 'no answer'}`);
-    if (result === 'filled') { report.filled++; report.answered!.push(f); flag(f, '#3b82f6'); }
+    if (result === 'filled') { report.filled++; report.answered!.push(f); report.gemini = (report.gemini ?? 0) + 1; flag(f, '#3b82f6'); }
     else if (how.flag) { report.attention.push(f); flag(f); }
   }
 }
@@ -467,7 +467,8 @@ export function formatReport(r: AutofillReport): string {
   const gone = [...new Set(r.missed)];
   const missed = gone.length ? ` Not added, fill in by hand: ${gone.slice(0, 8).join(', ')}${gone.length > 8 ? ` and ${gone.length - 8} more` : ''}.` : '';
   const recalled = r.recalled ? ` ${r.recalled} from your saved answers.` : '';
-  const answered = r.answered?.length ? ` Answered ${r.answered.length} for you (blue): check them.` : '';
+  // Which of them Gemini wrote: the profile's own picks (no degree yet, a Title, a Yes/No it settles) are blue too.
+  const answered = r.answered?.length ? ` Answered ${r.answered.length} for you (blue)${r.gemini ? `, ${r.gemini} by Gemini` : ''}: check them.` : '';
   const failed = r.answerError ? ` Gemini could not answer the rest: ${r.answerError}` : '';
   const accepted = r.accepted ? ` Ticked ${r.accepted} required consent box${r.accepted > 1 ? 'es' : ''} (blue): read what you are agreeing to.` : '';
   const signed = r.signed ? ' Signed the e-signature with your name (blue): read what you are signing.' : '';
