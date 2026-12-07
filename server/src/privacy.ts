@@ -15,7 +15,7 @@ export function markdownToHtml(md: string): string {
 }
 
 export const privacyPage = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Job Application Filler — Privacy Policy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>workToday — Privacy Policy</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:46rem;margin:0 auto;padding:1rem 16px;color:#1a1a1a;background:#fff}
 @media (prefers-color-scheme:dark){body{color:#e6e6e6;background:#161616}}</style></head>
 <body>${markdownToHtml(policy)}</body></html>`;

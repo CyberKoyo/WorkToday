@@ -19,6 +19,6 @@ export async function injectManual(tabId: number, exec: (t: Target) => Promise<u
   try {
     await exec({ tabId });
   } catch (e) {
-    console.warn('Job Application Filler cannot run on this page.', e); // browser pages, extension stores
+    console.warn('workToday cannot run on this page.', e); // browser pages, extension stores
   }
 }

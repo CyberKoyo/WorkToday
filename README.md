@@ -1,4 +1,4 @@
-# WorkToday
+# workToday
 
 Browser extension (Chrome + Firefox) that fills job applications from your reviewed resume profile: automatically on Workday, Greenhouse, iCIMS, Oracle Recruiting Cloud, SAP SuccessFactors, Ashby, ADP, Eightfold, Phenom, Lever, SmartRecruiters, Dayforce, Tesla and 20 more application platforms (below), and on any other site from the toolbar button. It logs each application you fill (name, date, link) on its dashboard and,
 once connected, in a Google Sheet, and drafts answers to essay questions for you to edit.
@@ -46,8 +46,8 @@ You need Node.js and a Gemini API key. No server setup is required.
    application, and that pick holds through its steps and the sites it moves through until it is sent), press **Read resumes**, review every field (personal projects
    are read off the resume too, and you can add ones it does not list; Gemini uses them for answers and essay drafts) (work authorization, sponsorship and EEO answers are never inferred — enter them
    yourself), and save. Optional, under Settings: an **Account password** for the accounts Workday asks you to create.
-5. On a supported application, press **Auto-fill** in the banner. On any other site, click the extension's toolbar button
-   and press **Auto-fill this page**, which fills the page at once. In Firefox, use the toolbar button (or **Alt+Shift+J**)
+5. On a supported application, press **Auto-fill** in the banner at the top right. On any other site, click the extension's toolbar button
+   and press **Auto-fill this page**, which fills the page at once, with progress in the same banner. In Firefox, use the toolbar button (or **Alt+Shift+J**)
    rather than the banner's button: Firefox cannot tell the extension whether the page is drawing something over the
    banner, so a press inside the page does not count there. When it fills every field on a step with nothing left for you, it presses Next and fills the
    following step too. It stops at any step with a highlighted field, and before the final submit. Gemini's answers (blue)
@@ -66,22 +66,23 @@ Saved answers, passwords and settings are shared by all of them.
 Work down a whole list of jobs from a job board (jobright.ai, or any board whose jobs have a button or link starting with
 "Apply", "Easy Apply" or "Quick Apply"):
 
-1. Once: dashboard → Settings → **Allow on all sites**. Jobs lead to any site, so the loop needs to run on all of them.
+1. Once: dashboard → Settings → turn on **Allow on all sites** (turn it off there to take it back). Jobs lead to any site, so the loop needs to run on all of them.
 2. Once per board: allow pop-ups for the board's site (the address bar shows a blocked-pop-up icon the first time). The loop
    presses the board's Apply buttons for you, and browsers block tabs opened without a real click.
-3. Optional, dashboard → Settings → **Job loop**: a sign-in email and password for applications that want an account first,
-   and **Submit applications for me**.
-4. On the board, click the toolbar button and press **Loop jobs from this board** (in Chrome, the banner's **Loop jobs**
-   works too). Each job opens in its own tab and is stepped there: sign in
+3. Optional, dashboard → Settings: under **Sign-in**, an email and password for applications that want an account first;
+   and the **Submit applications for me** switch, which saves as you flip it.
+4. On the board, click the toolbar button and press **Loop jobs on this board** (in Chrome, the banner's **Loop jobs**
+   works too). The popup shows the loop's progress each time you open it, and its button turns into **Stop loop**. Each job opens in its own tab and is stepped there: sign in
    if asked, press the posting's Apply button if the form is one click away, Auto-fill each step. When a board shows the
    application inside its own page instead of a new tab, it is filled there. Then the loop returns to the board for the next
-   job, scrolling the list for more when it runs out. **Stop** ends it after the job it is on; so does closing the banner or
+   job, scrolling the list for more when it runs out. **Stop loop** ends it after the job it is on; so does closing
    the board's tab. It pauses by itself after 25 jobs.
 
 With submitting off, every tab is left filled for you to review and send. With it on, the loop also presses Next / Save and
 Continue / Submit, but only on a step where Auto-fill left nothing highlighted for you; any other job is left open at that
 step. The closing line counts jobs as *sent* (Submit was pressed and the form went away: check the tab for the site's
-confirmation), *filled*, *need you*, or *no form*.
+confirmation), *filled*, *need you*, *already applied*, or *no form*. A job is *already applied* when your application log has
+its address, or the same company with nearly the same page title; its tab is left open and unfilled.
 
 - Forms in frames from another site than the page (chat widgets, ads) are never filled by the loop; a supported site's
   own frame (an embedded Greenhouse form) still is.
@@ -120,9 +121,10 @@ Google Sheets sync is off until the build has a Google OAuth client ID (one-time
    extension is in the Chrome Web Store, or with a fixed `key` in the manifest.
 3. Put the client ID in `extension/.env` as `WXT_GOOGLE_CLIENT_ID=….apps.googleusercontent.com` and rebuild.
 
-Users then press **Connect Google Sheets** on the dashboard and approve Google's prompt once. The extension creates a
+Users then turn on **Sync to Google Sheets** under Settings and approve Google's prompt once. The extension creates a
 "Job Applications" spreadsheet in their Drive and adds a row per application. Google's sign-in lasts an hour and renews
-without a prompt while the browser is signed in to Google; if it cannot, rows wait on the dashboard until **Sync now**.
+without a prompt while the browser is signed in to Google; if it cannot, rows wait until **Sync now** (beside the switch).
+Turning the switch off forgets the sheet (it stays in Drive); turning it on again makes a new one with every application.
 
 The same builds offer **Check Gmail for replies** on the dashboard. It asks Google once for read-only Gmail access
 (`gmail.readonly`; add it to the consent screen too, and note it is a restricted scope: a build for the public needs

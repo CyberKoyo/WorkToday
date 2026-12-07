@@ -1,8 +1,8 @@
-# Job Application Filler — Privacy Policy
+# workToday — Privacy Policy
 
 Last updated: 2026-11-29
 
-Job Application Filler is a browser extension that fills job application forms from a profile you build and review
+workToday is a browser extension that fills job application forms from a profile you build and review
 yourself. This policy says what data the extension handles, where it goes, and why.
 
 ## What stays in your browser

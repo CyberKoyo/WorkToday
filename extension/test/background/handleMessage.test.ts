@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { handleMessage } from '../../src/background/handleMessage';
 import { MapError } from '../../src/api/mapClient';
-import { saveApiKey } from '../../src/storage/store';
+import { browser } from 'wxt/browser';
+import { getApplications, getSheet, saveApiKey, saveApplications, saveSheet } from '../../src/storage/store';
 
 describe('handleMessage', () => {
   it('map-fields ok', async () => {
@@ -59,6 +60,15 @@ describe('handleMessage', () => {
     const syncSheet = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Google sign-in expired. Connect again.'));
     expect(await handleMessage({ type: 'sync-sheet' }, { syncSheet })).toEqual({ ok: true });
     expect(await handleMessage({ type: 'sync-sheet' }, { syncSheet })).toEqual({ ok: false, message: 'Google sign-in expired. Connect again.' });
+  });
+  it('disconnect-sheet forgets the sheet and queues every row again, only from an extension page', async () => {
+    await saveSheet({ id: 'S1', token: 'T' });
+    await saveApplications([{ name: 'Engineer', url: 'https://acme.com/1', date: '2026-12-01', synced: true }]);
+    await handleMessage({ type: 'disconnect-sheet' }, {}, { id: 3 }, 'https://acme.com/1'); // a content script
+    expect((await getSheet()).id).toBe('S1');
+    await handleMessage({ type: 'disconnect-sheet' }, {}, { id: 4 }, browser.runtime.getURL('/options.html'));
+    expect(await getSheet()).toEqual({});
+    expect((await getApplications()).map((a) => a.synced)).toEqual([false]);
   });
   it('answer-fields passes the job text along', async () => {
     const answerFields = vi.fn().mockResolvedValue(new Map());

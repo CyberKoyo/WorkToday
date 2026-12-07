@@ -4,9 +4,7 @@ export interface BannerOptions { needsSetup: boolean; onFill: () => Promise<stri
   /** Several stored resumes: their names, for the applicant to pick the one to upload; `resume`, the pick so far. */
   resumes?: string[]; resume?: string | null; onResume?: (name: string) => void
   /** Job boards: run the loop, reporting progress through `say` until `stopped()`; resolves to the closing line. */
-  onLoop?: (say: (s: string) => void, stopped: () => boolean) => Promise<string>
-  /** Start the loop now: pressed in the toolbar popup, outside the page. */
-  autoLoop?: boolean }
+  onLoop?: (say: (s: string) => void, stopped: () => boolean) => Promise<string> }
 
 // What the last Auto-fill saw and did on this page, for a bug report. Set by fillCurrentPage.
 let details = '';
@@ -14,7 +12,7 @@ export const setDetails = (s: string) => { details = s; };
 
 const CSS = `
   [hidden] { display: none !important; } /* a class's display rule (.pick) must not show what is hidden */
-  .box { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 300px; padding: 12px 14px;
+  .box { position: fixed; right: 16px; top: 16px; z-index: 2147483647; width: 300px; padding: 12px 14px;
     background: #fff; color: #1f2937; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.18);
     font: 14px system-ui, sans-serif; }
   .box.framed { position: static; width: auto; margin: 8px 0; }
@@ -92,8 +90,8 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
   // Closed: page script must not read the past-applications notice or press the buttons (Auto-fill hands it the profile).
   const shadow = host.attachShadow({ mode: 'closed' });
   // A constant literal: nothing from the page or the profile is parsed as markup (AMO's linter checks this).
-  shadow.innerHTML = `<div class="box" role="dialog" aria-label="Job Application Filler">
-    <strong>Job Application Filler</strong><p class="msg"></p><p class="seen" hidden></p>
+  shadow.innerHTML = `<div class="box" role="dialog" aria-label="workToday">
+    <strong>workToday</strong><p class="msg"></p><p class="seen" hidden></p>
     <label class="pick" hidden>Resume to upload<select></select></label>
     <button class="primary" type="button"></button><button class="log" type="button" hidden>Log application</button>
     <button class="link" type="button">Dashboard</button>
@@ -169,7 +167,6 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
     if (looping) { looping = false; msg.textContent = 'Stopping after this job…'; return; }
     if (guard.ok(say)) await startLoop();
   };
-  if (opts.autoLoop && !loop.hidden) void startLoop(); // pressed in the toolbar popup: no press in the page to guard
   const remove = () => { looping = false; guard.stop(); host.remove(); }; // a banner that is gone cannot be told to stop, so it stops
   shadow.querySelector<HTMLButtonElement>('.close')!.onclick = () => { remove(); opts.onDismiss(); };
   // An iframe sized to its content has no visible bottom edge; put the banner where the form starts.

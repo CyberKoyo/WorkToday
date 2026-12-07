@@ -4,7 +4,7 @@ Copy these into the two store forms.
 
 ## Shared
 
-**Name:** Job Application Filler
+**Name:** workToday
 
 **Summary / short description** (AMO max 250 chars, Chrome max 132):
 
@@ -12,7 +12,7 @@ Copy these into the two store forms.
 
 **Description:** (do not list every supported site: Chrome rejected that as keyword spam, 2026-11-24)
 
-> Job Application Filler fills job application forms for you from a profile you build once and review yourself.
+> workToday fills job application forms for you from a profile you build once and review yourself.
 >
 > How it works
 > • Add your resume (PDF, DOCX or text). Google Gemini, under your own free API key, reads it into a profile: contact details, education, work history, skills. You check every field and fill in what only you can answer (work authorization, sponsorship, demographic questions).
@@ -59,10 +59,10 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 > uploaded package. No .env file is needed: without one the build uses the hosted mapping server
 > (https://worktoday.keikoyoter-ui.workers.dev) and leaves the optional Google Sheets sync out.
 >
-> Testing without a Gemini key: the setup page opens on install (later: about:addons → Job Application Filler →
+> Testing without a Gemini key: the setup page opens on install (later: about:addons → workToday →
 > Options, or press the toolbar button on any page and then "Open setup"). Click Profile in the sidebar, type a name and email and press "Save & mark reviewed". Then open any public
 > Greenhouse job application (a job-boards.greenhouse.io posting's application form) and press Auto-fill on the banner
-> at the bottom right. Please do not submit. A Gemini key (free, from Google AI Studio) is only needed to read a resume
+> at the top right. Please do not submit. A Gemini key (free, from Google AI Studio) is only needed to read a resume
 > and to answer or draft open questions.
 >
 > Remote services: generativelanguage.googleapis.com (the user's own Gemini key, entered on the setup page); the mapping

@@ -7,6 +7,7 @@ async function start() {
   fakeBrowser.reset();
   fakeBrowser.permissions.contains = async () => false;
   fakeBrowser.permissions.onAdded.addListener = () => {}; // not implemented in the fake
+  fakeBrowser.permissions.onRemoved.addListener = () => {};
   let onCommand: OnCommand = () => {};
   (fakeBrowser as unknown as { commands: unknown }).commands = { onCommand: { addListener: (f: OnCommand) => { onCommand = f; } } };
   const open = vi.fn(async () => {});

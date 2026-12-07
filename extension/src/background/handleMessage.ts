@@ -5,7 +5,7 @@ import { answerQuestions } from '../gemini/answerQuestions';
 import { getAccountPassword, getApiKey, getLoopSettings, getProfile, getResumes } from '../storage/store';
 import { vaultState } from '../storage/vault';
 import { atsAt } from '../ats/matches';
-import { markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
+import { disconnectSheet, markSubmitted, syncSheet as realSync, trackApplication } from '../sheets/track';
 import type { AnswerReply, BgMessage, LoopReply, OptionReply, ResumeChoiceReply, MapReply, SecretReply, SyncReply } from '../messages';
 
 // The ATS whose own account step the account password is for (the adapters with `account` or `accountOnForm`).
@@ -71,6 +71,10 @@ export async function handleMessage(
   if (msg.type === 'submitted') {
     await (deps.submitted ?? markSubmitted)(tab?.url || msg.url); // the tab's address, as `track` logs it
     if (tab?.id !== undefined) await clearResumeChoice(tab.id); // the next application here picks its own
+    return undefined;
+  }
+  if (msg.type === 'disconnect-sheet') { // from the extension's own pages only, never a content script
+    if (frameUrl?.startsWith(browser.runtime.getURL('/'))) await disconnectSheet();
     return undefined;
   }
   if (msg.type === 'sync-sheet') {

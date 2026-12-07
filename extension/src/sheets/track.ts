@@ -1,5 +1,5 @@
 import { clean } from '../ats/field';
-import { getApplications, getSheet, saveApplications } from '../storage/store';
+import { getApplications, getSheet, saveApplications, saveSheet } from '../storage/store';
 import { appendRows } from './sheets';
 import { sameJob } from '../tracker/sameJob';
 import { getApplications as getTracked, updateApplication } from '../tracker/store';
@@ -19,6 +19,12 @@ async function sync(): Promise<void> {
 
 /** Push the rows the Google Sheet does not have yet. Rejects with the reason when Google refuses. */
 export const syncSheet = () => serial(sync);
+
+/** Forget the sheet and its token (the spreadsheet stays in Drive). Every row waits again, for the sheet a reconnect makes. */
+export const disconnectSheet = () => serial(async () => {
+  await saveSheet({});
+  await saveApplications((await getApplications()).map((a) => ({ ...a, synced: false })));
+});
 
 const web = (u: string | undefined) => !!u && /^https?:\/\//i.test(u);
 const HOP_MS = 2 * 3600_000;

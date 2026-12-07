@@ -126,13 +126,6 @@ describe('banner', () => {
     expect(onFill).not.toHaveBeenCalled();
     expect(onLoop).not.toHaveBeenCalled();
   });
-  it('autoLoop (the toolbar popup\'s Loop jobs) starts the loop without a press', async () => {
-    visible = undefined;
-    const onLoop = vi.fn().mockResolvedValue('Looped 2 jobs.');
-    const { host } = showBanner({ needsSetup: false, onFill: vi.fn(), onLoop, autoLoop: true, onSetup: vi.fn(), onDismiss: vi.fn() });
-    await vi.waitFor(() => expect(msg(host)).toBe('Looped 2 jobs.'));
-    expect(onLoop).toHaveBeenCalledTimes(1);
-  });
   it('autoFill runs the fill without a click', async () => {
     const onFill = vi.fn().mockResolvedValue('Filled 3 fields.');
     const { host } = showBanner({ needsSetup: false, onFill, onSetup: vi.fn(), onDismiss: vi.fn(), autoFill: true });
@@ -164,7 +157,7 @@ describe('banner', () => {
     const { host } = showBanner({ needsSetup: false, onFill: vi.fn(), onSetup: vi.fn(), onDismiss: vi.fn(), framed: true });
     expect(document.body.firstElementChild).toBe(host);
     expect(host.shadowRoot!.querySelector('.box')!.classList.contains('framed')).toBe(true);
-    expect(host.shadowRoot!.querySelector('strong')!.textContent).toBe('Job Application Filler');
+    expect(host.shadowRoot!.querySelector('strong')!.textContent).toBe('workToday');
   });
   it('shows past applications this job may be, and nothing when there are none', () => {
     const seen = (notice?: string) => {

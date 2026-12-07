@@ -4,11 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="manifest.open_in_tab" content="true" />
-  <title>Job Application Filler</title>
+  <title>workToday</title>
 </head>
 <body>
   <nav aria-label="Sections">
-    <strong>Job Application Filler</strong>
+    <strong>workToday</strong>
     <a href="#dashboard">Dashboard</a>
     <a href="#profile">Profile</a>
     <a href="#settings">Settings</a>
@@ -23,24 +23,26 @@
         <div class="tile"><span>Saved answers</span><b id="statAnswers">0</b></div>
         <div class="tile"><span>Profile</span><b class="word" id="statProfile"></b></div>
       </div>
-      <div class="card" id="setup">
-        <h2>Finish setting up</h2>
-        <ol class="steps" id="setupSteps"></ol>
+      <div class="panel" id="setup">
+        <header class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l2 2 4-4M3 12l2 2 4-4M3 19l2 2 4-4M13 6h8M13 13h8M13 20h8"/></svg>
+          <h2>Finish setting up</h2>
+          <span class="panel-meta" id="setupCount"></span>
+        </header>
+        <div id="setupSteps"></div>
       </div>
-      <div class="card">
-        <header>
+      <div class="panel">
+        <header class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9h18M3 15h18M9 3v18"/></svg>
           <h2>Applications</h2>
-          <a id="sheetLink" target="_blank" rel="noopener" hidden>Open sheet</a>
-          <button id="sheetBtn" type="button">Connect Google Sheets</button>
           <button id="gmailBtn" type="button" hidden>Check Gmail for replies</button>
         </header>
         <div class="scroll"><table class="log sites">
           <thead><tr><th scope="col">Job application</th><th scope="col">Company</th><th scope="col">Date applied</th><th scope="col">Site</th><th scope="col">Status</th><th scope="col"><span class="muted">Actions</span></th></tr></thead>
           <tbody id="apps"></tbody>
         </table></div>
-        <p class="muted" id="appsEmpty">Nothing yet. An application is logged here the first time you press Auto-fill on it.</p>
-        <p class="note" id="sheetNote"></p>
-        <p class="note" id="gmailNote" hidden>Reads the sender, subject and preview line of recent emails about applications ("Thank you for applying", interview invitations, rejections, offers) and moves each application's status on. Nothing is sent anywhere, and no message is changed.</p>
+        <p class="panel-note" id="appsEmpty">Nothing yet. An application is logged here the first time you press Auto-fill on it.</p>
+        <p class="panel-note" id="gmailNote" hidden>Reads the sender, subject and preview line of recent emails about applications ("Thank you for applying", interview invitations, rejections, offers) and moves each application's status on. Nothing is sent anywhere, and no message is changed.</p>
       </div>
     </section>
 
@@ -79,63 +81,110 @@
 
     <section id="settings">
       <h1>Settings</h1>
-      <div class="card">
-        <h2>Gemini API key</h2>
-        <p class="muted">Free, about a minute, no card needed: open Google AI Studio, sign in with your Google account, press <b>Create API key</b>, copy it and paste it below.</p>
-        <p><a class="button primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a></p>
-        <div class="inline">
-          <input id="apiKey" type="password" aria-label="Gemini API key" placeholder="Paste your key here" />
+      <div class="panel" id="switches">
+        <header class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+          <h2>Settings</h2>
+          <span class="panel-meta" id="switchCount"></span>
+        </header>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="vaultSwitch">Lock your saved secrets</label><span class="tg-sub" id="vaultState"></span></div>
+          <input id="vaultSwitch" class="switch" type="checkbox" role="switch" aria-describedby="vaultState" />
+          <div class="tg-more" id="vaultMore" hidden>
+            <input id="passphrase" type="password" aria-label="Passphrase" autocomplete="new-password" placeholder="Passphrase, 10 characters or more" />
+            <button id="vaultSet" type="button">Set passphrase</button>
+            <button id="vaultUnlock" type="button">Unlock</button>
+            <button id="vaultLock" type="button">Lock now</button>
+            <button id="vaultForget" type="button">Forgot it: clear the locked secrets</button>
+          </div>
+        </div>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="loopAllow">Allow on all sites</label><span class="tg-sub" id="loopAllowSub">Shows the banner on any careers page</span></div>
+          <input id="loopAllow" class="switch" type="checkbox" role="switch" aria-describedby="loopAllowSub" />
+        </div>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="loopSubmit">Submit applications for me</label><span class="tg-sub" id="loopSubmitSub">Job loop only; off until you turn it on</span></div>
+          <input id="loopSubmit" class="switch" type="checkbox" role="switch" aria-describedby="loopSubmitSub" />
+        </div>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="sheetSwitch">Sync to Google Sheets</label><span class="tg-sub" id="sheetNote">A row per application in your Drive</span></div>
+          <a id="sheetLink" target="_blank" rel="noopener" hidden>Open sheet</a>
+          <button id="sheetBtn" type="button" hidden>Sync now</button>
+          <input id="sheetSwitch" class="switch" type="checkbox" role="switch" aria-describedby="sheetNote" />
+        </div>
+        <div class="panel-note">
+          <p><b>Lock:</b> encrypts your Gemini key and both passwords with a passphrase, and keeps the key to them where the extension's scripts on job sites cannot read it. Unlock once each time the browser starts. Until you do, Auto-fill still fills from your profile, but Gemini answers, Workday account creation and the job loop's sign-in wait.</p>
+          <p><b>All sites:</b> employers with their own careers site (Meta, Amazon, Microsoft) are not on the built-in list. Allowed, the Auto-fill banner shows by itself on their application forms too; without it, click the toolbar button on the form. The job loop needs it: on a job board, click the toolbar button and press <b>Loop jobs</b>. Each listed job opens in its own tab (or inside the board, where the board applies in place), is auto-filled, and the loop returns to the board for the next, scrolling for more jobs as the list runs out. It pauses after 25 jobs.</p>
+          <p class="notice"><b>Submit:</b> off, the loop fills and leaves every tab for you. On, it also presses Next and Submit, but only on a step where nothing is left highlighted for you. Gemini's answers and essay drafts are sent as written, unread.</p>
+          <p><b>Google Sheets:</b> each application is added to a "Job Applications" spreadsheet in your Google Drive. Turning it off forgets the sheet here and leaves it in your Drive; turned on again, it makes a new one with every application.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <header class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 7.5l2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4M21 2l-9.6 9.6M15.5 7.5L19 4"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>
+          <h2>Gemini</h2>
+        </header>
+        <div class="tg">
+          <div class="tg-text"><span class="tg-label">Get a free key</span><span class="tg-sub">About a minute, no card: sign in, press Create API key, copy it</span></div>
+          <a class="button primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a>
+        </div>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="apiKey">API key</label><span class="tg-sub">Pasting saves and checks it</span></div>
+          <input id="apiKey" type="password" placeholder="Paste your key here" />
           <button id="saveKey" type="button">Save key</button>
         </div>
-        <p class="note">The key stays in this browser. It is used to read your resume and to answer questions your profile does not cover. A Claude API key (from the Anthropic Console, starting <code>sk-ant-</code>) works here too: everything then goes to Claude instead of Gemini, billed to your Anthropic account (Claude has no free tier).</p>
+        <p class="panel-note">The key stays in this browser. It is used to read your resume and to answer questions your profile does not cover. A Claude API key (from the Anthropic Console, starting <code>sk-ant-</code>) works here too: everything then goes to Claude instead of Gemini, billed to your Anthropic account (Claude has no free tier).</p>
       </div>
-      <div class="card">
-        <h2>Account password (optional)</h2>
-        <p class="notice">Workday makes you create an account for every employer. Save one password here and the extension creates the account (or signs in) with your profile's email and this password, and agrees to the account terms for you. It stays in this browser only, unencrypted unless you lock your saved secrets below. Use a password made for job applications, not one you use anywhere else.</p>
-        <div class="inline">
-          <input id="accountPassword" type="password" aria-label="Account password" autocomplete="off" />
+
+      <div class="panel">
+        <header class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <h2>Sign-in</h2>
+        </header>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="accountPassword">Workday account password</label><span class="tg-sub">Use a password made for job applications only</span></div>
+          <input id="accountPassword" type="password" autocomplete="off" />
           <button id="savePassword" type="button">Save password</button>
         </div>
-      </div>
-      <div class="card">
-        <h2>All sites</h2>
-        <p class="muted">Employers with their own careers site (Meta, Amazon, Microsoft) are not on the built-in list. Allow all sites and the Auto-fill banner shows by itself on their application forms too; without it, click the toolbar button on the form.</p>
-        <p><button id="loopAllow" type="button">Allow on all sites</button></p>
-      </div>
-      <div class="card">
-        <h2>Job loop</h2>
-        <p class="muted">Needs <b>All sites</b> above. On a job board, click the toolbar button and press <b>Loop jobs</b>: each listed job opens in its own tab (or inside the board, where the board applies in place), is auto-filled, and the loop returns to the board for the next, scrolling for more jobs as the list runs out. It pauses after 25 jobs.</p>
-        <div class="row"><label for="loopEmail">Sign-in email</label><input id="loopEmail" type="text" autocomplete="off" /></div>
-        <div class="row"><label for="loopPassword">Sign-in password</label><input id="loopPassword" type="password" autocomplete="new-password" /></div>
-        <p class="note">Used wherever an application asks you to sign in or create an account first. Kept in this browser (unencrypted unless you lock your saved secrets below) and typed only on a supported application site that asks: pick a password you use nowhere else.</p>
-        <div class="row"><label for="loopSubmit">Submit applications for me</label><input id="loopSubmit" type="checkbox" /></div>
-        <p class="note">Off: the loop fills and leaves every tab for you. On: it also presses Next and Submit, but only on a step where nothing is left highlighted for you. Gemini's answers and essay drafts are sent as written, unread.</p>
-        <p><button id="saveLoop" type="button">Save job loop settings</button></p>
-      </div>
-      <div class="card">
-        <h2>Lock your saved secrets (optional)</h2>
-        <p class="muted">Encrypts your Gemini key and both passwords above with a passphrase, and keeps the key to them where the extension's scripts on job sites cannot read it. Unlock once each time the browser starts. Until you do, Auto-fill still fills from your profile, but Gemini answers, Workday account creation and the job loop's sign-in wait.</p>
-        <p id="vaultState" class="note"></p>
-        <div class="inline">
-          <input id="passphrase" type="password" aria-label="Passphrase" autocomplete="new-password" />
-          <button id="vaultSet" type="button">Set passphrase</button>
-          <button id="vaultUnlock" type="button">Unlock</button>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="loopEmail">Job loop sign-in email</label><span class="tg-sub">Where an application asks you to sign in first</span></div>
+          <input id="loopEmail" type="text" autocomplete="off" />
         </div>
-        <p class="inline"><button id="vaultLock" type="button">Lock now</button><button id="vaultOff" type="button">Remove passphrase</button><button id="vaultForget" type="button">Forgot it: clear the locked secrets</button></p>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="loopPassword">Job loop sign-in password</label><span class="tg-sub">Pick a password you use nowhere else</span></div>
+          <input id="loopPassword" type="password" autocomplete="new-password" />
+          <button id="saveLoop" type="button">Save sign-in</button>
+        </div>
+        <div class="panel-note">
+          <p class="notice">Workday makes you create an account for every employer. Save one password here and the extension creates the account (or signs in) with your profile's email and this password, and agrees to the account terms for you. It stays in this browser only, unencrypted unless you lock your saved secrets. Use a password made for job applications, not one you use anywhere else.</p>
+          <p>The job loop's email and password are used wherever an application asks you to sign in or create an account first. Kept in this browser (unencrypted unless you lock your saved secrets) and typed only on a supported application site that asks: pick a password you use nowhere else.</p>
+        </div>
       </div>
-      <div class="card">
-        <h2>Back up or move to another browser</h2>
-        <p class="muted">One file with your profile, resumes, saved answers, applications, settings, Gemini key and passwords, encrypted with a passphrase you choose here. Import it in the other browser (this extension, Settings) with the same passphrase: it replaces everything there. Google Sheets and Gmail are connected again there.</p>
-        <div class="inline">
-          <input id="backupPass" type="password" aria-label="Backup passphrase" autocomplete="new-password" />
+
+      <div class="panel">
+        <header class="panel-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+          <h2>Your data</h2>
+        </header>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="backupPass">Back up or move to another browser</label><span class="tg-sub">One encrypted file with everything</span></div>
+          <input id="backupPass" type="password" autocomplete="new-password" placeholder="Backup passphrase" />
           <button id="backupExport" type="button">Export backup</button>
         </div>
-        <p class="inline"><input id="backupFile" type="file" accept=".json,application/json" aria-label="Backup file" /><button id="backupImport" type="button">Import backup</button></p>
-      </div>
-      <div class="card">
-        <h2>Delete all my data</h2>
-        <p class="muted">Removes everything the extension keeps in this browser: your profile, resumes, API key, passwords, saved answers, the applications log and the field-mapping cache. It cannot be undone.</p>
-        <p><button id="wipe" type="button">Delete all my data</button></p>
+        <div class="tg">
+          <div class="tg-text"><label class="tg-label" for="backupFile">Import a backup</label><span class="tg-sub">Replaces everything in this browser</span></div>
+          <input id="backupFile" type="file" accept=".json,application/json" />
+          <button id="backupImport" type="button">Import backup</button>
+        </div>
+        <div class="tg">
+          <div class="tg-text"><span class="tg-label">Delete all my data</span><span class="tg-sub">Everything this extension keeps here; cannot be undone</span></div>
+          <button id="wipe" type="button">Delete all my data</button>
+        </div>
+        <div class="panel-note">
+          <p>The backup holds your profile, resumes, saved answers, applications, settings, Gemini key and passwords, encrypted with the passphrase above. Import it in the other browser (this extension, Settings) with the same passphrase: it replaces everything there. Google Sheets and Gmail are connected again there.</p>
+          <p>Delete removes everything the extension keeps in this browser: your profile, resumes, API key, passwords, saved answers, the applications log and the field-mapping cache. It cannot be undone.</p>
+        </div>
       </div>
     </section>
 

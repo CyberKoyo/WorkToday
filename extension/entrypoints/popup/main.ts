@@ -1,7 +1,7 @@
 import './style.css';
 import { getApplications, updateApplication } from '@/src/tracker/store';
 import { mountTracker } from '@/src/tracker/page';
-import { getProfile, profileNames, switchProfile } from '@/src/storage/store';
+import { getLoopStatus, getProfile, LOOP_BEAT_MS, LOOP_STATUS, profileNames, saveLoopStatus, switchProfile, type LoopStatus } from '@/src/storage/store';
 import { pickAdapter } from '@/src/ats/registry';
 import { flagged, injectManual } from '@/src/background/injectManual';
 import { countThisWeek, daysAgo, FOLLOW_UP_DAYS, followUpDue, rates, statusCounts } from '@/src/popup/stats';
@@ -37,7 +37,10 @@ async function render() {
   }));
 }
 // An edit in the log, or one made elsewhere (a reply read from Gmail), moves the tiles and follow-ups too.
-browser.storage.onChanged.addListener(() => { void render(); void renderLog(); });
+browser.storage.onChanged.addListener((c) => {
+  if (Object.keys(c).every((k) => k === LOOP_STATUS)) return; // the loop's 5s heartbeat changes no application
+  void render(); void renderLog();
+});
 
 async function init() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
@@ -56,20 +59,30 @@ async function init() {
     await injectManual(tab!.id!, flagged('__wfAutoFill'));
     window.close();
   };
-  const loop = $('loop') as HTMLButtonElement;
-  loop.disabled = tab?.id === undefined;
-  loop.onclick = async () => {
-    loop.disabled = true;
-    await injectManual(tab!.id!, flagged('__wfLoop')); // the board's banner shows the loop's progress and its Stop
-    window.close();
-  };
-
   const { active, names } = await profileNames();
   const persona = $('persona') as HTMLSelectElement;
   persona.hidden = names.length < 2;
   persona.replaceChildren(...names.map((n) => el('option', { value: n, textContent: n })));
   persona.value = active;
   persona.onchange = () => { void switchProfile(persona.value); };
+
+  // The loop runs in the board's tab with no banner; its progress shows here, live while the popup is open.
+  const loop = $('loop') as HTMLButtonElement;
+  let status: LoopStatus | undefined;
+  const running = () => !!status?.running && Date.now() - status.at < 3 * LOOP_BEAT_MS; // no heartbeat: its tab was closed
+  const showLoop = (s: LoopStatus | undefined) => {
+    status = s;
+    loop.querySelector('span')!.textContent = running() ? 'Stop loop' : 'Loop jobs on this board';
+    $('loop-status').textContent = s?.stop && running() ? 'Stopping after this job…' : s?.running && !running() ? 'The loop ended: its tab was closed.' : s?.text ?? '';
+  };
+  showLoop(await getLoopStatus());
+  browser.storage.onChanged.addListener((c) => { if (c[LOOP_STATUS]) showLoop(c[LOOP_STATUS].newValue as LoopStatus | undefined); });
+  loop.disabled = tab?.id === undefined;
+  loop.onclick = async () => {
+    if (running()) { await saveLoopStatus({ ...status!, stop: true }); return; }
+    $('loop-status').textContent = 'Starting…';
+    await injectManual(tab!.id!, flagged('__wfLoop'));
+  };
 
   if (!(await getProfile())) {
     $('ready').classList.add('off');

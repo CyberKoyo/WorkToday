@@ -3,7 +3,7 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { startManual } from '../../src/autofill/manual';
 import { mountBanner, mounted } from '../../src/autofill/mount';
 import { ARM_MS } from '../../src/autofill/banner';
-import { saveProfile } from '../../src/storage/store';
+import { getLoopStatus, saveProfile } from '../../src/storage/store';
 import { emptyProfile } from '../../src/profile/profile';
 import type { AtsAdapter } from '../../src/ats/types';
 
@@ -44,6 +44,16 @@ describe('toolbar button', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(banners()).toHaveLength(1);
   });
+
+  it("runs the popup's loop on a page with filter boxes, with no banner, reporting to the popup", async () => {
+    await new Promise((r) => setTimeout(r, 600)); // the last test's watcher (debounced 500ms) reads document.body too
+    vi.spyOn(fakeBrowser.runtime, 'sendMessage').mockResolvedValue({ ok: true, known: [] } as never); // loop-start: allowed
+    document.body.innerHTML = '<label for="q">Search jobs</label><input id="q"><label for="l">Location</label><input id="l">';
+    (globalThis as { __wfLoop?: boolean }).__wfLoop = true;
+    startManual();
+    await vi.waitFor(async () => expect(await getLoopStatus()).toMatchObject({ running: false, text: 'No Apply buttons found on this page.' }), 6000);
+    expect(banners()).toHaveLength(0);
+  }, 10000);
 
   it('stays out of a frame whose lone form is not an application (newsletter, chat)', async () => {
     vi.spyOn(window, 'top', 'get').mockReturnValue({} as Window);
@@ -116,7 +126,7 @@ describe('toolbar button', () => {
     await expect(m.loopStep(false)).resolves.toBeNull();
     expect(document.querySelector<HTMLInputElement>('#fn')!.value).toBe('');
   });
-  it("the popup's Loop jobs flag shows the board's banner with the loop already running", async () => {
+  it("the popup's Loop jobs flag starts the loop once, its refusal reported to the popup", async () => {
     (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL('https://jobs.example/search');
     document.body.innerHTML = '<ul><li><a href="https://jobs.example/1">Apply</a></li></ul>';
     const sent = vi.spyOn(fakeBrowser.runtime, 'sendMessage').mockResolvedValue({ ok: false, message: 'Allow all sites first.' } as never);
@@ -124,7 +134,8 @@ describe('toolbar button', () => {
     startManual();
     expect((globalThis as { __wfLoop?: boolean }).__wfLoop).toBeUndefined();
     await vi.waitFor(() => expect(sent).toHaveBeenCalledWith({ type: 'loop-start' }));
-    await vi.waitFor(() => expect(msg()).toMatch(/Allow all sites first/));
+    await vi.waitFor(async () => expect((await getLoopStatus())?.text).toMatch(/Allow all sites first/));
+    expect(banners()).toHaveLength(0);
   });
   it("the shortcut or popup fills another site's frame only when it is a supported ATS; otherwise it offers", async () => {
     vi.spyOn(window, 'top', 'get').mockReturnValue({ get location(): Location { throw new DOMException('cross-origin'); } } as unknown as Window);

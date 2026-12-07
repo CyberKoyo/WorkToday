@@ -1,12 +1,13 @@
-/* The extension pages' one look: the options page (Dashboard, Profile, Settings) and the Applications log, in the
- * toolbar popup's palette (entrypoints/popup/style.css: dark, amber accent). */
+/* The extension pages' one look: the options page (Dashboard, Profile, Settings) and the Applications log, in an
+ * off-white palette with a teal accent (white text on it passes 4.5:1), as the toolbar popup (popup/style.css). */
 :root {
-  color-scheme: dark;
-  --bg: oklch(0.17 0.012 60); --surface: oklch(0.21 0.014 60); --text: oklch(0.95 0.01 80); --muted: oklch(0.68 0.02 70);
-  --border: oklch(0.31 0.014 60); --accent: oklch(0.76 0.15 65); --accent-text: oklch(0.76 0.15 65);
-  --accent-fg: oklch(0.2 0.02 60); --notice: oklch(0.26 0.014 60);
+  color-scheme: light;
+  --bg: #f3f1ec; --surface: #fbfaf7; --text: #1c2526; --muted: #5f6b6b;
+  --border: color-mix(in oklab, #1c2526 12%, transparent); --accent: #0f766e; --accent-text: #0f766e;
+  --accent-fg: #ffffff; --notice: color-mix(in oklab, #0f766e 7%, #fbfaf7);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* a class's or tag's display rule (button, .tg-more) must not show what is hidden */
 body { margin: 0; font: 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
 nav { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
 nav strong { padding: 0 10px 16px; font: 700 16px "Space Grotesk", system-ui, sans-serif; letter-spacing: -.01em; }
@@ -71,3 +72,46 @@ p[role="status"]:empty { display: none; }
   main { padding: 16px 16px 80px; }
   .row { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* Dashboard and Settings: panels of rows, each with its switch or control on the right (the sales page's settings panel). */
+@font-face { font-family: Geist; src: url("/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Geist; src: url("/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+#dashboard, #settings { --ease: cubic-bezier(.22, 1, .36, 1); --lift: 0 1px 1px rgb(0 0 0 / .06), 0 2px 4px -1px rgb(0 0 0 / .07), 0 12px 24px -8px rgb(0 0 0 / .11);
+  font-family: Geist, system-ui, sans-serif; }
+#dashboard .tile { box-shadow: var(--lift); }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 16px; box-shadow: var(--lift); }
+.panel-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
+.panel-head h2 { margin: 0 auto 0 0; font-size: 13px; font-weight: 500; line-height: 20px; }
+.panel-head svg { width: 16px; height: 16px; flex: none; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.panel-meta { font-size: 13px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.panel :is(button, .button) { padding: 6px 12px; font-size: 13px; }
+.panel .scroll { padding: 0 8px; }
+.panel-note { margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.panel-head + .scroll:has(tbody:empty) + .panel-note { border-top: 0; } /* the empty table is hidden: one line, not two */
+.panel-note p { margin: 0 0 6px; } .panel-note p:last-child { margin: 0; }
+.panel-note .notice { color: var(--text); }
+.tg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 58px; padding: 8px 16px; transition: background-color 300ms var(--ease); }
+.tg + .tg { box-shadow: inset 0 1px 0 var(--border); }
+.tg.is-active { background: color-mix(in oklab, var(--accent) 6%, var(--surface)); }
+.tg-text { display: grid; flex: 1; min-width: 0; }
+.tg-label { font-size: 13px; font-weight: 500; line-height: 20px; }
+.tg-sub { font-size: 13px; line-height: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg input:not(.switch) { flex: 0 1 240px; width: auto; padding: 5px 9px; font-size: 13px; }
+.tg-more { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 4px; }
+/* The switch is a checkbox (role="switch"), so its label, the keyboard and screen readers need no script. */
+.switch { appearance: none; position: relative; flex: none; width: 32px; height: 20px; margin: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in oklab, var(--text) 11%, var(--surface)); box-shadow: inset 0 0 0 1px var(--border);
+  transition: background-color 240ms var(--ease), box-shadow 240ms var(--ease); }
+.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 0 0 .5px rgb(0 0 0 / .08); transition: transform 300ms var(--ease), background-color 300ms var(--ease); }
+.switch:checked { background: var(--text); box-shadow: none; }
+.switch:checked::before { transform: translateX(12px); background: var(--surface); }
+.tg.is-active .switch:checked { background: var(--accent); }
+.tg.is-active .switch:checked::before { background: #fff; }
+.switch:disabled { opacity: .5; cursor: default; }
+@media (max-width: 639px) {
+  .tg { gap: 8px 12px; padding: 8px 14px; }
+  .tg-sub { white-space: normal; }
+  .tg > :not(.tg-text, .switch) { flex-basis: 100%; } /* a field or button goes under its text */
+}
+@media (prefers-reduced-motion: reduce) { .tg, .switch, .switch::before { transition: none; } }
