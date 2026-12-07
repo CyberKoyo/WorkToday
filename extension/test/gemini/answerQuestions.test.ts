@@ -61,7 +61,7 @@ describe('answerQuestions', () => {
     expect(prompt(1)).not.toContain('JOB (');
   });
   it('essays go in a request of their own, with the resume file and a prompt that always drafts', async () => {
-    const essay = { id: 'wf-3', label: 'Why are you interested in this role at MongoDB?', kind: 'textarea' as const, required: false };
+    const essay = { id: 'wf-3', label: 'Why are you interested in this role at MongoDB?', kind: 'textarea' as const, required: false, section: 'Motivation' };
     const text = (call: unknown[]): string => (JSON.parse((call[1] as { body: string }).body).contents[0].parts as Array<{ text?: string }>).find((p) => p.text)!.text!;
     const f = vi.fn().mockImplementation(async (...call: unknown[]) => (text(call).startsWith('You draft')
       ? reply([{ id: 'wf-3', answer: ['My systems coursework led me to databases.'] }])
@@ -81,6 +81,10 @@ describe('answerQuestions', () => {
     expect(draft!.text).toContain('Always write one');
     // A fact asked in a text box is PROFILE's, never a made-up town (live Taleo: "Glenwood Springs, Garfield County").
     expect(draft!.text).toContain('Never name a town, county, date or commitment PROFILE does not state');
+    // A finished job is no current one (live BrassRing "Reason for Leaving": "I am currently … at the Air Force Research
+    // Lab", which ended Aug 2026), and the box's section says which job it asks about.
+    expect(draft!.text).toContain('never as where the candidate works now');
+    expect(draft!.text).toContain('"section":"Motivation"');
     expect(draft!.text).toContain('"fieldOfStudy":"Computer Science"');
     expect(draft!.text).toContain('"question":"Why are you interested in this role at MongoDB?"');
     expect(draft!.text).not.toContain('Are you currently enrolled?');
