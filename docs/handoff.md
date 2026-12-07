@@ -9,7 +9,7 @@
 - In a remote/cloud session there is no desktop browser: you can run tests, builds and the server code, but real-site checks (next step 1) need the user's machine.
 
 ## The project in one paragraph
-Job Application Filler: a WXT browser extension (Chrome MV3 + Firefox MV2) plus a Cloudflare Worker. The setup page parses a resume with Gemini (user's own key, kept in `browser.storage.local`) into a 39-key profile (`shared/src/contract.ts`), which the user reviews. On a job page the extension extracts labels → background → Worker `/v1/map-fields` (Llama 3.1 8B, schema-constrained to profile keys, labels only, never user data) → fills each field. Dropdown/radio values are matched deterministically by `extension/src/fill/matchOption.ts`. It never overwrites a filled field and never submits.
+workToday: a WXT browser extension (Chrome MV3 + Firefox MV2) plus a Cloudflare Worker. The setup page parses a resume with Gemini (user's own key, kept in `browser.storage.local`) into a 39-key profile (`shared/src/contract.ts`), which the user reviews. On a job page the extension extracts labels → background → Worker `/v1/map-fields` (Llama 3.1 8B, schema-constrained to profile keys, labels only, never user data) → fills each field. Dropdown/radio values are matched deterministically by `extension/src/fill/matchOption.ts`. It never overwrites a filled field and never submits.
 
 ## What this session added (commit 4a8ef60)
 Run on **any** site via the toolbar button, using `activeTab` + `scripting`, with no new host permissions and no "all sites" install warning.

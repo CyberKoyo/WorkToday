@@ -306,7 +306,7 @@ $('backupExport').onclick = async () => {
   try {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([await exportBackup($<HTMLInputElement>('backupPass').value)], { type: 'application/json' }));
-    a.download = `job-application-filler-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `worktoday-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
     status('Backup saved to your downloads. Keep the passphrase: without it the file cannot be opened.');

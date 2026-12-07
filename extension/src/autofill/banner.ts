@@ -90,8 +90,8 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
   // Closed: page script must not read the past-applications notice or press the buttons (Auto-fill hands it the profile).
   const shadow = host.attachShadow({ mode: 'closed' });
   // A constant literal: nothing from the page or the profile is parsed as markup (AMO's linter checks this).
-  shadow.innerHTML = `<div class="box" role="dialog" aria-label="Job Application Filler">
-    <strong>Job Application Filler</strong><p class="msg"></p><p class="seen" hidden></p>
+  shadow.innerHTML = `<div class="box" role="dialog" aria-label="workToday">
+    <strong>workToday</strong><p class="msg"></p><p class="seen" hidden></p>
     <label class="pick" hidden>Resume to upload<select></select></label>
     <button class="primary" type="button"></button><button class="log" type="button" hidden>Log application</button>
     <button class="link" type="button">Dashboard</button>

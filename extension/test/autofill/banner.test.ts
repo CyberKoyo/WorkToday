@@ -157,7 +157,7 @@ describe('banner', () => {
     const { host } = showBanner({ needsSetup: false, onFill: vi.fn(), onSetup: vi.fn(), onDismiss: vi.fn(), framed: true });
     expect(document.body.firstElementChild).toBe(host);
     expect(host.shadowRoot!.querySelector('.box')!.classList.contains('framed')).toBe(true);
-    expect(host.shadowRoot!.querySelector('strong')!.textContent).toBe('Job Application Filler');
+    expect(host.shadowRoot!.querySelector('strong')!.textContent).toBe('workToday');
   });
   it('shows past applications this job may be, and nothing when there are none', () => {
     const seen = (notice?: string) => {

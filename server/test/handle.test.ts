@@ -17,7 +17,7 @@ describe('handle', () => {
     const res = await handle(new Request('https://x/privacy'), env());
     expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
     const html = await res.text();
-    expect(html).toContain('<h1>Job Application Filler — Privacy Policy</h1>');
+    expect(html).toContain('<h1>workToday — Privacy Policy</h1>');
     expect(html).toContain('<strong>Google Gemini (under your own API key).</strong>');
     expect(html).toContain('<li>the resume files you add;</li>');
     expect(html).not.toContain('**');
