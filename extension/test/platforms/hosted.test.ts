@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { pickAdapter } from '../../src/ats/registry';
 import { CONTENT_MATCHES } from '../../src/ats/matches';
 import { notApplication } from '../../src/generic/adapter';
-import type { ExtractedField } from '../../src/ats/field';
+import { clean, type ExtractedField } from '../../src/ats/field';
 import { emptyProfile, type Profile } from '../../src/profile/profile';
 
 import { PLATFORMS } from './platforms';
@@ -134,6 +134,30 @@ describe('hosted listing', () => {
       'https://acme.taleo.net/careersection/iam/accessmanagement/login.jsf', 'https://acme.csod.com/ux/ats/careersite/4/home/requisition/3300']) {
       expect(pickAdapter(new URL(url)), url).toBeNull();
     }
+  });
+  it('adpwfn: its privacy notice is a gate, Consent & Continue; once it closes the step changes (live 2026-12-07)', () => {
+    document.body.innerHTML = '<h2>Software Engineer</h2><form><label>First Name <input name="first"></label><label>Email <input name="email"></label></form>'
+      + '<sdf-focus-pane id="notice"><h4>Certain jurisdictions require notice of how we use and protect your personal information.</h4>'
+      + '<sdf-button aria-label="Consent &amp; Continue" role="button">Consent &amp; Continue</sdf-button></sdf-focus-pane>';
+    const a = pickAdapter(new URL('https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=1&jobId=2'))!;
+    expect(a.id).toBe('adpwfn');
+    expect(a.isFormPage(document)).toBe(true);
+    expect(clean(a.gate!(document)?.textContent)).toBe('Consent & Continue');
+    const before = a.stepKey(document);
+    document.getElementById('notice')!.remove();
+    expect(a.gate!(document)).toBeNull();
+    expect(a.stepKey(document)).not.toBe(before);
+  });
+  it('adpwfn: the form behind the notice is filled once the page stops changing (live 2026-12-07: early values were cleared)', async () => {
+    document.body.innerHTML = '<form><label>First Name <input name="first"></label></form>';
+    const a = pickAdapter(new URL('https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=1&jobId=2'))!;
+    let changes = 0;
+    const t = setInterval(() => { if (++changes <= 4) document.body.insertAdjacentHTML('beforeend', '<p>setting up</p>'); }, 200);
+    const started = Date.now();
+    await a.prepare!(document);
+    clearInterval(t);
+    expect(changes).toBeGreaterThanOrEqual(4);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(800 + 1400); // the last change, then a quiet stretch
   });
   it("taleo: its privacy agreement shows the banner, and Auto-fill's one press there is I Accept", () => {
     document.body.innerHTML = '<h1>Privacy Agreement</h1><p>Please read…</p>'

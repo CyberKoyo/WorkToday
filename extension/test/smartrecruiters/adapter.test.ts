@@ -47,6 +47,30 @@ describe('smartrecruiters adapter (oneclick apply page)', () => {
     expect(await sr.fill(fields[2]!, '6175550100')).toBe('filled');
     expect(await sr.fill(fields[0]!, 'Bob')).toBe('skipped_nonempty');
   });
+  it('picks the city from the City box suggestions, never manual entry (live Bosch 2026-12-07)', async () => {
+    document.body.innerHTML = `<oc-oneclick-form><oc-location-autocomplete>
+      <spl-autocomplete label="City" required="" minquerylength="3"></spl-autocomplete></oc-location-autocomplete></oc-oneclick-form>`;
+    const host = document.querySelector<HTMLElement>('spl-autocomplete')!;
+    const root = shadow(host, '<spl-input></spl-input>');
+    const input = shadow(root.querySelector('spl-input')!, '<input role="combobox">').querySelector('input')!;
+    input.addEventListener('input', () => {
+      root.querySelectorAll('spl-select-option').forEach((o) => o.remove());
+      if (input.value.length < 3) return;
+      for (const [value, text] of [['goToManualLocationMode', 'Cannot find your city? Click here to fill in manually'],
+        ['US_NY_CITY_new_york_mills', 'New York Mills, NY, US'], ['US_NY_CITY_new_york_city', 'New York, NY, US']]) {
+        const o = document.createElement('spl-select-option');
+        o.setAttribute('value', value!); o.textContent = text!;
+        shadow(o, '<spl-dropdown-item></spl-dropdown-item>').querySelector('spl-dropdown-item')!
+          .addEventListener('spl-select', () => { input.value = text!; host.setAttribute('data-picked', value!); });
+        root.append(o);
+      }
+    });
+    const [city] = sr.extract(document);
+    expect([city!.label, city!.required, city!.profileKey]).toEqual(['City', true, 'city']);
+    expect(await sr.fill(city!, 'New York City')).toBe('filled');
+    expect(host.getAttribute('data-picked')).toBe('US_NY_CITY_new_york_city');
+    expect(await sr.fill(city!, 'Boston')).toBe('skipped_nonempty');
+  });
 });
 
 // The "Preliminary questions" step (live Western Digital, 2026-12-05): the questions in one shadow root, lists that show
