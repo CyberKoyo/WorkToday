@@ -68,7 +68,9 @@ const MAX_CHOICES = 60; // a longer list (countries, schools) is a lookup, not a
 /** A question for Gemini. `flag`: highlight it when Gemini has no answer either. `keyed`: its profile value already failed. */
 interface Leftover { flag: boolean; keyed: boolean }
 
-// Amber: needs an answer. Blue: answered for the applicant (Gemini, or a default); check before submitting.
+// Amber: needs an answer. Blue: Gemini's answer, or a consent or signature made for the applicant. Purple: the extension's
+// own answer, worked out from the profile or a default. Check blue and purple before submitting.
+const RULE = '#8b5cf6';
 // "Are you a referral of a) an existing/potential client, b) … vendor, or c) a current government official?", and a
 // conflict-of-interest disclosure (live Greenhouse Robinhood: "any Personal/Familial Relationships …; any Outside
 // Business Activities …").
@@ -292,13 +294,13 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       const pick = options.find((o) => /\b(high school|secondary|ged|hs)\b/i.test(o) && !/\b(less than|some|no)\b/i.test(o))
         ?? options.find((o) => /^\W*(n\/?a|none|not applicable|no degree)\W*$/i.test(o));
       result = pick ? await d.fill(f, pick, undefined, missed) : 'no_match';
-      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
     } else if (derived) {
       result = await d.fill(f, derived, undefined, missed);
-      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
     } else if (title) {
       result = await d.fill(f, title, undefined, missed);
-      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
     } else if (middleName) {
       // Nothing to put there, nor for Gemini to guess. The first name an earlier run left in it (live Taleo keeps it
       // in the account: "Koyo Koyo Keiter") is ours to clear.
@@ -320,7 +322,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     } else if (!key && (f.kind === 'radio' || f.kind === 'select') && CONFLICT_REFERRAL.test(f.label)) {
       // Nothing in the profile says, and hardly anyone is: No, highlighted to check (live Avature).
       result = await d.fill(f, 'No', undefined, missed);
-      if (result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (result === 'filled') { report.answered!.push(f); flag(f, RULE); }
     } else if (key) {
       let value: ProfileValue | null = resolveProfileValue(d.profile, key, f.groupIndex);
       if (key === 'ethnicity' && typeof value === 'string' && (hispanicBox || asksHispanicYesNo(f.label))) value = hispanicAnswer(value);
@@ -356,9 +358,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       if (shorter && shorter !== (value as string).trim() && (result = await d.fill(f, shorter, undefined, missed)) === 'filled'
         && !(f.tieBreak && String(readAnswer(f) ?? '').toLowerCase().includes(f.tieBreak.toLowerCase()))) {
         report.answered!.push(f);
-        flag(f, '#3b82f6');
+        flag(f, RULE);
       }
-      if (assumed && result === 'filled') { report.answered!.push(f); flag(f, '#3b82f6'); } // not the applicant's words: to check
+      if (assumed && result === 'filled') { report.answered!.push(f); flag(f, RULE); } // not the applicant's words: to check
       // A school or referral source missing from a fixed list takes the list's catch-all; the applicant should know
       // (live Ashby: no career-site choice among "How did you hear", so "Other" and its follow-up box).
       const catchAll = key === 'edu.school' ? 'Not listed' : key === 'referralSource' ? 'Other' : null;
@@ -388,7 +390,7 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     // Which of the employer's sites: none matches the answer word for word, any careers site is how they came.
     if (sourceFollowUp && result === 'no_match') {
       const career = (f.options ?? (await d.options?.(f).catch(() => []) ?? [])).find((o) => /\bcareers?\b/i.test(o));
-      if (career && (await d.fill(f, career, undefined, missed)) === 'filled') { result = 'filled'; report.answered!.push(f); flag(f, '#3b82f6'); }
+      if (career && (await d.fill(f, career, undefined, missed)) === 'filled') { result = 'filled'; report.answered!.push(f); flag(f, RULE); }
     }
     // Already answered on the page (the site's "+1" phone code, the applicant's own pick): nothing to flag (live RTX).
     if (result === 'no_match' && readAnswer(f) !== null) result = 'skipped_nonempty';
@@ -467,8 +469,9 @@ export function formatReport(r: AutofillReport): string {
   const gone = [...new Set(r.missed)];
   const missed = gone.length ? ` Not added, fill in by hand: ${gone.slice(0, 8).join(', ')}${gone.length > 8 ? ` and ${gone.length - 8} more` : ''}.` : '';
   const recalled = r.recalled ? ` ${r.recalled} from your saved answers.` : '';
-  // Which of them Gemini wrote: the profile's own picks (no degree yet, a Title, a Yes/No it settles) are blue too.
-  const answered = r.answered?.length ? ` Answered ${r.answered.length} for you (blue)${r.gemini ? `, ${r.gemini} by Gemini` : ''}: check them.` : '';
+  // The extension's own answers (purple) apart from Gemini's (blue).
+  const own = (r.answered?.length ?? 0) - (r.gemini ?? 0);
+  const answered = r.answered?.length ? ` Answered ${[own ? `${own} for you (purple)` : '', r.gemini ? `${r.gemini} by Gemini (blue)` : ''].filter(Boolean).join(', ')}: check them.` : '';
   const failed = r.answerError ? ` Gemini could not answer the rest: ${r.answerError}` : '';
   const accepted = r.accepted ? ` Ticked ${r.accepted} required consent box${r.accepted > 1 ? 'es' : ''} (blue): read what you are agreeing to.` : '';
   const signed = r.signed ? ' Signed the e-signature with your name (blue): read what you are signing.' : '';
