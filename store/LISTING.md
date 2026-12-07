@@ -94,22 +94,9 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 
 ## Chrome Web Store
 
-**Test instructions** (Test instructions tab):
+**Test instructions** (Test instructions tab, max 500 characters; this is 456):
 
-> No account or credentials are needed. The setup page opens on install (later: the gear in the toolbar popup). Click
-> Profile, enter a name and email and press "Save & mark reviewed". Then open any public Greenhouse job application
-> form (job-boards.greenhouse.io) and press Auto-fill on the banner at the top right, or Auto-fill in the toolbar popup.
-> Please do not submit. An API key (a free Gemini key from Google AI Studio, or a Claude key) is only needed to read a
-> resume and draft open answers.
->
-> New in 1.1.0: the toolbar popup shows the applications log, stats and an Auto-fill button; a status tracker with
-> follow-up reminders; an optional passphrase lock for saved secrets (PBKDF2 and AES-GCM, key kept only in
-> storage.session); an encrypted backup file saved to the user's disk; an optional Claude key in place of Gemini
-> (api.anthropic.com, the user's own key, Anthropic's official SDK); a keyboard command
-> (Alt+Shift+J). The free-plan limits (one profile, 15 new applications a day) are counted in the browser: there is no
-> account or payment. The permissions are those of 1.0.0, plus content script access to the new application sites
-> (Taleo, BrassRing, Avature, Cornerstone, Zoho Recruit, Indeed Apply). On some sites the extension presses a privacy or terms
-> step and types an e-signature for the user, shown on the banner. It never presses Submit.
+> No account needed. On the setup page (opens on install; later the gear in the toolbar popup) click Profile, enter a name and email, press "Save & mark reviewed". Open any public Greenhouse application form (job-boards.greenhouse.io) and press Auto-fill on the banner. Please do not submit. An API key (Gemini or Claude) is only needed to read a resume and draft answers. Free-plan limits are counted locally; no payment. The extension never presses Submit.
 
 **Single purpose:**
 
