@@ -75,11 +75,12 @@ describe('options main', () => {
     expect($('vaultMore').hidden).toBe(false);
     $<HTMLInputElement>('passphrase').value = 'correct horse battery';
     $('vaultSet').click();
-    await vi.waitFor(() => expect($('vaultState').textContent).toMatch(/^Locked with a passphrase/));
+    // 600k PBKDF2 rounds outlast waitFor's 1 s default on a slow machine.
+    await vi.waitFor(() => expect($('vaultState').textContent).toMatch(/^Locked with a passphrase/), { timeout: 10_000 });
     expect([sw.checked, $('vaultLock').hidden, $('switchCount').textContent]).toEqual([true, false, '1 of 4 on']);
     vi.stubGlobal('confirm', () => true);
     sw.click();
-    await vi.waitFor(() => expect($('vaultState').textContent).toMatch(/^No passphrase/));
+    await vi.waitFor(() => expect($('vaultState').textContent).toMatch(/^No passphrase/), { timeout: 10_000 });
     expect([sw.checked, $('vaultMore').hidden]).toEqual([false, true]);
   });
   it('deletes all stored data only after the user confirms', async () => {

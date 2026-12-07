@@ -1,7 +1,7 @@
 import type { FieldDescriptor, ProfileKey } from '@wf/shared';
 import { toDescriptor, type ExtractedField, type FillResult } from '../ats/field';
 import { derivedAnswer } from '../answers/derived';
-import { resolveProfileValue, asksHispanicYesNo, asksRaces, hispanicAnswer, racesAnswer, standardKey, plausibleKey, type Profile, type ProfileValue } from '../profile/profile';
+import { resolveProfileValue, asksHispanicYesNo, asksRaces, hispanicAnswer, racesAnswer, standardKey, plausibleKey, yesNoKey, type Profile, type ProfileValue } from '../profile/profile';
 import type { AtsAdapter } from '../ats/types';
 import { CHOICES } from '../options/profileForm';
 import { setNativeValue, TEXT_INPUT } from '../fill/dom';
@@ -141,6 +141,12 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
       continue;
     }
     let key = f.profileKey ?? standardKey(f.label) ?? plausibleKey(mapping.get(f.id) ?? null, f.label);
+    // A yes/no fact is never a list of ranges (live Pinpoint: "Age Bracket", 16-24, 25-34..., mapped to over18 got "Yes").
+    // Lists worded as statements ("I am 18 or older") or kinds ("Citizenship") are still its own, handled below.
+    if (!f.profileKey && yesNoKey(key) && (f.kind === 'select' || f.kind === 'radio')) {
+      const choices = f.options ?? (await d.options?.(f).catch(() => []) ?? []);
+      if (choices.some((o) => /^\s*\d+\s*(-|–|to)\s*\d+\s*$|^\s*\d+\s*\+\s*$/.test(o))) key = null;
+    }
     const sourceFollowUp = !f.profileKey && f.kind === 'select' && !!sourcePick && f.label.trim().toLowerCase() === sourcePick.toLowerCase();
     if (sourceFollowUp) key = 'referralSource'; // the mapper reads "Our Web Site" as the applicant's own website
     // A lone checkbox is a consent or a statement. The mapper reads its sentence as some yes/no profile fact, and that

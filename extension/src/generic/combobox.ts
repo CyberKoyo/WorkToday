@@ -161,7 +161,7 @@ export async function fillCombobox(c: HTMLElement, value: string, timeoutMs = 30
   const words = value.split(/\s+/).filter((w) => w.length >= 4);
   for (const w of words.length > 1 && !append ? words.slice(0, 2) : []) if (!hit) hit = await search(w);
   if (!hit) {
-    console.warn('[workday-filler] no option for', JSON.stringify(value));
+    console.warn('[workday-filler] no option for', target.id || target.getAttribute('aria-label') || '', JSON.stringify(value));
     const clear = () => { if (input?.value) { rawSet(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); } };
     clear();
     pressKey(target, 'Escape', 27);

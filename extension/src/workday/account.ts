@@ -12,12 +12,15 @@ export const WA = {
   signInButton: '[data-automation-id="signInSubmitButton"]',
   // Live Fiserv, after a refused sign-in: <div data-automation-id="errorMessage" role="alert">.
   error: '[data-automation-id="errorMessage"],[role="alert"]',
+  // Some tenants open on a chooser (Google / LinkedIn / "Sign in with email") before the form (live NVIDIA 2026-12-07);
+  // a scripted click on it opens the Sign In form.
+  chooser: '[data-automation-id="SignInWithEmailButton"]',
 } as const;
 
 const q = <T extends HTMLElement>(doc: Document, sel: string) => doc.querySelector<T>(sel);
 
 export const accountPage = (doc: Document): 'create' | 'signin' | null =>
-  (!q(doc, WA.password) ? null : q(doc, WA.verify) ? 'create' : 'signin');
+  (q(doc, WA.chooser) ? 'signin' : !q(doc, WA.password) ? null : q(doc, WA.verify) ? 'create' : 'signin');
 
 // Sign In only. Live Fiserv: a scripted click on the overlay does nothing; one on the button itself submits.
 function press(doc: Document, button: string): boolean {
@@ -45,6 +48,11 @@ export const CREATE_MESSAGE = 'Email and password are in. Press Create Account y
  * Returns what to tell the applicant; null when signed in and the application is open.
  */
 export async function fillAccount(doc: Document, email: string, password: string, onAttempt: () => void = () => {}, timeoutMs = 8000): Promise<string | null> {
+  const chooser = q(doc, WA.chooser);
+  if (chooser) {
+    chooser.click();
+    if (!(await waitFor(() => q(doc, WA.password), timeoutMs))) return 'Could not open "Sign in with email". Sign in yourself.';
+  }
   if (accountPage(doc) === 'create') {
     type(doc, WA.email, email);
     type(doc, WA.password, password);

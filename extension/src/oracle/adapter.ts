@@ -58,7 +58,8 @@ export const oracle: AtsAdapter = {
   id: 'oracle',
   // By path: employers also serve it on their own domain (careers.inl.gov), reached through auto.js or the toolbar.
   detect: (u) => u.pathname.startsWith('/hcmUI/CandidateExperience/'),
-  isFormPage: (doc) => { const r = formRoot(doc); return !!r && discoverFields(r).length > 0; },
+  // A step can hold only Add buttons (Experience / Education tiles, no fields until one is pressed): still a step to fill.
+  isFormPage: (doc) => { const r = formRoot(doc); return !!r && (discoverFields(r).length > 0 || !!r.querySelector(`${OR.addExperience},${OR.addEducation},${OR.profileItemsAdd}`)); },
   stepKey: (doc) => `${path(doc)}|${clean(formRoot(doc)?.querySelector(OR.heading)?.textContent)}`,
   extract: (doc) => { const r = formRoot(doc); return r ? zipFirst(extractGeneric(r)) : []; },
   fill,

@@ -83,6 +83,13 @@ describe('oracle adapter', () => {
     load(CX);
     expect(oracle.isFormPage(document)).toBe(false);
   });
+  it('a step with only Add buttons is a form page, so it fills hands-free', () => {
+    document.body.innerHTML = '<form class="apply-flow__content apply-flow__content-form"><div class="apply-flow-block--tile-profile-items">'
+      + '<button id="profileItemsAddButton-1" type="button">Add Experience</button><button id="profileItemsAddButton-2" type="button">Add Education</button></div></form>';
+    expect(oracle.isFormPage(document)).toBe(true);
+    document.body.innerHTML = '<form class="apply-flow__content apply-flow__content-form"><p>Thank you</p></form>';
+    expect(oracle.isFormPage(document)).toBe(false);
+  });
   it('extracts the apply flow', () => {
     const f = oracle.extract(document);
     expect(f.map((x) => [x.label, x.kind, x.required, x.section])).toEqual([

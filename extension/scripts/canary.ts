@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 const failed: string[] = [];
 // CANARY_ONLY=teamtailor,paycom: just those.
 const only = process.env.CANARY_ONLY?.split(',');
-for (const { id, url } of PLATFORMS.filter((p) => !only || only.includes(p.id))) {
+for (const { id, url } of PLATFORMS.filter((p) => !p.session && (!only || only.includes(p.id)))) {
   const page = await browser.newPage();
   try {
     // Not 'networkidle': analytics keep many of these pages busy for good. The form's first box, then a moment.
@@ -26,6 +26,13 @@ for (const { id, url } of PLATFORMS.filter((p) => !only || only.includes(p.id)))
         await page.waitForSelector('input:visible', { timeout: 20_000 }).catch(() => {});
         await page.waitForTimeout(2000);
       }
+    }
+    // ADP Workforce Now opens the form under a privacy notice; the add-on presses its Consent & Continue, so does this.
+    const consent = page.locator('sdf-button[aria-label="Consent & Continue"]:visible').first();
+    if (await consent.count()) {
+      await consent.click().catch(() => {});
+      await page.waitForSelector('input:visible', { timeout: 20_000 }).catch(() => {});
+      await page.waitForTimeout(3000);
     }
     // As the fixtures were saved: open shadow roots kept (as <template shadowrootmode>), frames left out.
     const html = await page.evaluate(() => {
