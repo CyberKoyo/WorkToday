@@ -152,6 +152,8 @@ const YES_NO_TOPIC: Partial<Record<ScalarKey, RegExp>> = {
   // Not yes/no, but a cached mapping can be as wrong (live Greenhouse: "Do you identify as part of the LGBTQ+ community?").
   gender: /\b(gender|sex|male|female)\b/i,
 };
+/** A key answered Yes or No. */
+export const yesNoKey = (key: ProfileKey | null) => !!key && key !== 'gender' && !!YES_NO_TOPIC[key as ScalarKey];
 /** The mapper's key, unless it is a yes/no key the question is not about. */
 export const plausibleKey = (key: ProfileKey | null, label: string): ProfileKey | null =>
   (key && YES_NO_TOPIC[key as ScalarKey] && !YES_NO_TOPIC[key as ScalarKey]!.test(label))

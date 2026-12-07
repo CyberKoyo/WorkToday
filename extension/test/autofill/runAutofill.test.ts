@@ -530,6 +530,16 @@ describe('runAutofill', () => {
       profile: { ...emptyProfile(), education: [{ ...emptyEdu(), degree: 'Bachelor of Science', fieldOfStudy: 'Computer Science' }], reviewed: true } } as never);
     expect(fill.mock.calls.map((c) => [c[0].id, c[1]])).toEqual([['wf-0', 'Bachelor of Science'], ['wf-1', 'Computer Science']]);
   });
+  it('a yes/no fact never goes to a list without Yes or No (live Pinpoint: "Age Bracket" mapped to over18)', async () => {
+    const base = deps();
+    const age = { id: 'wf-0', label: 'Age Bracket', kind: 'select', required: false, options: ['16-24', '25-34', 'Prefer Not To Say'], groupIndex: 0, container: document.body };
+    const adult = { ...age, id: 'wf-1', label: 'Are you at least 18 years of age?', options: ['Yes', 'No'] };
+    const fill = vi.fn().mockResolvedValue('filled');
+    await runAutofill({ ...base, extract: () => [age, adult], fill,
+      map: vi.fn().mockResolvedValue(new Map([['wf-0', 'over18'], ['wf-1', 'over18']])),
+      profile: { ...emptyProfile(), over18: 'yes', reviewed: true } } as never);
+    expect(fill.mock.calls.map((c) => c[0].id)).toEqual(['wf-1']);
+  });
   it('a pronouns box never gets the preferred name (live Ashby: the mapper says preferredName)', async () => {
     const base = deps();
     document.body.innerHTML = '<div data-automation-id="formField-a"><label>Pronouns</label><input type="text"></div>';
