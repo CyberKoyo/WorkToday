@@ -38,4 +38,22 @@ describe('matchMeanings', () => {
     expect(await matchMeanings('Q', OPTS, ['yes'], { fetchImpl: f, apiBase: 'https://api.test' })).toEqual([0]);
     expect(f).toHaveBeenCalledTimes(1);
   });
+  it('an all-null answer is not kept, so the list is asked again', async () => {
+    const f = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ matches: [null, null] })));
+    const ask = () => matchMeanings('Q', OPTS, ['yes', 'no'], { fetchImpl: f, apiBase: 'https://api.test' });
+    expect(await ask()).toEqual([null, null]);
+    expect(await ask()).toEqual([null, null]);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(await browser.storage.local.get('optionMatches')).toEqual({});
+  });
+  it('keeps the newest 500 lists, dropping the oldest', async () => {
+    const old = Object.fromEntries(Array.from({ length: 500 }, (_, n) => [JSON.stringify([`Q${n}`, OPTS, ['yes']]), [0]]));
+    await browser.storage.local.set({ optionMatches: old });
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ matches: [1] })));
+    await matchMeanings('New', OPTS, ['yes'], { fetchImpl: f, apiBase: 'https://api.test' });
+    const kept = Object.keys(((await browser.storage.local.get('optionMatches')) as { optionMatches: object }).optionMatches);
+    expect(kept).toHaveLength(500);
+    expect(kept).not.toContain(JSON.stringify(['Q0', OPTS, ['yes']]));
+    expect(kept.at(-1)).toBe(JSON.stringify(['New', OPTS, ['yes']]));
+  });
 });
