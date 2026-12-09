@@ -213,6 +213,13 @@ describe('runAutofill', () => {
     await runAutofill(d as never);
     expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['https://github.com/ada', 'Boston']);
   });
+  it('a "current salary" only in an aside is not the question (live Medpace iCIMS)', async () => {
+    const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'desiredSalary']])) });
+    d.profile = { ...d.profile, desiredSalary: '90000' };
+    document.body.innerHTML = `<div data-automation-id="formField-a"><label>What are your base annual salary expectations, including currency? (do not, however, disclose your current salary or prior salary history)</label><input type="text"></div>`;
+    await runAutofill(d as never);
+    expect(d.fill.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['90000']);
+  });
   it('a salary box in another currency is left to the applicant (live Cornerstone: "Desired Monthly Salary (Gross PLN)")', async () => {
     const d = deps({ map: vi.fn().mockResolvedValue(new Map([['wf-0', 'desiredSalary'], ['wf-1', 'desiredSalary']])) });
     d.profile = { ...d.profile, desiredSalary: '90000' };

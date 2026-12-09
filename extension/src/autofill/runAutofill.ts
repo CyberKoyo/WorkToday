@@ -192,8 +192,9 @@ export async function runAutofill(d: AutofillDeps): Promise<AutofillReport> {
     if (key === 'work.description' && /\?/.test(f.label)) key = null;
     // …nor a job's: a "Location" outside any work entry (live Rippling: the mapper said work.location).
     if (key === 'work.location' && /^\W*location\W*$/i.test(f.label) && !/\b(work|employ|experience|job|position)/i.test(f.section ?? '')) key = 'city';
-    // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary).
-    if (key === 'desiredSalary' && /\b(current|present|last|previous|existing)\b/i.test(f.label)) key = null;
+    // Pay now is not pay wanted (live Teamtailor: "Current Salary" got the desired salary). Not an aside's: "(do not,
+    // however, disclose your current salary…)" after the expectations asked for (live Medpace iCIMS).
+    if (key === 'desiredSalary' && /\b(current|present|last|previous|existing)\b/i.test(f.label.replace(/\([^)]*\)/g, ''))) key = null;
     // The profile's figure is dollars: a box in another currency is the applicant's to work out (live Cornerstone:
     // "Desired Monthly Salary (Gross PLN)" got 10000).
     if (key === 'desiredSalary' && FOREIGN_MONEY.test(f.label)) key = null;

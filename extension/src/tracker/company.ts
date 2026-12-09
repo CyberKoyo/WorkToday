@@ -9,9 +9,9 @@ const IN_PATH: Array<[RegExp, number]> = [
   [/^apply\.workable\.com$/, 0], [/^jobs\.jobvite\.com$/, 0], [/^jobs\.gem\.com$/, 0], [/^ats\.rippling\.com$/, 0],
   [/^jobs\.homerun\.co$/, 0], [/^careers\.jobscore\.com$/, 1], [/^(www\.)?comeet\.(co|com)$/, 1],
 ];
-// Hosts that are the company: cmegroup.wd1.myworkdayjobs.com, careers-acme.icims.com, acme.eightfold.ai,
+// Hosts that are the company: cmegroup.wd1.myworkdayjobs.com, careers-acme.icims.com (uscareers-medpace too), acme.eightfold.ai,
 // cloudfitsoftware.applytojob.com (JazzHR), and the other hosted boards named <company>.<board>.
-const IN_HOST = /^(?:careers-|jobs-)?([a-z0-9-]+)\.(?:wd\d+\.myworkdayjobs\.com|icims\.com|eightfold\.ai|applytojob\.com|breezy\.hr|recruitee\.com|teamtailor\.com|bamboohr\.com|pinpointhq\.com|freshteam\.com|homerun\.co|jobs\.personio\.(?:de|com)|csod\.com|taleo\.net|avature\.net|zohorecruit\.com|careers-page\.com)$/;
+const IN_HOST = /^(?:[a-z]*careers-|jobs-)?([a-z0-9-]+)\.(?:wd\d+\.myworkdayjobs\.com|icims\.com|eightfold\.ai|applytojob\.com|breezy\.hr|recruitee\.com|teamtailor\.com|bamboohr\.com|pinpointhq\.com|freshteam\.com|homerun\.co|jobs\.personio\.(?:de|com)|csod\.com|taleo\.net|avature\.net|zohorecruit\.com|careers-page\.com)$/;
 // Boards that keep the company out of the address altogether: their own name is never the employer (a "Taleo" or
 // "Indeed" read here once tied unrelated applications together as "applied here before").
 const NOWHERE = /(^|\.)(oraclecloud\.com|adp\.com|successfactors\.(com|eu)|sapsf\.com|indeed\.com|brassring\.com|paylocity\.com|paycomonline\.net|ultipro\.com|jobs\.jobvite\.com)$/;

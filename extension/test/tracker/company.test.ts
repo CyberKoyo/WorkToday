@@ -17,6 +17,7 @@ describe('companyFromUrl', () => {
     ['https://jobs.ashbyhq.com/openai/123/application', 'Openai'],
     ['https://jobs.smartrecruiters.com/Visa/7444/apply', 'Visa'],
     ['https://careers-acme.icims.com/jobs/1/job', 'Acme'],
+    ['https://uscareers-medpace.icims.com/jobs/14180/login', 'Medpace'],
     ['https://jobs.dayforcehcm.com/en-US/tenet/CANDIDATEPORTAL/jobs/1', 'Tenet'],
     ['https://www.tesla.com/careers/search/job/apply/1', 'Tesla'],
     ['https://careers.acme.co.uk/apply', 'Acme'],
