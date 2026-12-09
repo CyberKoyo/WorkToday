@@ -49,29 +49,20 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 
 ## Firefox (addons.mozilla.org)
 
-**Source code:** yes, required (the code is bundled by Vite). Upload `extension/.output/extension-1.1.0-sources.zip`.
+**Source code:** yes, required (the code is bundled by Vite). Upload `extension/.output/extension-1.1.1-sources.zip`.
 
 **License:** All Rights Reserved (the repository is private), unless you choose an open-source license.
 
-**Release notes (1.1.0):**
+**Release notes (1.1.1):**
 
 > New
-> • Toolbar button: your applications log, stats and an Auto-fill button. Alt+Shift+J runs Auto-fill.
-> • Application tracker: move applications through Applied, Screen, Interview, Offer and Rejected; filter by status;
->   follow-up reminders (counted on the toolbar icon); response rates; select rows and delete them together.
-> • Fills Experience and Education entries, and asks which resume to upload when you have several.
-> • Finds fields that appear after an answer, and matches answer lists beyond English.
-> • Answers the extension chose itself are outlined in purple, Gemini's in blue, so you know what to check.
-> • Optional passphrase lock for your saved API key and passwords.
-> • Encrypted backup file, to move everything to another browser.
-> • A Claude API key works in place of the Gemini key.
-> • More application sites, including Taleo, BrassRing, Avature, Cornerstone, Bullhorn, Zoho Recruit and Indeed Apply.
->
-> Free plan
-> • One profile and up to 15 new applications a day. Applications you have already started keep filling.
+> • A job's listing page warns you before you apply when you have applied to that job already.
 >
 > Fixes
-> • Many fixes to how answers are matched and filled across sites.
+> • SmartRecruiters one-click applications: the log shows the right company and job title, and other applications
+>   there are no longer flagged as "applied before".
+> • Salary expectation questions are filled even when they also mention your current salary.
+> • iCIMS: one banner instead of two when the toolbar's Auto-fill fills a form, and the company name is read correctly.
 
 **Notes to reviewer:** (AMO max 3000 characters; this is 2754)
 
