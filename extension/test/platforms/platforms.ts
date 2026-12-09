@@ -27,8 +27,8 @@ export const PLATFORMS: Platform[] = [
       ['City', 'text'], ['State/Province', 'text'], ['Postal', 'text'], ['Resume', 'file', true], [/U\.S\. work authorization status/, 'select', true]],
     // Its empty choice is "-- No answer --" (value resumator_no_selection), not a blank: still unanswered.
     fill: [[/^City$/, 'Austin', value, 'Austin'], [/U\.S\. work authorization status/, 'Permanent Resident', value, 'Permanent Resident']] },
-  { id: 'recruitee', url: 'https://constructivedialogue.recruitee.com/o/software-engineer-early-career/c/new',
-    fields: [['Full name', 'text', true], ['Email address', 'text', true], ['Phone number', 'text', true], ['CV or resume', 'file', true],
+  { id: 'recruitee', url: 'https://constructivedialogue.recruitee.com/o/associate-director-of-program-implementation-2026/c/new',
+    fields: [['Full name', 'text', true], ['Email address', 'text', true], ['CV or resume', 'file', true],
       [/require sponsorship for employment visa status/, 'radio', true], ['How did you hear about this role?', 'text', false]],
     fill: [[/^Full name$/, 'Ada Lovelace', value, 'Ada Lovelace'], [/require sponsorship/, false, checked, 1]] },
   { id: 'paylocity', url: 'https://recruiting.paylocity.com/Recruiting/Jobs/Apply/4642525',
@@ -48,7 +48,7 @@ export const PLATFORMS: Platform[] = [
     fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email Address', 'text', true], ['Phone', 'text', false],
       ['Attach Résumé / CV', 'file', false], ['Gender', 'select'], ['Allow us to process your personal information.', 'checkbox', true]],
     fill: [[/^Email Address$/, 'ada@example.com', value, 'ada@example.com']] },
-  { id: 'rippling', url: 'https://ats.rippling.com/skillable-careers/jobs/ac46ccb4-e6a6-4ce0-bf8d-e573c971d173/apply?step=application',
+  { id: 'rippling', url: 'https://ats.rippling.com/skillable-careers/jobs/f32c58d5-56f4-4b20-a67c-534d4a2799ad/apply?step=application',
     fields: [[/^résumé$/i, 'file'], ['First name', 'text', true], ['Last name', 'text', true], ['Email', 'text', true], ['Phone number', 'text', true],
       ['LinkedIn Link', 'text', true], ['Cover letter', 'file'], [/^Are you legally authorized to work in the U\.S\.\?$/, 'select', true]],
     fill: [[/^Last name$/, 'Lovelace', value, 'Lovelace']] },
@@ -132,7 +132,7 @@ export const PLATFORMS: Platform[] = [
     fields: [['First name', 'text', true], ['Last name', 'text', true], [/phone number/i, 'text', false]],
     fill: [[/^First name$/, 'Ada', value, 'Ada']] },
   // Step 1 of 4, the guest's contact details; the later steps need the applicant's own email.
-  { id: 'cornerstone', url: 'https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3300/application?c=utdgohcm&jobboardid=0',
+  { id: 'cornerstone', url: 'https://utdgohcm.csod.com/ux/ats/careersite/4/requisition/3407/application?c=utdgohcm&jobboardid=0',
     fields: [['First Name', 'text', true], ['Last Name', 'text', true], ['Email', 'text', true]],
     fill: [[/^Last Name$/, 'Lovelace', value, 'Lovelace']] },
 ];
