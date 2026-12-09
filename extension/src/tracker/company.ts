@@ -36,6 +36,8 @@ export function companyFromUrl(url: string): string {
   const segs = u.pathname.split('/').filter(Boolean);
   // Greenhouse's embedded form: boards.greenhouse.io/embed/job_app?for=<company>
   if (/(^|\.)greenhouse\.io$/.test(host) && segs[0] === 'embed') return pretty(u.searchParams.get('for') ?? '');
+  // SmartRecruiters' one-click form: /oneclick-ui/company/<company>/publication/<uuid>
+  if (host === 'jobs.smartrecruiters.com' && segs[0] === 'oneclick-ui') return pretty(segs[segs.indexOf('company') + 1] ?? '');
   const path = IN_PATH.find(([re]) => re.test(host));
   const name = path ? segs[path[1]] ?? '' : IN_HOST.exec(host)?.[1] ?? (NOWHERE.test(host) ? '' : ownDomain(host));
   return GENERIC.test(name) ? '' : pretty(name);

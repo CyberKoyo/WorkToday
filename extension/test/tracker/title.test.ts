@@ -25,6 +25,11 @@ describe('pageJobTitle', () => {
     expect(pageJobTitle(page('Engineer - Acme', og('og:title', 'Engineer')))).toBe('Engineer'); // og:title is the job
     expect(pageJobTitle(page('Acme Careers', og('og:title', 'Acme Careers')))).toBe(''); // the site's own page
   });
+  it('SmartRecruiters one-click (live LinkedIn): drops "Easy apply - " and the company after the job', () => {
+    const job = 'Information Security Engineering Intern (Detection & Response), Summer 2027';
+    expect(pageJobTitle(page(`Easy apply - ${job} - LinkedIn`))).toBe(job);
+    expect(pageJobTitle(page('Easy apply - Summer 2027 Intern - Software Engineering - Western Digital'))).toBe('Summer 2027 Intern - Software Engineering');
+  });
   it('UKG (live capture): the title element, since the tab says "Quick apply"', () => {
     page('Quick apply');
     document.body.innerHTML = readFileSync(`${__dirname}/../fixtures/real-ukg-apply.html`, 'utf8');
