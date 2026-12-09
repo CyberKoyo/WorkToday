@@ -14,18 +14,31 @@ import { loopStep as step, type Filled, type Step } from './loopPage';
 import type { AutofillReport } from './runAutofill';
 import { asksIdentity } from '../generic/adapter';
 import { getApplications as getTracked, today } from '../tracker/store';
-import { alreadyApplied, likelyApplied } from '../tracker/seen';
+import { alreadyApplied, appliedTo, likelyApplied, type Seen } from '../tracker/seen';
 import { pageJobTitle } from '../tracker/title';
 import { confirmsSubmit } from '../tracker/sent';
 import type { BgMessage } from '../messages';
+
+const lines = (hits: Seen[]) => hits.map((h) => `• ${h.title}${h.company ? ` at ${h.company}` : ''} (${[h.date, h.status].filter(Boolean).join(', ')})`).join('\n');
 
 // Past applications this job may be, as a line for the banner. Read once per page: the steps after it reuse it.
 async function seenNotice(): Promise<string> {
   const logged = await getApplications(); // first and alone: it moves old tracker rows out, once
   const text = `${document.title}\n${document.body?.innerText ?? ''}`;
   const hits = likelyApplied(pageJobTitle(document) || document.title, location.href, today(), logged, await getTracked(), text);
-  return hits.length ? `You may have applied here before:\n${hits.map((h) => `• ${h.title}${h.company ? ` at ${h.company}` : ''} (${[h.date, h.status].filter(Boolean).join(', ')})`).join('\n')}` : '';
+  return hits.length ? `You may have applied here before:\n${lines(hits)}` : '';
 }
+
+/** On a job's listing page, before Apply: past applications to this very job (by its id), as the banner's line. */
+export async function jobNotice(): Promise<string> {
+  const logged = await getApplications(); // first and alone, as above
+  const hits = appliedTo(location.href, logged, await getTracked());
+  return hits.length ? `You applied to this job before:\n${lines(hits)}` : '';
+}
+
+/** The listing page's banner: the notice alone. */
+export const noticeBanner = (notice: string, onDismiss: () => void) => showBanner({ needsSetup: false, noticeOnly: true, notice,
+  onFill: async () => '', onDismiss, onSetup: () => { browser.runtime.sendMessage({ type: 'open-options' }); } });
 
 export interface Mounted {
   adapter: AtsAdapter;
@@ -108,6 +121,14 @@ function bannerFor(adapter: AtsAdapter): Pick<Mounted, 'show' | 'loopStep'> {
       onLoop: top && !adapter.isFormPage(document) ? runHere : undefined,
     });
   };
+  // A job's listing page, no form yet: warn of an application to this very job before Apply. The top frame only, so an
+  // ATS that frames its listing (iCIMS) shows one. The form's banner (show) replaces it.
+  const listing = async () => {
+    if (!top || shows || adapter.isFormPage(document)) return;
+    const note = await jobNotice().catch(() => '');
+    if (note && !shows && !banner) banner = noticeBanner(note, () => { banner = null; });
+  };
+  void listing();
   // In a job's tab the loop presses the banner's Auto-fill, so the tab keeps the summary; on the board it fills directly.
   const loopFill = async (): Promise<Filled> => {
     if (!filling) {

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { looksLikeApplication, startAuto } from '../../src/autofill/auto';
 import { mounted } from '../../src/autofill/mount';
-import { saveProfile } from '../../src/storage/store';
+import { saveApplications, saveProfile } from '../../src/storage/store';
 import { emptyProfile } from '../../src/profile/profile';
 
 const banners = () => document.querySelectorAll('#wf-banner-host');
@@ -35,6 +35,26 @@ describe('automatic detection on unlisted sites', () => {
     document.body.innerHTML = FORM; // the site renders the form later
     await vi.waitFor(() => expect(banners()).toHaveLength(1), { timeout: 2000 });
     expect(mounted()!.adapter.id).toBe('generic');
+  });
+
+  it("warns on a job's listing it was applied to, then gives way to the form's banner (live Medpace)", async () => {
+    await saveApplications([{ name: 'Information Security Intern', url: 'https://uscareers-medpace.icims.com/jobs/14180/candidate', date: '2026-12-09', company: 'Medpace' }]);
+    at('https://careers.medpace.com/jobs/14180');
+    document.body.innerHTML = '<h1>Information Security Intern</h1><a href="#">Apply</a>';
+    startAuto();
+    await vi.waitFor(() => expect(banners()).toHaveLength(1), { timeout: 2000 });
+    const note = banners()[0]!;
+    expect(mounted()).toBeUndefined();
+    document.body.insertAdjacentHTML('beforeend', FORM); // added under the listing, which stays
+    await vi.waitFor(() => expect(mounted()).toBeDefined(), { timeout: 2000 });
+    expect(note.isConnected).toBe(false);
+  });
+  it('no warning on a listing never applied to', async () => {
+    at('https://careers.medpace.com/jobs/14181');
+    document.body.innerHTML = '<h1>Other job</h1>';
+    startAuto();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(banners()).toHaveLength(0);
   });
 
   it('mounts the Oracle adapter on Oracle Recruiting Cloud at an employer\'s own domain', async () => {

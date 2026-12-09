@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { alreadyApplied, likelyApplied } from '../../src/tracker/seen';
+import { alreadyApplied, appliedTo, likelyApplied } from '../../src/tracker/seen';
 
 const CME = 'https://cmegroup.wd1.myworkdayjobs.com/en-US/cme_careers/job/Chicago/Cyber-Defense-Response-Intern_35062-1/apply';
 
@@ -67,5 +67,24 @@ describe('alreadyApplied', () => {
   it("this job's own rows (logged since it opened, and their copies) do not count", () => {
     const own = { name: T, url: CME, at: since + 5 };
     expect(alreadyApplied(T, CME, since, [own], [{ title: T, company: 'CME Group', url: CME }])).toBe(false);
+  });
+});
+
+describe('appliedTo', () => {
+  const FORM = 'https://uscareers-medpace.icims.com/jobs/14180/candidate?pg=1';
+  const row = { name: 'Information Security Intern- Summer 2027', url: FORM, date: '2026-12-09', company: 'Medpace' };
+  it("the job's listing, on the ATS or the employer's own site, by the job id an application was logged under (live Medpace)", () => {
+    const hit = [{ title: row.name, company: 'Medpace', date: '2026-12-09', status: 'Applied' }];
+    expect(appliedTo('https://uscareers-medpace.icims.com/jobs/14180/job', [row], [])).toEqual(hit);
+    expect(appliedTo('https://careers.medpace.com/jobs/14180?jr_id=1', [row], [])).toEqual(hit);
+    expect(appliedTo('https://careers.medpace.com/jobs/14181', [row], [])).toEqual([]);
+  });
+  it('an address with no job id matches nothing: a careers home page is every job', () => {
+    expect(appliedTo('https://uscareers-medpace.icims.com/', [row], [])).toEqual([]);
+    expect(appliedTo('https://uscareers-medpace.icims.com/jobs', [{ ...row, url: 'https://uscareers-medpace.icims.com/jobs/apply' }], [])).toEqual([]);
+  });
+  it('a logged row copied into the log counts once, with the status typed there', () => {
+    expect(appliedTo('https://careers.medpace.com/jobs/14180', [row], [{ title: 'Infosec Intern', company: 'Medpace', date: '2026-12-09', status: 'Interview', url: FORM }]))
+      .toEqual([{ title: 'Infosec Intern', company: 'Medpace', date: '2026-12-09', status: 'Interview' }]);
   });
 });

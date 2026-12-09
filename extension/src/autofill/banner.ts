@@ -1,6 +1,8 @@
 export interface BannerOptions { needsSetup: boolean; onFill: () => Promise<string>; onSetup: () => void; onDismiss: () => void; framed?: boolean; autoFill?: boolean; onLog?: () => void
   /** Shown under the message: past applications this job may be (tracker/seen.ts). */
   notice?: string
+  /** A job's listing page: the notice alone, no Auto-fill (there is no form yet). */
+  noticeOnly?: boolean
   /** Several stored resumes: their names, for the applicant to pick the one to upload; `resume`, the pick so far. */
   resumes?: string[]; resume?: string | null; onResume?: (name: string) => void
   /** Job boards: run the loop, reporting progress through `say` until `stopped()`; resolves to the closing line. */
@@ -130,7 +132,10 @@ export function showBanner(opts: BannerOptions): { host: HTMLElement; shadow: Sh
     catch { console.info(details); copy.textContent = 'In the console (F12)'; } // a frame may not write the clipboard
   };
 
-  if (opts.needsSetup) {
+  if (opts.noticeOnly) {
+    msg.textContent = 'Before you apply:';
+    primary.hidden = true;
+  } else if (opts.needsSetup) {
     msg.textContent = 'Set up and review your profile first.';
     primary.textContent = 'Open setup';
     primary.onclick = () => opts.onSetup();

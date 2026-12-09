@@ -1,5 +1,5 @@
 import { companyFromUrl } from './company';
-import { sameJob } from './sameJob';
+import { jobIds, sameJob } from './sameJob';
 
 /** A past application that looks like the job on screen. */
 export interface Seen { title: string; company: string; date: string; status: string }
@@ -59,6 +59,23 @@ export function likelyApplied(pageTitle: string, url: string, today: string,
 function sameTitle(a: string, b: string): boolean {
   const [x, y] = [words(a), words(b)];
   return !!x.size && [...x].filter((w) => y.has(w)).length / Math.max(x.size, y.size) >= 0.8;
+}
+
+/**
+ * Past applications to the job at `url` itself, for its listing page before Apply: a logged address that shares a job
+ * id with it (the ATS's listing, or the employer's own page for that job). An address with no job id matches nothing.
+ */
+export function appliedTo(url: string,
+  logged: Array<{ name: string; url: string; date: string; seen?: string[]; company?: string }>,
+  tracked: Array<{ title: string; company: string; date: string; status?: string; url?: string }>): Seen[] {
+  const ids = jobIds(url.split('#')[0]!);
+  const at = (u?: string) => { try { return !!u && [...jobIds(u)].some((id) => ids.has(id)); } catch { return false; } }; // a typed-in address may not parse
+  const copied = new Set(tracked.map((a) => a.url));
+  return [
+    ...logged.filter((a) => !copied.has(a.url) && [a.url, ...(a.seen ?? [])].some(at))
+      .map((a) => ({ title: a.name, company: a.company || companyFromUrl(a.url), date: a.date, status: 'Applied' })),
+    ...tracked.filter((a) => at(a.url)).map((a) => ({ title: a.title, company: a.company, date: a.date, status: a.status ?? '' })),
+  ].slice(0, MAX);
 }
 
 /**
