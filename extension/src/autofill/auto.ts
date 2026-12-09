@@ -1,7 +1,7 @@
 import { asksIdentity, generic } from '../generic/adapter';
 import { oracle } from '../oracle/adapter';
 import type { AtsAdapter } from '../ats/types';
-import { mounted, mountBanner } from './mount';
+import { jobNotice, mounted, mountBanner, noticeBanner } from './mount';
 import { startWatcher } from './watcher';
 
 /** The adapter for a site the manifest does not list: Oracle on an employer's own domain, else the generic reader.
@@ -24,10 +24,16 @@ export const looksLikeApplication = (doc: Document, url: string) =>
  */
 export function startAuto(): void {
   if (window !== window.top && !CAREERS.test(location.href)) return; // ads and widgets: no watcher at all
+  // A job's listing on the employer's own site (careers.medpace.com/jobs/14180): applied to it before? Before Apply.
+  let note: { remove(): void } | null = null;
+  if (window === window.top && CAREERS.test(location.href)) {
+    void jobNotice().then((n) => { if (n && !mounted()) note = noticeBanner(n, () => { note = null; }); }).catch(() => {});
+  }
   const stop = startWatcher(document, {
     isFormPage: (doc) => !mounted() && looksLikeApplication(doc, location.href), // the address changes without a reload
     stepKey: () => 'application',
   }, () => {
+    note?.remove();
     mountBanner(unlistedAdapter()); // shows the banner now and on each later step
     queueMicrotask(() => stop());
   });

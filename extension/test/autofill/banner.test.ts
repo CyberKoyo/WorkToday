@@ -159,6 +159,14 @@ describe('banner', () => {
     expect(host.shadowRoot!.querySelector('.box')!.classList.contains('framed')).toBe(true);
     expect(host.shadowRoot!.querySelector('strong')!.textContent).toBe('workToday');
   });
+  it('notice only (a listing page): the warning, no Auto-fill', () => {
+    const onFill = vi.fn();
+    const { host } = showBanner({ needsSetup: false, onFill, onSetup: vi.fn(), onDismiss: vi.fn(), notice: 'You applied to this job before:', noticeOnly: true });
+    const shadow = host.shadowRoot!;
+    expect(shadow.querySelector<HTMLElement>('.primary')!.hidden).toBe(true);
+    expect(shadow.querySelector<HTMLElement>('.seen')!.hidden).toBe(false);
+    expect(shadow.querySelector('.msg')!.textContent).toBe('Before you apply:');
+  });
   it('shows past applications this job may be, and nothing when there are none', () => {
     const seen = (notice?: string) => {
       const { host } = showBanner({ needsSetup: false, onFill: vi.fn(), onSetup: vi.fn(), onDismiss: vi.fn(), notice });
