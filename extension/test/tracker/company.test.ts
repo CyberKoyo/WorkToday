@@ -18,6 +18,7 @@ describe('companyFromUrl', () => {
     ['https://jobs.smartrecruiters.com/Visa/7444/apply', 'Visa'],
     ['https://jobs.smartrecruiters.com/oneclick-ui/company/LinkedIn3/publication/6662d78e-5423-4c62-956b-f6aac5502c2a?dcr_ci=LinkedIn3', 'LinkedIn3'],
     ['https://careers-acme.icims.com/jobs/1/job', 'Acme'],
+    ['https://uscareers-medpace.icims.com/jobs/14180/login', 'Medpace'],
     ['https://jobs.dayforcehcm.com/en-US/tenet/CANDIDATEPORTAL/jobs/1', 'Tenet'],
     ['https://www.tesla.com/careers/search/job/apply/1', 'Tesla'],
     ['https://careers.acme.co.uk/apply', 'Acme'],
