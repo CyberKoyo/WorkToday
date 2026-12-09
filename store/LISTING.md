@@ -8,31 +8,31 @@ Copy these into the two store forms.
 
 **Summary / short description** (AMO max 250 chars, Chrome max 132):
 
-> Auto-fill job applications from your reviewed resume profile and keep a log of where you applied.
+Auto-fill job applications from your reviewed resume profile and keep a log of where you applied.
 
 **Description:** (do not list every supported site: Chrome rejected that as keyword spam, 2026-11-24)
 
-> workToday fills job application forms for you from a profile you build once and review yourself.
->
-> How it works
-> • Add your resume (PDF, DOCX or text). Google Gemini, under your own free API key, reads it into a profile: contact details, education, work history, skills. You check every field and fill in what only you can answer (work authorization, sponsorship, demographic questions).
-> • On an application page, press Auto-fill. The extension reads the form's labels, matches each box to your profile, fills it, attaches your resume, and outlines anything it guessed (purple for its own choices, blue for Gemini's) so you can check it. It never overwrites a field that already has a value.
-> • Open questions ("Why do you want to work here?") get a draft written from your profile and the job description, for you to edit.
-> • Every application you fill is logged with the date, link and job location. Move each one along (Applied, Screen, Interview, Offer, Rejected), get follow-up reminders, and see your response rates from the toolbar button.
-> • Free plan: one profile and up to 15 new applications a day.
->
-> Works on most job application systems, including Workday, Greenhouse, Lever and iCIMS. On any other site, press Auto-fill in the toolbar popup to fill the form on the page.
->
-> Your data
-> • Your profile, resumes, saved answers and application log stay in your browser.
-> • Resumes, job page text and the questions no profile field covers go to Google Gemini (or Anthropic Claude) under your own key. Work authorization, sponsorship, salary and demographic answers are never sent.
-> • Only the form's labels and option texts (never your answers) go to the extension's mapping server, to decide which box is which.
-> • An optional passphrase encrypts your saved API key and passwords.
-> • No analytics, no tracking, no ads. Delete all my data (in Settings) clears everything the extension stored.
->
-> You stay in control: the extension never submits an application. Read every filled form before you submit.
->
-> Needs a free Google Gemini API key from Google AI Studio (or a Claude API key).
+workToday fills job application forms for you from a profile you build once and review yourself.
+
+How it works
+• Add your resume (PDF, DOCX or text). Google Gemini, under your own free API key, reads it into a profile: contact details, education, work history, skills. You check every field and fill in what only you can answer (work authorization, sponsorship, demographic questions).
+• On an application page, press Auto-fill. The extension reads the form's labels, matches each box to your profile, fills it, attaches your resume, and outlines anything it guessed (purple for its own choices, blue for Gemini's) so you can check it. It never overwrites a field that already has a value.
+• Open questions ("Why do you want to work here?") get a draft written from your profile and the job description, for you to edit.
+• Every application you fill is logged with the date, link and job location. Move each one along (Applied, Screen, Interview, Offer, Rejected), get follow-up reminders, and see your response rates from the toolbar button.
+• Free plan: one profile and up to 15 new applications a day.
+
+Works on most job application systems, including Workday, Greenhouse, Lever and iCIMS. On any other site, press Auto-fill in the toolbar popup to fill the form on the page.
+
+Your data
+• Your profile, resumes, saved answers and application log stay in your browser.
+• Resumes, job page text and the questions no profile field covers go to Google Gemini (or Anthropic Claude) under your own key. Work authorization, sponsorship, salary and demographic answers are never sent.
+• Only the form's labels and option texts (never your answers) go to the extension's mapping server, to decide which box is which.
+• An optional passphrase encrypts your saved API key and passwords.
+• No analytics, no tracking, no ads. Delete all my data (in Settings) clears everything the extension stored.
+
+You stay in control: the extension never submits an application. Read every filled form before you submit.
+
+Needs a free Google Gemini API key from Google AI Studio (or a Claude API key).
 
 **Category:** Chrome: Productivity → Workflow & Planning. AMO: pick the closest category the form offers (for example
 "Other").
@@ -55,38 +55,38 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 
 **Release notes (1.1.1):**
 
-> New
-> • A job's listing page warns you before you apply when you have applied to that job already.
->
-> Fixes
-> • SmartRecruiters one-click applications: the log shows the right company and job title, and other applications
->   there are no longer flagged as "applied before".
-> • Salary expectation questions are filled even when they also mention your current salary.
-> • iCIMS: one banner instead of two when the toolbar's Auto-fill fills a form, and the company name is read correctly.
+New
+• A job's listing page warns you before you apply when you have applied to that job already.
+
+Fixes
+• SmartRecruiters one-click applications: the log shows the right company and job title, and other applications
+  there are no longer flagged as "applied before".
+• Salary expectation questions are filled even when they also mention your current salary.
+• iCIMS: one banner instead of two when the toolbar's Auto-fill fills a form, and the company name is read correctly.
 
 **Notes to reviewer:** (AMO max 3000 characters; this is 1735, under the cap: AMO counted the 2754-character 1.1.0 notes as 3023)
 
-> Build: Node.js 24 and npm 11. Unzip the source package and from its root run `npm ci && npm run build:firefox -w extension`. The output, `extension/.output/firefox-mv2`, is identical to the upload. No .env is needed: the build then uses the hosted mapping server (https://worktoday.keikoyoter-ui.workers.dev) and leaves out the optional Google Sheets and Gmail features.
->
-> Testing without an API key: on the setup page (opens on install; later about:addons → workToday → Options), click Profile, enter a name and email and press "Save & mark reviewed". Open any public Greenhouse application form (job-boards.greenhouse.io) and press Auto-fill on the banner. Please do not submit. A key is only needed to read a resume and draft open answers.
->
-> Changes since 1.1.0: no new permissions, remote services or data sent.
-> • A job's listing page shows a notice when the user's own applications log (storage.local) has an application to the same job id. Nothing leaves the browser.
-> • Fixes: SmartRecruiters company and job title in the log, a salary question left empty, one banner instead of two on iCIMS.
->
-> Remote services: generativelanguage.googleapis.com or api.anthropic.com (user's own key); the mapping server, which receives only field labels, types and option texts; boards-api.greenhouse.io (public job descriptions and locations); api.smartrecruiters.com and the job site's own public posting API on the form's origin (Workday, Oracle, Dayforce, ADP Workforce Now), sent only the employer and job id from the page address. No remote code is loaded. The extension never presses Submit.
->
-> The optional <all_urls> permission is requested only from the setup page ("Allow on all sites"), to show the banner on employers' own careers sites.
+Build: Node.js 24 and npm 11. Unzip the source package and from its root run `npm ci && npm run build:firefox -w extension`. The output, `extension/.output/firefox-mv2`, is identical to the upload. No .env is needed: the build then uses the hosted mapping server (https://worktoday.keikoyoter-ui.workers.dev) and leaves out the optional Google Sheets and Gmail features.
+
+Testing without an API key: on the setup page (opens on install; later about:addons → workToday → Options), click Profile, enter a name and email and press "Save & mark reviewed". Open any public Greenhouse application form (job-boards.greenhouse.io) and press Auto-fill on the banner. Please do not submit. A key is only needed to read a resume and draft open answers.
+
+Changes since 1.1.0: no new permissions, remote services or data sent.
+• A job's listing page shows a notice when the user's own applications log (storage.local) has an application to the same job id. Nothing leaves the browser.
+• Fixes: SmartRecruiters company and job title in the log, a salary question left empty, one banner instead of two on iCIMS.
+
+Remote services: generativelanguage.googleapis.com or api.anthropic.com (user's own key); the mapping server, which receives only field labels, types and option texts; boards-api.greenhouse.io (public job descriptions and locations); api.smartrecruiters.com and the job site's own public posting API on the form's origin (Workday, Oracle, Dayforce, ADP Workforce Now), sent only the employer and job id from the page address. No remote code is loaded. The extension never presses Submit.
+
+The optional <all_urls> permission is requested only from the setup page ("Allow on all sites"), to show the banner on employers' own careers sites.
 
 ## Chrome Web Store
 
 **Test instructions** (Test instructions tab, max 500 characters; this is 456):
 
-> No account needed. On the setup page (opens on install; later the gear in the toolbar popup) click Profile, enter a name and email, press "Save & mark reviewed". Open any public Greenhouse application form (job-boards.greenhouse.io) and press Auto-fill on the banner. Please do not submit. An API key (Gemini or Claude) is only needed to read a resume and draft answers. Free-plan limits are counted locally; no payment. The extension never presses Submit.
+No account needed. On the setup page (opens on install; later the gear in the toolbar popup) click Profile, enter a name and email, press "Save & mark reviewed". Open any public Greenhouse application form (job-boards.greenhouse.io) and press Auto-fill on the banner. Please do not submit. An API key (Gemini or Claude) is only needed to read a resume and draft answers. Free-plan limits are counted locally; no payment. The extension never presses Submit.
 
 **Single purpose:**
 
-> Fill job application forms from the user's own reviewed profile and resume, and keep a log of where they applied.
+Fill job application forms from the user's own reviewed profile and resume, and keep a log of where they applied.
 
 **Permission justifications:**
 
@@ -111,13 +111,13 @@ Auto-fill: filled fields, the one left for you outlined), `3-dashboard.png` (das
 
 **Host permission justification** (one box, max 1000 characters; this is 849):
 
-> worktoday.keikoyoter-ui.workers.dev: the extension's mapping server. It receives form field labels and option texts (never the user's answers) and returns which profile field each one asks for.
->
-> generativelanguage.googleapis.com: Google Gemini, called with the user's own API key to read their resume and answer or draft application questions.
->
-> Content script hosts: job application sites (Workday, Greenhouse, Lever, iCIMS, Oracle, SuccessFactors, SmartRecruiters, Ashby, ADP, UKG, Taleo, BrassRing, Avature, Cornerstone, Indeed Apply and the others in the manifest). The script shows the Auto-fill banner on their application pages and fills the form only after the user starts Auto-fill.
->
-> Optional <all_urls>: requested only when the user presses "Allow on all sites" on the setup page, so the banner also appears on employers' own careers sites.
+worktoday.keikoyoter-ui.workers.dev: the extension's mapping server. It receives form field labels and option texts (never the user's answers) and returns which profile field each one asks for.
+
+generativelanguage.googleapis.com: Google Gemini, called with the user's own API key to read their resume and answer or draft application questions.
+
+Content script hosts: job application sites (Workday, Greenhouse, Lever, iCIMS, Oracle, SuccessFactors, SmartRecruiters, Ashby, ADP, UKG, Taleo, BrassRing, Avature, Cornerstone, Indeed Apply and the others in the manifest). The script shows the Auto-fill banner on their application pages and fills the form only after the user starts Auto-fill.
+
+Optional <all_urls>: requested only when the user presses "Allow on all sites" on the setup page, so the banner also appears on employers' own careers sites.
 
 **Remote code:** No, I am not using remote code.
 
