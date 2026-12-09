@@ -27,6 +27,9 @@ export function startManual(): void {
   // Ads, chat widgets and newsletter boxes in other frames stay quiet: a frame mounts only for a supported site or a form
   // that opens like an application (the job loop polls every frame this script reaches).
   if (window !== window.top && !(isForm && (known || asksIdentity(document)))) return;
+  // The form sits in a supported ATS's frame (iCIMS frames its own; Greenhouse on a company page): that frame answers the
+  // press, so the page around it adds no second banner saying it found nothing (live Medpace iCIMS).
+  if (window === window.top && !isForm && !loop && [...document.querySelectorAll('iframe')].some((f) => atsAt(f.src))) return;
   const m = known ?? mountBanner(adapter);
   // A fresh mount already showed the banner if it saw a form; otherwise answer the press anyway.
   if (!known && isForm && !auto && !loop) return;

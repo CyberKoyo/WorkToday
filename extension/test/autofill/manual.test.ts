@@ -75,6 +75,19 @@ describe('toolbar button', () => {
     await vi.waitFor(() => expect(msg()).toBe('Found nothing to fill on this page.'), 6000);
   }, 10000);
 
+  it("leaves the press to a supported ATS's frame when the page itself has no form (live Medpace iCIMS: two banners)", async () => {
+    document.body.innerHTML = '<p>Medpace</p><iframe src="https://uscareers-medpace.icims.com/jobs/14180/x/candidate?in_iframe=1"></iframe>';
+    (globalThis as { __wfAutoFill?: boolean }).__wfAutoFill = true;
+    startManual();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(banners()).toHaveLength(0);
+    expect(mounted()).toBeUndefined();
+  });
+  it('still answers a press on a page with no form whose frames are no job site (an ad)', async () => {
+    document.body.innerHTML = '<p>Thanks for applying.</p><iframe src="https://ads.example.com/x"></iframe>';
+    startManual();
+    await vi.waitFor(() => expect(banners()).toHaveLength(1));
+  });
   it('runs Auto-fill without a press when the shortcut set the flag, and only once', async () => {
     document.body.innerHTML = '<p>Thanks for applying.</p>';
     (globalThis as { __wfAutoFill?: boolean }).__wfAutoFill = true;
