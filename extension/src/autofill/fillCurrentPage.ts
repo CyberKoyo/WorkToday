@@ -11,7 +11,7 @@ import { runAutofill, formatReport, openFields, revealed, type AutofillReport } 
 import type { AnswerReply, BgMessage, FillAllowedReply, MapReply, OptionReply } from '../messages';
 import { markResumeReload, resumeReloadPending, clearResumeReload } from './resumeReload';
 import { advancePending, blankRequired, clearAdvance, complete, markAdvance, markAccountTried, nextButton, noteFilled, shown } from './advance';
-import { setNativeValue, waitFor } from '../fill/dom';
+import { setNativeValue, untilQuiet, waitFor } from '../fill/dom';
 import { setDetails } from './banner';
 import { companyFromPage } from '../tracker/company';
 import { jobLocation } from '../tracker/location';
@@ -106,7 +106,7 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
       return file ? adapter.fillFile(f, storedToFile(file)) : null;
     },
     ensureGroups: async (p) => { await adapter.prepare?.(document); await adapter.ensureGroups(document, p); },
-    resumeFirst: adapter.resumeReloadsPage,
+    resumeFirst: adapter.resumeReloadsPage || adapter.resumeRerenders,
     resumeDone,
     remembered: await getSavedAnswers(),
     answer: answerViaBackground,
@@ -131,6 +131,12 @@ export async function fillCurrentPage(adapter: AtsAdapter, onReport?: (r: Autofi
   // Nothing filled, nothing logged (below): the place this page held goes back.
   const release = () => browser.runtime.sendMessage({ type: 'fill-release' } satisfies BgMessage).catch(() => undefined);
   let report = await runAutofill(deps).catch(async (e) => { await release(); throw e; });
+  if (report.reloading && adapter.resumeRerenders) {
+    // The upload redrew the form in place: what was read before it is gone. Fill the new one once it holds still.
+    await untilQuiet(() => document.body, 20, 10_000);
+    const rest = await runAutofill({ ...deps, resumeDone: true, again: true });
+    report = { ...rest, filled: report.filled + rest.filled, log: [...(report.log ?? []), '-- the resume upload redrew the form', ...(rest.log ?? [])] };
+  }
   if (report.filled || report.skipped) noteFilled(); // the applicant's own Next now continues it (watchManualNext)
   // An answer can reveal a follow-up ("What is your Current Degree Program?" after "Yes", live RTX; State once Country
   // is picked, live Dayforce and Eightfold; ADP's next screening question): fill again for it, without another press.

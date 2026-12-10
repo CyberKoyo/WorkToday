@@ -2,7 +2,8 @@ import type { AtsAdapter } from '../ats/types';
 import { clean, type ExtractedField, type FillResult } from '../ats/field';
 import { SF } from './selectors';
 import { extractGeneric } from '../generic/extract';
-import { fillGeneric } from '../generic/fill';
+import { fillGeneric, optionsGeneric } from '../generic/fill';
+import { PORTAL_DATE, PORTAL_RESUME, addPortalRows, fillPortalDate, portalExtract, uploadResume } from './portal';
 import { generic } from '../generic/adapter';
 import { safeClick, setFilesViaDataTransfer, waitFor } from '../fill/dom';
 
@@ -68,17 +69,23 @@ export const successfactors: AtsAdapter = {
   id: 'successfactors',
   detect: (u) => /^career\d+\.(successfactors|sapsf)\.(com|eu)$/.test(u.hostname),
   // The /portalcareer wizard (Getting Started, Profile, Employment, Education, Job-Specific) has none of the older
-  // UI's markup: the generic reader takes it. shortcut: its resume slot and rows go unread; add selectors from a live step.
+  // UI's markup: the generic reader takes it, with what it misses read in ./portal.
   isFormPage: (doc) => !!form(doc) || (portal(doc) && generic.isFormPage(doc)),
   stepKey: (doc) => (form(doc) ? `${doc.defaultView?.location.pathname ?? ''}${doc.defaultView?.location.search ?? ''}|${clean(form(doc)?.querySelector(SF.heading)?.textContent)}` : generic.stepKey!(doc)),
   extract: (doc) => {
     const f = form(doc);
-    if (!f) return portal(doc) ? generic.extract(doc) : [];
+    if (!f) return portal(doc) ? portalExtract(doc) : [];
     const fields = extractGeneric(f, { skip }).map((x) => ({ ...x, label: askedAbove(x.container, rowLabel(x.container) || x.label) }));
     const resume = resumeSlot(f, `wf-${fields.length}`);
     return resume ? [...fields, resume] : fields;
   },
-  fill: fillGeneric,
-  fillFile: (f, file) => (f.container.matches(SF.attachment) ? attachResume(f, file) : generic.fillFile(f, file)),
-  ensureGroups: async () => {}, // the apply page has no work/education groups
+  fill: (f, value, timeoutMs, missed) => (f.container.matches(PORTAL_DATE) ? fillPortalDate(f, value) : fillGeneric(f, value, timeoutMs, missed)),
+  // The portal parses an uploaded resume into the profile and redraws it (live Freeman, 2026-12-10).
+  resumeRerenders: true,
+  // Picklists list their choices only once opened (Graduated: No / Yes).
+  options: optionsGeneric,
+  fillFile: (f, file) => (f.container.matches(SF.attachment) ? attachResume(f, file)
+    : f.container.matches(PORTAL_RESUME) ? uploadResume(f, file) : generic.fillFile(f, file)),
+  // The apply page has no work/education groups; the portal's sections start empty until "Add".
+  ensureGroups: async (doc, p) => { if (portal(doc)) await addPortalRows(doc, p); },
 };

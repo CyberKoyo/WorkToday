@@ -13,7 +13,7 @@ const signIn = (f: HTMLFormElement) => [...f.querySelectorAll<HTMLElement>('inpu
 export const notApplication = (f: HTMLFormElement) => signIn(f)
   || /search|login|signin|sign-in|alert/i.test(`${f.id} ${f.className} ${f.getAttribute('action') ?? ''} ${f.getAttribute('role') ?? ''}`);
 
-const inSideForm: Skip = (el) => { const f = el.closest('form'); return !!f && notApplication(f); };
+export const inSideForm: Skip = (el) => { const f = el.closest('form'); return !!f && notApplication(f); };
 
 /** The form holding most of the page's fields; the whole page when they live outside any one form; the shadow root
  *  holding them when the page itself has next to none (a web-component app, live UKG). */

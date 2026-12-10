@@ -20,6 +20,9 @@ export interface AtsAdapter {
   options?(f: ExtractedField): Promise<string[]>;
   /** Uploading the resume reloads the page with the ATS's own parse of it (iCIMS), so it goes first and alone. */
   resumeReloadsPage?: boolean;
+  /** Uploading the resume redraws the form in place with the ATS's parse of it (SuccessFactors portal): it goes first,
+   *  and the redrawn form is filled after. */
+  resumeRerenders?: boolean;
   /** The button that moves to the next step, never the final submit. Default: one named Next/Continue (`autofill/advance`). */
   nextButton?(doc: Document): HTMLElement | null;
   /** Brings up the form to fill before it is read (ADP's tax screening: opens the opt-out form). */
