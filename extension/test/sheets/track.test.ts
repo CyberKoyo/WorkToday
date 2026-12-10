@@ -127,6 +127,23 @@ describe('one application at several addresses', () => {
     await trackApplication('F', 'https://apply.workable.com/acme/j/BBBB222222/apply/', day, 'https://apply.workable.com/');
     expect((await getApplications()).map((a) => a.name)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
   });
+
+  it('an embedded Greenhouse form is named by its token', async () => {
+    await trackApplication('A', 'https://job-boards.greenhouse.io/embed/job_app?for=acme&token=6228304004&jr_id=6adf50985dc7953215a3dd50', day);
+    await trackApplication('B', 'https://job-boards.greenhouse.io/embed/job_app?for=acme&token=6228309999', later(5));
+    await trackApplication('A', 'https://job-boards.greenhouse.io/acme/jobs/6228304004', later(10));
+    expect((await rows()).map(([u, seen]) => [u, seen?.length])).toEqual([
+      ['https://job-boards.greenhouse.io/embed/job_app?for=acme&token=6228304004&jr_id=6adf50985dc7953215a3dd50', 1],
+      ['https://job-boards.greenhouse.io/embed/job_app?for=acme&token=6228309999', 0]]);
+  });
+
+  it('an address with no job id joins only a row filled there in the last two hours', async () => {
+    const sf = (s: string) => `https://career8.successfactors.com/portalcareer?_s.crb=${s}`;
+    await trackApplication('A', sf('aaa'), day);
+    await trackApplication('A', sf('bbb'), later(30)); // the next step of A
+    await trackApplication('B', sf('ccc'), later(30 + 24 * 60)); // the next day: another job
+    expect((await getApplications()).map((a) => a.name)).toEqual(['A', 'B']);
+  });
 });
 
 describe('location', () => {

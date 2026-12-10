@@ -1,7 +1,7 @@
 import { clean } from '../ats/field';
 import { getApplications, getSheet, saveApplications, saveSheet, type Application } from '../storage/store';
 import { appendRows } from './sheets';
-import { sameJob } from '../tracker/sameJob';
+import { jobIds, sameJob } from '../tracker/sameJob';
 import { getApplications as getTracked, updateApplication } from '../tracker/store';
 import { browser } from 'wxt/browser';
 import { DAILY_APPLICATIONS } from '../plan';
@@ -35,7 +35,10 @@ const SEEN_MAX = 20;
 /** The logged row a fill at `key` belongs to (see trackApplication), or -1 for a new application. */
 function rowFor(apps: Application[], key: string, from: string | undefined, now: Date): number {
   const addresses = (a: Application) => [a.url, ...(a.seen ?? [])];
-  const i = apps.findIndex((a) => addresses(a).some((k) => sameJob(k, key)));
+  // An address naming no job (SuccessFactors' /portalcareer?_s.crb=…) is every job's on that site: only a row filled
+  // there lately is its own. shortcut: two such jobs filled within 2 h share a row; compare titles if that matters.
+  const lately = (a: Application) => jobIds(key).size > 0 || (!!a.at && now.getTime() - a.at < HOP_MS);
+  const i = apps.findIndex((a) => lately(a) && addresses(a).some((k) => sameJob(k, key)));
   if (i >= 0 || !web(from)) return i;
   const ref = new URL(from!);
   if (ref.origin === new URL(key).origin) return i;

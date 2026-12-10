@@ -6,11 +6,13 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const NUMBER = /(?<![a-z0-9])[a-z]{0,2}(\d{5,})(?![a-z0-9])/gi;
 // Query parameters that name the job, not the employer or the session (Paycom's clientkey is every job's).
 const JOB_PARAM = /job|req|posting|opening|position|opportunit|gh_jid|^pid$|^id$/i;
+// Greenhouse's embedded form (/embed/job_app?token=…) names its job by token; elsewhere a token is a session's.
+const jobParam = (u: URL, k: string) => JOB_PARAM.test(k) || (k === 'token' && /(^|\.)greenhouse\.io$/.test(u.hostname));
 
 /** Job ids in the address: UUIDs and stand-alone numbers in the path or in a job parameter. */
 export function jobIds(url: string): Set<string> {
   const u = new URL(url);
-  const text = [u.pathname, ...[...u.searchParams].filter(([k]) => JOB_PARAM.test(k)).map(([, v]) => v)].join(' ');
+  const text = [u.pathname, ...[...u.searchParams].filter(([k]) => jobParam(u, k)).map(([, v]) => v)].join(' ');
   const ids = new Set((text.match(UUID) ?? []).map((s) => s.toLowerCase()));
   for (const m of text.replace(UUID, ' ').matchAll(NUMBER)) ids.add(m[1]!);
   return ids;
