@@ -202,10 +202,18 @@ export function wrapperField(w: HTMLElement, rawLabel: string, optionText: (el: 
 export const rendered = (c: HTMLElement): boolean => {
   if (c.checkVisibility && !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   if (clippedAway(c)) return false;
-  const r = c.getBoundingClientRect(); // page coordinates, so a field scrolled past still counts
+  const r = c.getBoundingClientRect();
+  // Page coordinates, so a field scrolled past still counts: in the window, or in a scrolling box around it (live
+  // SuccessFactors portal scrolls a pane, and filling its last rows put every field above at a negative top).
+  let [x, y] = [scrollX, scrollY];
+  const doc = c.ownerDocument;
+  for (let a = c.parentElement ?? hostOf(c); a; a = a.parentElement ?? hostOf(a)) {
+    if (a !== doc.documentElement && a !== doc.body) { x += a.scrollLeft; y += a.scrollTop; }
+  }
   return !(r.width || r.height) // no box at all: no layout to judge (display: contents)
-    || (r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left + scrollX < innerWidth); // not pushed off either side
+    || (r.right + x > 0 && r.bottom + y > 0 && r.left + scrollX < innerWidth); // not pushed off either side
 };
+const hostOf = (el: Element) => (el.getRootNode() as Partial<ShadowRoot>).host ?? null;
 
 const CTL = 'input,select,textarea';
 const TYPED = 'textarea,input:not([type="radio"]):not([type="checkbox"]):not([type="file"])';

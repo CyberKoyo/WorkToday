@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { discoverFields, extractGeneric } from '../../src/generic/extract';
+import { discoverFields, extractGeneric, rendered } from '../../src/generic/extract';
 import { fillGeneric } from '../../src/generic/fill';
 import { toDescriptor } from '../../src/ats/field';
 
@@ -25,6 +25,21 @@ const FORM = `<form id="f">
   <div><label for="d">Start</label><input id="d" type="date"></div>
   <div><label for="w">Why us?</label><textarea id="w"></textarea></div>
 </form>`;
+
+describe('rendered', () => {
+  // happy-dom lays nothing out: the boxes are given.
+  const at = (el: Element, top: number) => { el.getBoundingClientRect = () => ({ top, bottom: top + 20, left: 100, right: 260, width: 160, height: 20, x: 100, y: top, toJSON: () => ({}) }); };
+
+  it('counts a field scrolled past inside a scrolling box, not one pushed off the page (live SuccessFactors portal)', () => {
+    document.body.innerHTML = '<div id="pane" style="overflow:auto;height:400px"><div id="a"></div></div><div id="b"></div>';
+    const pane = document.getElementById('pane')!;
+    Object.defineProperty(pane, 'scrollTop', { value: 900 });
+    at(document.getElementById('a')!, -455);
+    at(document.getElementById('b')!, -9999);
+    expect(rendered(document.getElementById('a')!)).toBe(true);
+    expect(rendered(document.getElementById('b')!)).toBe(false);
+  });
+});
 
 describe('extractGeneric', () => {
   it('leaves out fields the applicant cannot see', () => {
